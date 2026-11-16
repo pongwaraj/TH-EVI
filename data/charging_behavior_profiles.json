@@ -7,7 +7,7 @@
       "spatial_energy_enabled": false,
       "spatial_coverage_fraction": null,
       "scope": "registered_bev_fleet_reference_day",
-      "reviewed_on": "2026-10-19",
+      "reviewed_on": "2026-11-13",
       "cohorts": [],
       "average_dc_session_kwh": 27.0,
       "dc_vehicle_efficiency": null,

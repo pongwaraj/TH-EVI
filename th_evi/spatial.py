@@ -1471,20 +1471,37 @@ def district_node_field(
     return round(total, 1), contributions
 
 
-def _parse_power_kw(row: dict[str, Any]) -> float:
+def _reported_power_kw(row: dict[str, Any]) -> float | None:
+    power_text = str(row.get("power_summary") or "")
+    # A station-wide power figure is not the rating of each connector.
+    site_totals = {
+        float(m.group(1)) for m in re.finditer(
+            r"(\d+(?:\.\d+)?)\s*kW\s*(?:site\s+power|total)", power_text, re.I
+        )
+    }
     for key in ("max_kw", "power_kw", "kw"):
         value = _float_or_none(row.get(key))
-        if value:
+        if value and value not in site_totals:
             return value
+    # A separately specified cabinet rating is usable, even alongside a
+    # station total (e.g. "900 kW total; 5x180 kW cabinets").
+    cabinet = re.search(r"\b\d+\s*[x×]\s*(\d+(?:\.\d+)?)\s*kW\s*(?:cabinets?|units?)", power_text, re.I)
+    if cabinet:
+        return float(cabinet.group(1))
     text = " ".join(str(row.get(key, "")) for key in ("power_summary", "connector_summary"))
     for token in text.replace(";", " ").replace(",", " ").split():
         try:
             value = float(token)
         except ValueError:
             continue
-        if 20 <= value <= 1000:
+        if 20 <= value <= 1000 and value not in site_totals:
             return value
-    return 120.0
+    return None
+
+
+def _parse_power_kw(row: dict[str, Any]) -> float:
+    reported = _reported_power_kw(row)
+    return reported if reported is not None else 120.0
 
 
 def _parse_guns(row: dict[str, Any]) -> int:
@@ -1528,7 +1545,8 @@ def competitor_penalty_field(
             continue
 
         guns = _parse_guns(competitor)
-        max_kw = _parse_power_kw(competitor)
+        reported_power = _reported_power_kw(competitor)
+        max_kw = reported_power if reported_power is not None else 120.0
         status_mult = _competitor_status_multiplier(competitor.get("verification_status"))
         confidence_value = str(competitor.get("confidence") or "").strip()
         confidence_mult = _confidence_multiplier(confidence_value) if confidence_value else 1.0
@@ -1548,6 +1566,7 @@ def competitor_penalty_field(
             "radius_km": round(radius, 1),
             "guns": guns,
             "max_kw": round(max_kw, 0),
+            "power_is_assumed": reported_power is None,
             "sessions": round(sessions, 1),
             "verification_status": competitor.get("verification_status") or "unknown",
             "confidence": competitor.get("confidence") or "unknown",

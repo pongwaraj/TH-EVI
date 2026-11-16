@@ -1,0 +1,94 @@
+{
+  "schema_version": 1,
+  "province": "Chiang Mai",
+  "reviewed_on": "2026-11-13",
+  "purpose": "robust_descriptive_station_demand_comparison_not_forecast",
+  "session_filter": "Normal; duration >= 300 seconds AND connector energy >= 1 kWh",
+  "daily_unit": "meaningful_charging_orders_per_calendar_day",
+  "partial_day_handling": "exclude 2026-11-13 because exports were generated during the local day",
+  "run_in_method": {
+    "central_statistic": "median of daily meaningful order counts",
+    "meta_mall_days_excluded": 42,
+    "grand_siri_days_excluded": 14,
+    "tce_office_days_excluded": 0,
+    "notes": [
+      "Cutoffs are sensitivity choices anchored to the observed early ramp, not verified station-opening dates.",
+      "Grand Siri weekly averages rise from 4.57 orders/day in its first week to 14.29 in its second, then roughly 16-18 in subsequent complete weeks.",
+      "Meta Mall continues to trend up after the first 42 days; the post-run-in median is a historical central value, not proof of a stable plateau.",
+      "TCE office shows no clear launch ramp in the available series; export gaps may represent closed/offline days, so calendar zero-order days do not prove zero latent demand."
+    ]
+  },
+  "stations": [
+    {
+      "station_id": "tce_office",
+      "source_file": "Order List - 2026-11-13T102516.847.xlsx",
+      "source_sha256": "c9e3fc0baac86e263d94baf57f333dd4d74874c1b32bf6cbec1a7596c031f631",
+      "observed_window": {"from": "2026-05-04", "to": "2026-11-12"},
+      "run_in_days_excluded": 0,
+      "analysis_window": {"from": "2026-05-04", "to": "2026-11-12"},
+      "calendar_days": 193,
+      "days_with_meaningful_orders": 131,
+      "meaningful_orders": 234,
+      "connector_kwh": 4439.24,
+      "mean_orders_per_calendar_day": 1.2124352331606217,
+      "median_orders_per_calendar_day": 1,
+      "mean_orders_per_order_active_day": 1.786259541984733,
+      "median_orders_per_order_active_day": 2,
+      "mean_kwh_per_meaningful_order": 18.97111111111111
+    },
+    {
+      "station_id": "tce_ev_grand_siri",
+      "source_file": "Order List - 2026-11-13T102254.665.xlsx",
+      "source_sha256": "d9e38f7ba4c14cef406c0f8e104067005b5e6dd3f6e66be65c047a60ae6f51b2",
+      "observed_window": {"from": "2026-10-09", "to": "2026-11-12"},
+      "run_in_days_excluded": 14,
+      "analysis_window": {"from": "2026-10-23", "to": "2026-11-12"},
+      "calendar_days": 21,
+      "days_with_meaningful_orders": 21,
+      "meaningful_orders": 350,
+      "connector_kwh": 8593.60,
+      "mean_orders_per_calendar_day": 16.666666666666668,
+      "median_orders_per_calendar_day": 17,
+      "p25_orders_per_calendar_day": 15,
+      "p75_orders_per_calendar_day": 19,
+      "mean_kwh_per_meaningful_order": 24.55314285714286,
+      "median_kwh_per_calendar_day": 445.36
+    },
+    {
+      "station_id": "tce_ev_meta_mall",
+      "source_file": "Order List - 2026-11-13T102440.584.xlsx",
+      "source_sha256": "1be1a84da65b340c480e305fc573cee5f299771730928c1f5235253ddb4d063d",
+      "observed_window": {"from": "2026-05-18", "to": "2026-11-12"},
+      "run_in_days_excluded": 42,
+      "analysis_window": {"from": "2026-06-29", "to": "2026-11-12"},
+      "calendar_days": 137,
+      "days_with_meaningful_orders": 137,
+      "meaningful_orders": 5212,
+      "connector_kwh": 140443.08,
+      "mean_orders_per_calendar_day": 38.04379562043796,
+      "median_orders_per_calendar_day": 39,
+      "p25_orders_per_calendar_day": 28,
+      "p75_orders_per_calendar_day": 46,
+      "mean_kwh_per_meaningful_order": 26.94594934765848,
+      "median_kwh_per_calendar_day": 1020.29,
+      "sensitivity_median_after_14_day_cut": 35,
+      "sensitivity_median_after_30_day_cut": 37,
+      "sensitivity_median_after_42_day_cut": 39,
+      "trailing_28_complete_days": {
+        "from": "2026-10-16",
+        "to": "2026-11-12",
+        "orders": 1381,
+        "mean_orders_per_day": 49.32142857142857,
+        "median_orders_per_day": 49
+      }
+    }
+  ],
+  "interpretation": [
+    "Use post-run-in medians as descriptive typical-day references, not as forecasts for another site.",
+    "Meta Mall has not demonstrated a stable plateau: the latest 28-day median is materially above its longer post-run-in median.",
+    "Grand Siri's adjusted median is provisional because only 21 full post-run-in days are observed.",
+    "TCE office calendar statistics measure recorded realized orders; uptime and export completeness are unverified.",
+    "Source workbooks include customer identifiers but only aggregates and source hashes are retained here."
+  ],
+  "forecast_validated": false
+}

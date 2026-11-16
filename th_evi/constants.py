@@ -261,8 +261,8 @@ PROVINCE_NEW_CAR_RATE = {
 }
 # Total passenger car fleet by province (approx)
 PROVINCE_FLEET_SIZE = {
-    "เชียงใหม่": 460_081,
-    "Chiang Mai": 460_081,
+    "เชียงใหม่": 461_068,
+    "Chiang Mai": 461_068,
     "ลำปาง": 100_950,  # DLT 30 Sep 2026 Ror.1 passenger cars
     "อุดรธานี": 180_000,
     # DLT April 2569 รย.1 passenger-car fleet (not all vehicle classes).
@@ -301,9 +301,9 @@ PROVINCE_FLEET_SIZE = {
 # The forecast model uses the observed stock at the anchor year, then carries
 # its existing annual adoption and scrappage curve forward.
 PROVINCE_BEV_FLEET_ANCHOR = {
-    "เชียงใหม่": (2026, 17_002),  # DLT Ror.1, cumulative as of 30 Sep 2026
-    "Chiang Mai": (2026, 17_002),
-    "ลำปาง": (2026, 1_725),  # DLT Ror.1, cumulative as of 30 Sep 2026
+    "เชียงใหม่": (2026, 17_538),  # DLT Ror.1, cumulative as of 31 Oct 2026
+    "Chiang Mai": (2026, 17_538),
+    "ลำปาง": (2026, 1_725),  # DLT Ror.1, cumulative as of 31 Oct 2026
     "Lampang": (2026, 1_725),
 }
 

@@ -218,7 +218,7 @@ def test_shared_preview_excludes_legacy_traffic_session_scale_and_checks_support
     response = TestClient(app).post("/api/charging-demand/site-preview", json=payload)
     assert response.status_code == 200
     assert response.json()["assumptions"]["average_session_kwh"] == 27
-    assert response.json()["session_energy_basis"]["pooled_orders"] == 3218
+    assert response.json()["session_energy_basis"]["pooled_orders"] == 6611
     point.update(model_sessions=999999999, demand_score=0.00001)
     after = preview_site_demand(**args)
     assert before["scenarios"] == after["scenarios"]

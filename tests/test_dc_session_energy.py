@@ -10,18 +10,18 @@ import th_evi.charging_profiles as profiles
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_observed_two_station_reference_is_order_weighted_not_station_weighted():
+def test_observed_three_station_reference_is_order_weighted_not_station_weighted():
     result = profiles.resolve_dc_session_energy("Chiang Mai")
     assert result["average_session_kwh"] == 27
-    assert result["pooled_orders"] == 3218
-    assert result["pooled_connector_kwh"] == pytest.approx(88014.72)
-    assert result["pooled_mean_kwh"] == pytest.approx(27.35075201988813)
-    assert len(result["stations"]) == 2
+    assert result["pooled_orders"] == 6611
+    assert result["pooled_connector_kwh"] == pytest.approx(177203.19)
+    assert result["pooled_mean_kwh"] == pytest.approx(26.804294357888367)
+    assert len(result["stations"]) == 3
     assert result["forecast_validated"] is False
     meta = json.loads((ROOT / "data/chiang_mai_operations_behavior_2026q3.json").read_text(encoding="utf-8"))
     station = result["stations"][0]
-    assert station["meaningful_orders"] == meta["meaningful_orders"]["count"]
-    assert station["connector_kwh"] == meta["meaningful_orders"]["connector_kwh"]
+    assert station["meaningful_orders"] >= meta["meaningful_orders"]["count"]
+    assert station["connector_kwh"] >= meta["meaningful_orders"]["connector_kwh"]
     assert result == profiles.resolve_dc_session_energy("เชียงใหม่")
 
 

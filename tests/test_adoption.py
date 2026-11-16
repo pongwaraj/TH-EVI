@@ -2,7 +2,8 @@
 
 import sys, os
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-from th_evi.adoption import EVAdoptionModel, estimate_fleet_ev_share
+from th_evi.adoption import EVAdoptionModel, estimate_fleet_ev_share, estimate_fleet_ev_population
+from th_evi.data import get_evhub_dlt_fleet
 
 
 def test_ev_share_increases():
@@ -37,6 +38,13 @@ def test_calibrated_to_fti_2025():
 
 def test_english_and_thai_province_names_share_calibrated_fleet_data():
     assert estimate_fleet_ev_share(2026, "Khon Kaen") == estimate_fleet_ev_share(2026, "ขอนแก่น")
+
+
+def test_chiang_mai_2026_anchor_matches_latest_dlt_passenger_fleet():
+    observed = get_evhub_dlt_fleet("เชียงใหม่")
+    assert observed["source_month"] == "2569-10"
+    assert estimate_fleet_ev_population(2026, "Chiang Mai") == observed["bev"] == 17538
+    assert abs(estimate_fleet_ev_share(2026, "เชียงใหม่") - observed["bev"] / observed["total_vehicles"]) < 1e-10
 
 if __name__ == '__main__':
     test_ev_share_increases()

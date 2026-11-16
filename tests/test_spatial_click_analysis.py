@@ -710,6 +710,37 @@ def test_chiang_mai_competitor_loader_keeps_named_city_sites_beyond_google_verif
     }.issubset(station_ids)
 
 
+def test_nimman_competitors_use_reviewed_hardware_with_status_caveat():
+    rows = {r["station_id"]: r for r in load_competitors_for_province(CHIANG_MAI)}
+    egat = rows["ev_egat_one_nimman"]
+    maya = rows["onion_maya"]
+    assert float(egat["max_kw"]) == 125 and int(egat["guns"]) == 2
+    assert egat["verification_status"] == "partial"
+    assert float(maya["max_kw"]) == 25 and int(maya["guns"]) == 2
+    assert maya["verification_status"] == "public_listing_needs_operator_verification"
+
+
+def test_site_total_power_is_not_presented_as_per_charger_power():
+    from th_evi.spatial import competitor_penalty_field
+    stations = [
+        {"name": "total only", "lat": 18.8, "lon": 99.0, "max_kw": 720,
+         "power_summary": "720 kW site power reported", "guns": 12},
+        {"name": "cabinets", "lat": 18.8, "lon": 99.0,
+         "power_summary": "900 kW total; 5x180 kW cabinets", "guns": 10},
+    ]
+    _, contributions, _ = competitor_penalty_field(18.8, 99.0, stations)
+    by_name = {row["name"]: row for row in contributions}
+    assert by_name["total only"]["max_kw"] == 120 and by_name["total only"]["power_is_assumed"]
+    assert by_name["cabinets"]["max_kw"] == 180 and not by_name["cabinets"]["power_is_assumed"]
+
+
+def test_jed_yod_poi_are_distinct_local_support_anchors():
+    pois = {row["poi_id"]: row for row in load_pois_for_province(CHIANG_MAI)}
+    assert pois["jet_yod_plaza"]["category"] == "local_market"
+    assert pois["rmutl_jedyod_art_architecture"]["category"] == "university"
+    assert float(pois["jet_yod_plaza"]["lat"]) != float(pois["rmutl_jedyod_art_architecture"]["lat"])
+
+
 def test_chiang_mai_competitor_loader_drops_generic_unknown_osm_points():
     competitors = load_competitors_for_province(CHIANG_MAI)
     station_ids = {row["station_id"] for row in competitors}

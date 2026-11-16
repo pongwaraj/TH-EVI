@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "province": "Chiang Mai",
+  "run_date": "2026-11-13",
+  "status": "experimental_counterfactual_not_active_in_production_heatmap",
+  "scope": "legacy_click_analysis_net_sessions_per_day_only",
+  "base_method": "equal_weight_mean_of_two_post_run_in_station_mean_daily_orders",
+  "station_data": "data/chiang_mai_station_demand_runin_20261113.json",
+  "observed_reference_sites": [
+    {"station_id": "tce_ev_meta_mall", "post_run_in_mean_orders_per_day": 38.04379562043796,
+     "post_run_in_median_orders_per_day": 39, "days": 137},
+    {"station_id": "tce_ev_grand_siri", "post_run_in_mean_orders_per_day": 16.666666666666668,
+     "post_run_in_median_orders_per_day": 17, "days": 21}
+  ],
+  "equal_weight_observed_base_mean_orders_per_day": 27.35523114355231,
+  "same_site_legacy_model_predictions": [
+    {"station_id": "tce_ev_meta_mall", "net_sessions_per_day": 13.4},
+    {"station_id": "tce_ev_grand_siri", "net_sessions_per_day": 21.2}
+  ],
+  "equal_weight_model_base_mean_orders_per_day": 17.3,
+  "experimental_uniform_multiplier": 1.5812272337313473,
+  "malee_sukhothai_test": {
+    "lat": 18.810778,
+    "lon": 98.963339,
+    "year": 2026,
+    "scenario": "base",
+    "mode": "urban",
+    "average_session_kwh": 27,
+    "location_type": "destination",
+    "aadt_used": 5000,
+    "aadt_is_fallback": true,
+    "legacy_base_net_sessions_per_day": 19.3,
+    "legacy_adjusted_net_sessions_per_day": 30.517685611015004,
+    "legacy_base_kwh_per_day": 521.1,
+    "legacy_adjusted_kwh_per_day": 823.9775114974051,
+    "legacy_gross_before_competition_sessions_per_day": 45.2,
+    "effective_competitor_penalty_sessions_per_day": 25.9,
+    "nearest_competitor_km": 1.04,
+    "forecast_validated": false
+  },
+  "fit_residuals_after_uniform_multiplier": {
+    "meta_mall_relative_error_pct": -44.3051236438218,
+    "grand_siri_relative_error_pct": 101.13210413062734,
+    "leave_meta_out_relative_error_pct": -72.3093055696337,
+    "leave_grand_siri_out_relative_error_pct": 261.13214947162
+  },
+  "median_sensitivity": {
+    "equal_weight_station_median_base_orders_per_day": 28,
+    "same_site_model_mean_orders_per_day": 17.3,
+    "multiplier": 1.6184971098265895,
+    "malee_adjusted_net_sessions_per_day": 31.236994219653177
+  },
+  "limitations": [
+    "Two stations and one scalar do not establish a province-wide forecast; leave-one-station-out errors are large and opposite in direction.",
+    "The adjustment is applied as a uniform multiplier to the legacy net click output for this counterfactual only.",
+    "The current fixed-support Heat Map returns relative screening shares, so this daily-session multiplier does not apply to its displayed scores.",
+    "TCE office is excluded from this base because its user context differs and its daily open/uptime status is unverified.",
+    "Meta Mall's post-run-in rate is still increasing; Grand Siri has only 21 complete post-run-in days.",
+    "Malee AADT is the 5,000 destination fallback, not a measured local AADT; its legacy result remains a diagnostic, not a validated prediction."
+  ],
+  "forecast_enabled": false
+}
