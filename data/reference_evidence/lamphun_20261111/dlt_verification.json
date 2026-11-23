@@ -1,0 +1,56 @@
+{
+  "reviewed_on": "2026-11-11",
+  "source_url": "https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1340",
+  "source_workbook": "fuel31Oct26_W.xlsx",
+  "source_sha256": "c56e3650f63a3fd64c5b5b9aff50cd2263db09f092b854a77ea2586e94a29f86",
+  "as_of": "2026-10-31",
+  "verified_segment_rows": [
+    {
+      "source_project": "TH-EVI",
+      "source_file": "fuel31Oct26_W.xlsx",
+      "source_month": "2569-10",
+      "source_year_be": "2569",
+      "province": "ลำพูน",
+      "vehicle_segment": "all_vehicle_law",
+      "total_vehicles": "282715",
+      "gasoline": "208347",
+      "diesel": "71854",
+      "bev": "501",
+      "hev_gasoline": "797",
+      "hev_diesel": "15",
+      "phev_gasoline": "59",
+      "phev_diesel": "0",
+      "bev_share": "0.0017721026"
+    },
+    {
+      "source_project": "TH-EVI",
+      "source_file": "fuel31Oct26_W.xlsx",
+      "source_month": "2569-10",
+      "source_year_be": "2569",
+      "province": "ลำพูน",
+      "vehicle_segment": "ror1_passenger_car",
+      "total_vehicles": "42138",
+      "gasoline": "28842",
+      "diesel": "11245",
+      "bev": "380",
+      "hev_gasoline": "769",
+      "hev_diesel": "15",
+      "phev_gasoline": "59",
+      "phev_diesel": "0",
+      "bev_share": "0.0090179885"
+    }
+  ],
+  "verified_ror1_3_summary": {
+    "province": "ลำพูน",
+    "as_of_be": "2569-10-31",
+    "registered_private_cars_vans_pickups_ror1_3": "103329",
+    "bev": "383",
+    "phev": "59",
+    "plugin_total": "442",
+    "plugin_share_pct": "0.42775987",
+    "source_url": "https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1340",
+    "source_scope": "DLT cumulative private vehicles under Motor Vehicle Act, Ror.1-Ror.3; BEV plus plug-in hybrid categories only; excludes HEV, motorcycles, and transport-law vehicles",
+    "notes": "Province tab in official fuel31Oct26_W.xlsx; totals rows Ror.1-Ror.3. Provincial registration stock, not site catchment or charging demand."
+  },
+  "scope": "Provincial registered fleet, not traffic, local EV penetration or charging sessions"
+}

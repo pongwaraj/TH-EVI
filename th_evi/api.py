@@ -1064,20 +1064,42 @@ def owner_area_analysis_pdf(req: OwnerAreaAnalysisReportRequest):
 
 
 @app.get("/api/highways")
-def list_highways():
-    """Return Chiang Mai highway segments with AADT."""
-    aadt = get_cm_highway_aadt()
-    df = load_doh_aadt(province="เชียงใหม่")
+def list_highways(
+    province: str = Query("Chiang Mai", min_length=1),
+    year_be: int | None = Query(None),
+):
+    """Return attributable survey counters, without claiming site traffic."""
+    from .constants import canonical_province_name
+
+    canonical = canonical_province_name(province)
+    try:
+        df = load_doh_aadt(year_be=year_be, province=canonical)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     segments = []
+    routes = {}
     for _, row in df.iterrows():
-        segments.append({
+        segment = {
             "route": int(row.iloc[0]),
             "section": int(row.iloc[1]),
             "name": row.iloc[2],
             "km": row.iloc[3],
             "aadt": int(row.iloc[14]),
-        })
-    return {"segments": segments, "routes": aadt}
+            "year_be": df.attrs.get("source_year_be"),
+            "lat": None, "lon": None,
+            "coordinate_status": "route_control_chainage_only",
+        }
+        segments.append(segment)
+        route = segment["route"]
+        if route not in routes or segment["aadt"] > routes[route]["aadt"]:
+            routes[route] = {key: segment[key] for key in ("name", "aadt", "km")}
+    return {"province": canonical, "segments": segments, "routes": routes,
+            "source": {"agency": "Department of Highways", "year_be": df.attrs.get("source_year_be"),
+                       "file": df.attrs.get("source_file"), "unit": "vehicles_per_day_aadt"},
+            "routes_semantics": "maximum_survey_counter_per_route_not_site_traffic",
+            "site_traffic_assignment_available": False,
+            "warnings": ["Survey counters are located by route, control section and chainage; no lat/lon inferred.",
+                         "AADT is not real-time traffic, directional access, EV-only traffic or charging customers."]}
 
 
 @app.get("/api/place-search/config")
@@ -1121,6 +1143,7 @@ def list_chargers(province: str = Query("Chiang Mai", min_length=1)):
     from .area_engine import use_pilot
     from .competition import competitor_evidence
     pilot = use_pilot(province)
+    reviewed_lamphun = spatial_module._slug_for_province(province) == "lamphun"
     stations = []
     for row in rows:
         lat = row.get("lat")
@@ -1139,7 +1162,7 @@ def list_chargers(province: str = Query("Chiang Mai", min_length=1)):
             "verification_status": row.get("verification_status"),
             "confidence": row.get("confidence"),
         })
-        if pilot:
+        if pilot or reviewed_lamphun:
             evidence = competitor_evidence(row)
             stations[-1].update({key: evidence[key] for key in (
                 "max_kw", "guns", "charging_type", "power_evidence", "direct_dc_eligible", "source_url",

@@ -475,7 +475,11 @@ class LocationDemandModel:
         if canonical_province in HIGHWAY_AADT_BY_PROVINCE:
             return HIGHWAY_AADT_BY_PROVINCE[canonical_province]
 
-        df = load_doh_aadt(year_be=2566, province=canonical_province)
+        # Lamphun's reviewed 2568 survey replaces its 2566 seed. This changes
+        # the source year only; it does not assign a counter to an unlocated
+        # site or add a broad road bounding box.
+        year_be = 2568 if canonical_province == "ลำพูน" else 2566
+        df = load_doh_aadt(year_be=year_be, province=canonical_province)
         if df.empty:
             HIGHWAY_AADT_BY_PROVINCE[canonical_province] = {}
             return {}

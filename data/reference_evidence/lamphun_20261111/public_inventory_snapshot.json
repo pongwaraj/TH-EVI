@@ -1,0 +1,376 @@
+{
+  "source_url": "https://saifah.app/api/getStaionByProvince",
+  "request": {
+    "province": "ลำพูน"
+  },
+  "retrieved_for_review_on": "2026-11-12",
+  "source_sha256": "5216f5bfcca87d3bc6cb238ce74d5828d5fd972864ac2c95b88a52ef81572dce",
+  "listed_rows": 18,
+  "lamphun_rows": [
+    {
+      "Id": "ELEX-BY-EGAT-4a3d51a4cf532d75a33a282eb99ebda7ae40f32f",
+      "Name": "สถานีบริการน้ำมัน PT ลำพูน 2",
+      "chargerAvaliable": [
+        "DC"
+      ],
+      "chargingPort": {
+        "ac": 0,
+        "dc": 2
+      },
+      "chargingPower": {
+        "ac": 0,
+        "dc": 150
+      },
+      "nearBy": [
+        "FUEL"
+      ],
+      "Latitude": 18.545895,
+      "Longitude": 99.059059,
+      "Provider": "EleX by EGAT"
+    },
+    {
+      "Id": "PUPA-287",
+      "Name": "549​ Resort​ and Cafe​",
+      "chargerAvaliable": [
+        "AC"
+      ],
+      "chargingPort": {
+        "ac": 1,
+        "dc": 0
+      },
+      "chargingPower": {
+        "ac": 3.7,
+        "dc": 0
+      },
+      "nearBy": [],
+      "Latitude": 18.0202,
+      "Longitude": 98.8842,
+      "Provider": "Termfai"
+    },
+    {
+      "Id": "SHARGE-c93afa2a-bb20-40df-a38b-39c3a3e94d3f",
+      "Name": "BYD North Star Lamphun",
+      "chargerAvaliable": [
+        "DC",
+        "AC"
+      ],
+      "chargingPort": {
+        "ac": 2,
+        "dc": 2
+      },
+      "chargingPower": {
+        "ac": 22,
+        "dc": 120
+      },
+      "nearBy": [
+        "FOOD",
+        "FUEL"
+      ],
+      "Latitude": 18.570161124407107,
+      "Longitude": 99.04375456261062,
+      "Provider": "REVERSHARGER"
+    },
+    {
+      "Id": "PEA-V26-1123-1102",
+      "Name": "PEA VOLTA ลี้",
+      "chargerAvaliable": [
+        "DC"
+      ],
+      "chargingPort": {
+        "ac": 0,
+        "dc": 1
+      },
+      "chargingPower": {
+        "ac": 0,
+        "dc": 26
+      },
+      "nearBy": [],
+      "Latitude": 17.79114532,
+      "Longitude": 98.95233154,
+      "Provider": "PEA Volta"
+    },
+    {
+      "Id": "E-VOLT-233956",
+      "Name": "Gentari_Caltex - Charoenkit Oil Co., Ltd.",
+      "chargerAvaliable": [
+        "DC"
+      ],
+      "chargingPort": {
+        "ac": 0,
+        "dc": 2
+      },
+      "chargingPower": {
+        "ac": 0,
+        "dc": 150
+      },
+      "nearBy": [
+        "FUEL"
+      ],
+      "Latitude": 18.542306900024414,
+      "Longitude": 99.0631103515625,
+      "Provider": "EVolt"
+    },
+    {
+      "Id": "PEA-C2335A009A0",
+      "Name": "PEA VOLTA แจ่มฟ้า เมืองลำพูน",
+      "chargerAvaliable": [
+        "DC"
+      ],
+      "chargingPort": {
+        "ac": 0,
+        "dc": 2
+      },
+      "chargingPower": {
+        "ac": 0,
+        "dc": 120
+      },
+      "nearBy": [],
+      "Latitude": 18.55843925,
+      "Longitude": 99.03946686,
+      "Provider": "PEA Volta"
+    },
+    {
+      "Id": "PTT-50634780-4123-42ea-8219-ea4ec4288cee",
+      "Name": "พีทีที สเตชั่น หจก.ช.ชญาปิโตรเลียม",
+      "chargerAvaliable": [
+        "DC"
+      ],
+      "chargingPort": {
+        "ac": 0,
+        "dc": 2
+      },
+      "chargingPower": {
+        "ac": 0,
+        "dc": 120
+      },
+      "nearBy": [
+        "FOOD",
+        "FUEL"
+      ],
+      "Latitude": 18.57084,
+      "Longitude": 99.04505,
+      "Provider": "PTT EV Station"
+    },
+    {
+      "Id": "PTT-d32dbc36-69f9-4b2d-9a75-ec3b756d96a3",
+      "Name": "บิ๊กซี ลำพูน",
+      "chargerAvaliable": [
+        "DC"
+      ],
+      "chargingPort": {
+        "ac": 0,
+        "dc": 2
+      },
+      "chargingPower": {
+        "ac": 0,
+        "dc": 120
+      },
+      "nearBy": [
+        "BANK",
+        "FOOD",
+        "HEALTHCARE",
+        "SHOPPING"
+      ],
+      "Latitude": 18.59121,
+      "Longitude": 99.04155,
+      "Provider": "PTT EV Station"
+    },
+    {
+      "Id": "PEA-V26-1123-1103",
+      "Name": "PEA VOLTA ลำพูน",
+      "chargerAvaliable": [
+        "DC"
+      ],
+      "chargingPort": {
+        "ac": 0,
+        "dc": 1
+      },
+      "chargingPower": {
+        "ac": 0,
+        "dc": 26
+      },
+      "nearBy": [
+        "ATM",
+        "CARCARE"
+      ],
+      "Latitude": 18.56887054,
+      "Longitude": 98.99656677,
+      "Provider": "PEA Volta"
+    },
+    {
+      "Id": "PUPA-475",
+      "Name": "วิลล่าแสงดาว",
+      "chargerAvaliable": [
+        "AC"
+      ],
+      "chargingPort": {
+        "ac": 1,
+        "dc": 0
+      },
+      "chargingPower": {
+        "ac": 3.7,
+        "dc": 0
+      },
+      "nearBy": [],
+      "Latitude": 17.825217605466342,
+      "Longitude": 98.93070446929525,
+      "Provider": "Termfai"
+    },
+    {
+      "Id": "GINKA-1000373",
+      "Name": "Hoya ลําพูน",
+      "chargerAvaliable": [
+        "AC"
+      ],
+      "chargingPort": {
+        "ac": 2,
+        "dc": 0
+      },
+      "chargingPower": {
+        "ac": 7.2,
+        "dc": 0
+      },
+      "nearBy": [],
+      "Latitude": 18.590353,
+      "Longitude": 99.049556,
+      "Provider": "Ginka"
+    },
+    {
+      "Id": "MG-252",
+      "Name": "บริษัท ซีเอ็นเอ็กซ์ ออโต้ จำกัด (สาขาลำพูน)",
+      "chargerAvaliable": [
+        "DC"
+      ],
+      "chargingPort": {
+        "ac": 0,
+        "dc": 2
+      },
+      "chargingPower": {
+        "ac": 0,
+        "dc": 120
+      },
+      "nearBy": [
+        "CARCARE"
+      ],
+      "Latitude": 18.6037668,
+      "Longitude": 99.0216086,
+      "Provider": "Mg Super Charge"
+    },
+    {
+      "Id": "PTT-80272a79-1749-4c0d-a812-18a28135ea2b",
+      "Name": "พีทีที สเตชั่น สาขาลำพูน-ดอยติ",
+      "chargerAvaliable": [
+        "AC",
+        "DC"
+      ],
+      "chargingPort": {
+        "ac": 1,
+        "dc": 2
+      },
+      "chargingPower": {
+        "ac": 22,
+        "dc": 120
+      },
+      "nearBy": [
+        "FOOD",
+        "FUEL",
+        "SHOPPING"
+      ],
+      "Latitude": 18.56265,
+      "Longitude": 99.0335,
+      "Provider": "PTT EV Station"
+    },
+    {
+      "Id": "PUPA-626",
+      "Name": "บอกฮักอพารท์เมนท์",
+      "chargerAvaliable": [
+        "AC"
+      ],
+      "chargingPort": {
+        "ac": 1,
+        "dc": 0
+      },
+      "chargingPower": {
+        "ac": 3.7,
+        "dc": 0
+      },
+      "nearBy": [
+        "FOOD",
+        "SHOPPING"
+      ],
+      "Latitude": 18.296260357410674,
+      "Longitude": 98.81459672687295,
+      "Provider": "Termfai"
+    },
+    {
+      "Id": "PUPA-658",
+      "Name": "ร้านดาวคะนองลำพูน สาขาดอยติ",
+      "chargerAvaliable": [
+        "AC"
+      ],
+      "chargingPort": {
+        "ac": 2,
+        "dc": 0
+      },
+      "chargingPower": {
+        "ac": 3.7,
+        "dc": 0
+      },
+      "nearBy": [
+        "FOOD",
+        "FUEL"
+      ],
+      "Latitude": 18.5469816,
+      "Longitude": 99.0582319,
+      "Provider": "Termfai"
+    },
+    {
+      "Id": "E-VOLT-206605",
+      "Name": "Pepsi-Cola (Thai) Trading(Lamphun)",
+      "chargerAvaliable": [
+        "AC",
+        "DC"
+      ],
+      "chargingPort": {
+        "ac": 2,
+        "dc": 2
+      },
+      "chargingPower": {
+        "ac": 22,
+        "dc": 50
+      },
+      "nearBy": [],
+      "Latitude": 18.61881446838379,
+      "Longitude": 99.04730224609375,
+      "Provider": "EVolt"
+    },
+    {
+      "Id": "PUPA-640",
+      "Name": "โกดังสีเหลือง EV Station บ้านโฮ่ง",
+      "chargerAvaliable": [
+        "AC"
+      ],
+      "chargingPort": {
+        "ac": 1,
+        "dc": 0
+      },
+      "chargingPower": {
+        "ac": 3.7,
+        "dc": 0
+      },
+      "nearBy": [],
+      "Latitude": 18.2568056,
+      "Longitude": 98.8231111,
+      "Provider": "Termfai"
+    }
+  ],
+  "excluded_wrong_province": [
+    {
+      "id": "TESLA-lampangsuperchargers",
+      "name": "Lampang, Thailand - Central",
+      "lat": 18.28281,
+      "lon": 99.49378,
+      "reason": "outside all eight Lamphun district boundaries"
+    }
+  ]
+}

@@ -406,6 +406,7 @@ def load_doh_aadt(year_be=None, province="เชียงใหม่"):
         prov_col = df.columns[-1]
         prov_data = df[df[prov_col].str.strip() == province].copy()
         if not prov_data.empty:
+            prov_data.attrs.update(source_year_be=yr, source_file=fname)
             return prov_data
 
     return pd.DataFrame()

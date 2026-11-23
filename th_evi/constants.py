@@ -211,6 +211,11 @@ PROVINCE_SHEET_INDEX = {
 # Annual new passenger-car registrations by province (used by the adoption
 # curve). Registered BEV stock anchors are kept separately below.
 PROVINCE_NEW_CAR_RATE = {
+    # DLT รย.1 Lamphun: Nov 2025-Dec 2025 (61) plus Jan-Oct 2026
+    # (565). Use the latest complete trailing 12 months as a constant future
+    # baseline, not as a validated forecast of future registrations.
+    "ลำพูน": 626,
+    "Lamphun": 626,
     "เชียงใหม่": 12_362,
     "Chiang Mai": 12_362,
     "ลำปาง": 2_000,
@@ -261,6 +266,10 @@ PROVINCE_NEW_CAR_RATE = {
 }
 # Total passenger car fleet by province (approx)
 PROVINCE_FLEET_SIZE = {
+    # DLT fuel31Oct26_W.xlsx, Lamphun sheet row 8 (Ror.1), verified 2026-11-11.
+    "ลำพูน": 42_138,
+    "Lamphun": 42_138,
+    # DLT 31 Oct 2026, รย.1 registered passenger-car fleet.
     "เชียงใหม่": 461_068,
     "Chiang Mai": 461_068,
     "ลำปาง": 100_950,  # DLT 30 Sep 2026 Ror.1 passenger cars
@@ -301,9 +310,11 @@ PROVINCE_FLEET_SIZE = {
 # The forecast model uses the observed stock at the anchor year, then carries
 # its existing annual adoption and scrappage curve forward.
 PROVINCE_BEV_FLEET_ANCHOR = {
-    "เชียงใหม่": (2026, 17_538),  # DLT Ror.1, cumulative as of 31 Oct 2026
+    "ลำพูน": (2026, 380),  # DLT 31 Oct 2026 Ror.1 BEVs; not all-vehicle BEVs.
+    "Lamphun": (2026, 380),
+    "เชียงใหม่": (2026, 17_538),  # DLT รย.1 BEVs, cumulative 31 Oct 2026
     "Chiang Mai": (2026, 17_538),
-    "ลำปาง": (2026, 1_725),  # DLT Ror.1, cumulative as of 31 Oct 2026
+    "ลำปาง": (2026, 1_725),  # DLT Ror.1, cumulative as of 30 Sep 2026
     "Lampang": (2026, 1_725),
 }
 

@@ -926,7 +926,20 @@ def load_pois_for_province(province: str) -> list[dict[str, Any]]:
     if slug == "lampang" and not csv_rows:
         csv_rows.extend(_read_csv(DATA_DIR / "poi_lampang_city_seed.csv"))
     db_rows = _load_db_pois_for_province(province)
-    return _merge_reference_rows(province, csv_rows, db_rows, "poi_id")
+    return _filter_retired_reference_rows(slug, _merge_reference_rows(province, csv_rows, db_rows, "poi_id"), "poi_id")
+
+
+def _filter_retired_reference_rows(slug: str, rows: list[dict[str, Any]], id_key: str) -> list[dict[str, Any]]:
+    """Keep explicitly retired seed IDs out of CSV/old-DB fallback merges.
+
+    This is a reviewed data correction, not proximity deduplication: legitimate
+    nearby stations remain separate. Historical rows are not deleted from DB.
+    """
+    path = DATA_DIR / f"reference_retirements_{slug}.json"
+    if not path.exists():
+        return rows
+    retired = set(json.loads(path.read_text(encoding="utf-8")).get(id_key, []))
+    return [row for row in rows if str(row.get(id_key) or "").strip() not in retired]
 
 
 @lru_cache(maxsize=64)
@@ -950,6 +963,10 @@ def load_competitors_for_province(
     google_verified = DATA_DIR / f"competitors_{slug}_google_verified.csv"
     if google_verified.exists():
         rows.extend(_read_csv(google_verified))
+    # Reviewed AC-only/context inventories are displayed alongside nationwide
+    # map context, but are not fed into legacy DC demand penalties or bounds.
+    if include_nationwide_kml:
+        rows.extend(_read_csv(DATA_DIR / f"competitors_{slug}_inventory.csv"))
     if include_nationwide_kml and NATIONWIDE_KML_COMPETITOR_PATH.exists():
         canonical_province = SLUG_TO_CANONICAL_PROVINCE.get(slug, province)
         rows.extend(
@@ -958,6 +975,7 @@ def load_competitors_for_province(
             if str(row.get("province") or "").strip() == canonical_province
         )
     rows = _merge_reference_rows(province, rows, _load_db_competitors_for_province(province), "station_id")
+    rows = _filter_retired_reference_rows(slug, rows, "station_id")
     if slug == "chiang_mai":
         rows = _filter_and_dedupe_chiang_mai_competitors(rows)
     elif slug == "nakhon_ratchasima":

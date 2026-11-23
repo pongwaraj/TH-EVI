@@ -1,0 +1,41 @@
+{
+  "reviewed_on": "2026-11-12",
+  "rows": 44,
+  "districts": [
+    "Ban Hong",
+    "Ban Thi",
+    "Li",
+    "Mae Tha",
+    "Mueang Lamphun",
+    "Pa Sang",
+    "Thung Hua Chang",
+    "Wiang Nong Long"
+  ],
+  "retired_seed_ids": [
+    "ban_hong_district_center",
+    "ban_thi_district_center",
+    "lamphun_city_center",
+    "li_district_center",
+    "lotus_lamphun",
+    "mae_tha_district_center",
+    "pa_sang_market",
+    "thung_hua_chang_district_center",
+    "wiang_nong_long_district_center"
+  ],
+  "official_location_rows": 4,
+  "public_map_rows": 40,
+  "field_verified": false,
+  "traffic_counts_observed": false,
+  "source_urls": [
+    "https://travel.lamphunpao.go.th/tourist-attraction/b6esn60ecz10p6he8ohqrsxw",
+    "https://www.ha.or.th/TH/Hospitals/สถานะการรับรอง/Details/952",
+    "https://travel.lamphunpao.go.th/tourist-attraction/x8zs719ibwha1d0xbd4gktiw",
+    "https://www.cmu.ac.th/th/Organization/chiang_mai_university_hariphunchai_centre/contact"
+  ],
+  "coordinate_evidence": {
+    "wiang_nong_long_hospital": "HA Details/952 published coordinate",
+    "hariphunchai_temple": "PAO map URL: https://www.google.com/maps?q=18.577135721925085,99.00840096664683",
+    "lamphun_chatuchak_market": "PAO detail page map URL: https://www.google.com/maps?q=18.5582967%2C99.0365023",
+    "cmu_hariphunchai_centre": "CMU contact iframe https://her.is/2DfKhHO resolves to HERE encoded coordinate"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "reviewed_on": "2026-11-12",
+  "reason": "Replace unsupported 2026-06 seed locations; retain history under data/reference_evidence/lamphun_20261111/before. Prevent old database seeds reappearing during CSV fallback.",
+  "poi_id": [
+    "ban_hong_district_center",
+    "ban_thi_district_center",
+    "lamphun_city_center",
+    "li_district_center",
+    "lotus_lamphun",
+    "mae_tha_district_center",
+    "pa_sang_market",
+    "thung_hua_chang_district_center",
+    "wiang_nong_long_district_center"
+  ],
+  "station_id": [
+    "pea_volta_lamphun_city",
+    "ea_anywhere_lamphun_106",
+    "big_c_lamphun_ac",
+    "ev_station_pluz_lamphun"
+  ]
+}

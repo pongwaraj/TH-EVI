@@ -1,0 +1,289 @@
+{
+  "reviewed_on": "2026-11-12",
+  "records": [
+    {
+      "source": "PEA VOLTA",
+      "station_id": "lamphun_kml_9d52120080d9",
+      "description": {
+        "chargerID": "V26-1123-1103",
+        "number": "PEAN0100300101",
+        "location": {
+          "textEN": "PEA VOLTA Lamphun",
+          "textTH": "PEA VOLTA ลำพูน"
+        },
+        "description": {
+          "textEN": "Lamphun-Pasang Rd, Nai Mueang, Amphoe Mueang Lamphun, Chang Wat Lamphun",
+          "textTH": "ถนน ลำพูน-ป่าซาง ตำบล ในเมือง อำเภอเมืองลำพูน ลำพูน",
+          "textProvinceNameEN": "Lamphun",
+          "textProvinceNameTH": "ลำพูน",
+          "textPostalCode": ""
+        },
+        "lat": "18.56887054",
+        "lng": "98.99656677",
+        "chargerPhoto": "https://volta-webapp.pea.co.th/images/sideBarStation/V26-1123-1103.jpg",
+        "opening": {
+          "nameTH": " เปิดบริการทุกวัน",
+          "nameEN": "Open everyday ",
+          "startDay": 1,
+          "endDay": 7,
+          "startTime": "00:00:00",
+          "endTime": "23:59:59",
+          "openingTimeExceptTH": "เปิดบริการทุกวัน",
+          "openingTimeExceptEN": "เปิดบริการทุกวัน",
+          "openStatus": true,
+          "openStatusTH": "เปิด",
+          "openStatusEN": "Open"
+        }
+      },
+      "connectors": [
+        {
+          "connectorID": 1,
+          "connectorType": "CCS2",
+          "powerType": "DC",
+          "kW": "26"
+        }
+      ]
+    },
+    {
+      "source": "PEA VOLTA",
+      "station_id": "lamphun_kml_48cdde696572",
+      "description": {
+        "chargerID": "V26-1123-1102",
+        "number": "PEAN0100290101",
+        "location": {
+          "textEN": "PEA VOLTA Li",
+          "textTH": "PEA VOLTA ลี้"
+        },
+        "description": {
+          "textEN": "333 Moo 4, Li Subdistrict, Li District, Lamphun 51110",
+          "textTH": "333 หมู่ 4 ตำบล ลี้ อำเภอลี้ ลำพูน 51110",
+          "textProvinceNameEN": "Lamphun",
+          "textProvinceNameTH": "ลำพูน",
+          "textPostalCode": "51110"
+        },
+        "lat": "17.79114532",
+        "lng": "98.95233154",
+        "chargerPhoto": "https://volta-webapp.pea.co.th/images/sideBarStation/V26-1123-1102.jpg",
+        "opening": {
+          "nameTH": " เปิดบริการทุกวัน",
+          "nameEN": "Open everyday ",
+          "startDay": 1,
+          "endDay": 7,
+          "startTime": "00:00:00",
+          "endTime": "23:59:59",
+          "openingTimeExceptTH": "เปิดบริการทุกวัน",
+          "openingTimeExceptEN": "เปิดบริการทุกวัน",
+          "openStatus": true,
+          "openStatusTH": "เปิด",
+          "openStatusEN": "Open"
+        }
+      },
+      "connectors": [
+        {
+          "connectorID": 1,
+          "connectorType": "CCS2",
+          "powerType": "DC",
+          "kW": "26"
+        }
+      ]
+    },
+    {
+      "source": "PEA VOLTA",
+      "station_id": "lamphun_kml_a9a9a9fdd83e",
+      "description": {
+        "chargerID": "C2335A009A0",
+        "number": "PEAN0100430201",
+        "location": {
+          "textEN": "PEA VOLTA Jam Fah Lamphun",
+          "textTH": "PEA VOLTA แจ่มฟ้า เมืองลำพูน"
+        },
+        "description": {
+          "textEN": "Wiang Yong, Mueang Lamphun District, Lamphun 51000",
+          "textTH": "ตำบล เวียงยอง อำเภอเมืองลำพูน ลำพูน 51000",
+          "textProvinceNameEN": "Lamphun",
+          "textProvinceNameTH": "ลำพูน",
+          "textPostalCode": "51000"
+        },
+        "lat": "18.55843925",
+        "lng": "99.03946686",
+        "chargerPhoto": "https://volta-webapp.pea.co.th/images/sideBarStation/C2335A009A0.jpg",
+        "opening": {
+          "nameTH": " เปิดบริการทุกวัน",
+          "nameEN": "Open everyday ",
+          "startDay": 1,
+          "endDay": 7,
+          "startTime": "00:00:00",
+          "endTime": "23:59:59",
+          "openingTimeExceptTH": "เปิดบริการทุกวัน",
+          "openingTimeExceptEN": "เปิดบริการทุกวัน",
+          "openStatus": true,
+          "openStatusTH": "เปิด",
+          "openStatusEN": "Open"
+        }
+      },
+      "connectors": [
+        {
+          "connectorID": 1,
+          "connectorType": "CCS2-1",
+          "powerType": "DC",
+          "kW": "120"
+        },
+        {
+          "connectorID": 2,
+          "connectorType": "CCS2-2",
+          "powerType": "DC",
+          "kW": "120"
+        }
+      ]
+    },
+    {
+      "source": "EGAT",
+      "station_id": "lamphun_kml_6bd71d4f4a6d",
+      "record": {
+        "Name": "สถานีบริการน้ำมัน PT ลำพูน 2",
+        "Address": "233 หมู่ที่4 ตำบลศรีบัวบาน อำเภอเมืองลำพูน จังหวัดลำพูน 51000",
+        "Province": "ลำพูน",
+        "Status": "O",
+        "StationBrand": "ELEX",
+        "Image": "https://ev-emsp.egat.co.th/storage/stations/March2024/hf2UatYWd5c4rkzmxG3T.jpg",
+        "ImageBanner": "https://ev-emsp.egat.co.th/storage/stations/March2024/IVLGyJrPs9kQMx3jA37R.jpg",
+        "Latitude": "18.545895",
+        "Longitude": "99.059059",
+        "MonOpeningHour": "00:00",
+        "MonClosingHour": "23:59",
+        "TueOpeningHour": "00:00",
+        "TueClosingHour": "23:59",
+        "WedOpeningHour": "00:00",
+        "WedClosingHour": "23:59",
+        "ThuOpeningHour": "00:00",
+        "ThuClosingHour": "23:59",
+        "FriOpeningHour": "00:00",
+        "FriClosingHour": "23:59",
+        "SatOpeningHour": "00:00",
+        "SatClosingHour": "23:59",
+        "SunOpeningHour": "00:00",
+        "SunClosingHour": "23:59",
+        "Chargers": [
+          {
+            "Name": "150kW DC Charger",
+            "Type": "DC",
+            "SimultaneousCharging": "Y",
+            "Status": "O",
+            "ChargeHeads": [
+              {
+                "Name": "ChargerHead 1",
+                "Type": "CCS2",
+                "PowerRating": "150kW",
+                "PricePerKwh": 7.5,
+                "Status": "A",
+                "Reservable": "Y",
+                "PriceCurrency": "THB"
+              },
+              {
+                "Name": "ChargerHead 2",
+                "Type": "CCS2",
+                "PowerRating": "150kW",
+                "PricePerKwh": 7.5,
+                "Status": "A",
+                "Reservable": "N",
+                "PriceCurrency": "THB"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "source": "MG",
+      "station_id": "lamphun_kml_35116180e441",
+      "record": {
+        "ev_station_id": 252,
+        "ev_station_latitude": "18.6037668",
+        "ev_station_longitude": "99.0216086",
+        "current_ac": null,
+        "current_dc": "2",
+        "is_active": 1,
+        "updated_at": "2024-01-31 09:57:18",
+        "timetables": [
+          {
+            "id": 8381,
+            "station_id": 252,
+            "day_name": "MON",
+            "time_open": "00:00:00",
+            "time_close": "23:59:00",
+            "created_at": "2024-01-31 09:58:15",
+            "updated_at": "2024-01-31 09:58:15",
+            "string_timerange_th": "00:00 – 23:59 น.",
+            "string_timerange_en": "00:00 – 23:59"
+          },
+          {
+            "id": 8382,
+            "station_id": 252,
+            "day_name": "TUE",
+            "time_open": "00:00:00",
+            "time_close": "23:59:00",
+            "created_at": "2024-01-31 09:58:15",
+            "updated_at": "2024-01-31 09:58:15",
+            "string_timerange_th": "00:00 – 23:59 น.",
+            "string_timerange_en": "00:00 – 23:59"
+          },
+          {
+            "id": 8383,
+            "station_id": 252,
+            "day_name": "WED",
+            "time_open": "00:00:00",
+            "time_close": "23:59:00",
+            "created_at": "2024-01-31 09:58:15",
+            "updated_at": "2024-01-31 09:58:15",
+            "string_timerange_th": "00:00 – 23:59 น.",
+            "string_timerange_en": "00:00 – 23:59"
+          },
+          {
+            "id": 8384,
+            "station_id": 252,
+            "day_name": "THUS",
+            "time_open": "00:00:00",
+            "time_close": "23:59:00",
+            "created_at": "2024-01-31 09:58:15",
+            "updated_at": "2024-01-31 09:58:15",
+            "string_timerange_th": "00:00 – 23:59 น.",
+            "string_timerange_en": "00:00 – 23:59"
+          },
+          {
+            "id": 8385,
+            "station_id": 252,
+            "day_name": "FRI",
+            "time_open": "00:00:00",
+            "time_close": "23:59:00",
+            "created_at": "2024-01-31 09:58:15",
+            "updated_at": "2024-01-31 09:58:15",
+            "string_timerange_th": "00:00 – 23:59 น.",
+            "string_timerange_en": "00:00 – 23:59"
+          },
+          {
+            "id": 8386,
+            "station_id": 252,
+            "day_name": "SAT",
+            "time_open": "23:00:00",
+            "time_close": "23:59:00",
+            "created_at": "2024-01-31 09:58:15",
+            "updated_at": "2024-01-31 09:58:15",
+            "string_timerange_th": "23:00 – 23:59 น.",
+            "string_timerange_en": "23:00 – 23:59"
+          },
+          {
+            "id": 8387,
+            "station_id": 252,
+            "day_name": "SUN",
+            "time_open": "00:00:00",
+            "time_close": "23:59:00",
+            "created_at": "2024-01-31 09:58:15",
+            "updated_at": "2024-01-31 09:58:15",
+            "string_timerange_th": "00:00 – 23:59 น.",
+            "string_timerange_en": "00:00 – 23:59"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "checked_on": "2026-11-12",
+  "doh_permanent_traffic_sensors": {
+    "catalog_url": "https://gdcatalog.go.th/th/dataset/gdpublish-traffic-sensor-pnt",
+    "resource_year_be": 2568,
+    "resource_url": "https://drive.doh.go.th/s/BQoNtyM4fNyN9Pa",
+    "download_result": "connection refused by source server",
+    "contents_inspected": false,
+    "lamphun_aadt_station_matches": null,
+    "note": "Catalog describes locations, highway route and control section for permanent sensors; station coverage and positional accuracy are not established."
+  },
+  "pluz_doi_ti_secondary_listing": {
+    "station_id": "lamphun_kml_02597f846eca",
+    "source_url": "https://www.plugshare.com/location/355275",
+    "source_type": "third_party_directory",
+    "listing_lat": 18.562975,
+    "listing_lon": 99.033601,
+    "listing_dc_heads": 2,
+    "listing_max_kw": 120,
+    "listing_hours": "24/7",
+    "operator_confirmation": false,
+    "note": "Approximately 38 m from the seed coordinate; no assertion of live status or exact charger location."
+  }
+}

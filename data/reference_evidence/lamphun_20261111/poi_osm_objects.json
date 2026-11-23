@@ -1,0 +1,619 @@
+{
+  "source_url": "https://overpass-api.de/api/interpreter",
+  "reviewed_on": "2026-11-12",
+  "raw_snapshot_sha256": "807b39116eecb3268cb42357c32b9120c97f934cbbff0de6e74a62b1ad4456ca",
+  "elements": [
+    {
+      "type": "node",
+      "id": 674670481,
+      "lat": 18.5937573,
+      "lon": 99.0210889,
+      "tags": {
+        "name": "ลำพูน",
+        "name:en": "Lamphun",
+        "name:th": "ลำพูน",
+        "public_transport": "station",
+        "railway": "station",
+        "railway:ref": "ลพ",
+        "railway:station_category": "2",
+        "ref": "ลพ.",
+        "ref:station": "1216",
+        "train": "yes",
+        "wikidata": "Q13021744",
+        "wikipedia": "th:สถานีรถไฟลำพูน"
+      }
+    },
+    {
+      "type": "node",
+      "id": 674670498,
+      "lat": 18.6375979,
+      "lon": 99.0422493,
+      "tags": {
+        "name": "ป่าเส้า",
+        "name:en": "Pa Sao",
+        "name:th": "ป่าเส้า",
+        "public_transport": "station",
+        "railway": "station",
+        "railway:ref": "ปส",
+        "railway:station_category": "4",
+        "ref": "ปส.",
+        "ref:station": "1218",
+        "train": "yes",
+        "wikidata": "Q13021744"
+      }
+    },
+    {
+      "type": "node",
+      "id": 914733544,
+      "lat": 18.5005161,
+      "lon": 99.2653484,
+      "tags": {
+        "ele": "578",
+        "name": "ขุนตาน",
+        "name:en": "Khun Tan",
+        "name:ja": "クンターン",
+        "name:th": "ขุนตาน",
+        "name:zh": "坤坦",
+        "operator": "การรถไฟแห่งประเทศไทย",
+        "public_transport": "station",
+        "railway": "station",
+        "railway:ref": "ขน",
+        "railway:station_category": "3",
+        "ref": "ขน.",
+        "ref:station": "1204",
+        "train": "yes",
+        "wikidata": "Q6633204",
+        "wikipedia": "th:สถานีรถไฟขุนตาน"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2094249669,
+      "lat": 18.4617297,
+      "lon": 99.1390165,
+      "tags": {
+        "name": "ศาลาแม่ทา",
+        "name:en": "Sala Mae Tha",
+        "name:th": "ศาลาแม่ทา",
+        "public_transport": "station",
+        "railway": "station",
+        "railway:ref": "ลท",
+        "railway:station_category": "3",
+        "ref": "ลท.",
+        "ref:station": "1208",
+        "train": "yes",
+        "wikidata": "Q19794084"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2094249670,
+      "lat": 18.5064871,
+      "lon": 99.205463,
+      "tags": {
+        "name": "ทาชมภู",
+        "name:en": "Tha Chomphu",
+        "name:th": "ทาชมภู",
+        "public_transport": "station",
+        "railway": "station",
+        "railway:ref": "าช",
+        "railway:station_category": "3",
+        "ref": "าช.",
+        "ref:station": "1206",
+        "train": "yes",
+        "wikidata": "Q13021696"
+      }
+    },
+    {
+      "type": "node",
+      "id": 1572587488,
+      "lat": 18.5691901,
+      "lon": 99.0071805,
+      "tags": {
+        "amenity": "bus_station",
+        "name": "สถานีขนส่งผู้โดยสารจังหวัดลำพูน",
+        "name:en": "Lamphun Bus Terminal",
+        "name:th": "สถานีขนส่งผู้โดยสารจังหวัดลำพูน"
+      }
+    },
+    {
+      "type": "node",
+      "id": 13110396502,
+      "lat": 18.5515632,
+      "lon": 99.0492366,
+      "tags": {
+        "amenity": "bus_station",
+        "name:en": "Doi Ti Bus Station"
+      }
+    },
+    {
+      "type": "way",
+      "id": 262291001,
+      "center": {
+        "lat": 18.5911002,
+        "lon": 99.0408689
+      },
+      "tags": {
+        "addr:housenumber": "200",
+        "addr:street": "ซุปเปอร์ไฮเวย์ เชียงใหม่-ลำปาง",
+        "brand": "BigC Supercenter",
+        "building": "retail",
+        "check_date:opening_hours": "2022-10-03",
+        "name": "Big C",
+        "opening_hours": "Mo-Su 09:00-22:00",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "way",
+      "id": 262290987,
+      "center": {
+        "lat": 18.5941646,
+        "lon": 99.0408812
+      },
+      "tags": {
+        "building": "retail",
+        "name": "Makro",
+        "opening_hours": "Mo-Su 06:00-22:00",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "way",
+      "id": 802104766,
+      "center": {
+        "lat": 18.559225,
+        "lon": 99.0400399
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name:en": "Jampha Shopping Mall"
+      }
+    },
+    {
+      "type": "way",
+      "id": 328170661,
+      "center": {
+        "lat": 18.3012178,
+        "lon": 98.8172826
+      },
+      "tags": {
+        "brand": "TESCO Lotus",
+        "building": "yes",
+        "name": "TESCO Lotus",
+        "opening_hours": "07:00-20:00",
+        "shop": "supermarket",
+        "source": "Bing, survey"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1462489202,
+      "center": {
+        "lat": 18.6505152,
+        "lon": 99.1243919
+      },
+      "tags": {
+        "building": "yes",
+        "name": "Jampha Savemart",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "way",
+      "id": 204887357,
+      "center": {
+        "lat": 18.5823145,
+        "lon": 98.9941026
+      },
+      "tags": {
+        "amenity": "hospital",
+        "emergency": "yes",
+        "name": "โรงพยาบาลลำพูน",
+        "name:en": "Lamphun Hospital",
+        "name:th": "โรงพยาบาลลำพูน"
+      }
+    },
+    {
+      "type": "way",
+      "id": 335326025,
+      "center": {
+        "lat": 18.4457053,
+        "lon": 98.8879659
+      },
+      "tags": {
+        "amenity": "hospital",
+        "name:en": "Pa Sang Hospital"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1020282004,
+      "center": {
+        "lat": 18.461422,
+        "lon": 99.1294015
+      },
+      "tags": {
+        "amenity": "hospital",
+        "name": "โรงพยาบาลแม่ทา",
+        "name:en": "Mae Tha Hospital"
+      }
+    },
+    {
+      "type": "way",
+      "id": 335316421,
+      "center": {
+        "lat": 18.3221473,
+        "lon": 98.8190697
+      },
+      "tags": {
+        "amenity": "hospital",
+        "name": "โรงพยาบาลบ้านโฮ่ง",
+        "name:en": "Ban Hong Hospital"
+      }
+    },
+    {
+      "type": "way",
+      "id": 483141408,
+      "center": {
+        "lat": 17.7721646,
+        "lon": 98.9575739
+      },
+      "tags": {
+        "amenity": "hospital",
+        "healthcare": "hospital",
+        "name": "โรงพยาบาลลี้",
+        "name:en": "Li Hospital"
+      }
+    },
+    {
+      "type": "way",
+      "id": 318369725,
+      "center": {
+        "lat": 18.6555668,
+        "lon": 99.1267452
+      },
+      "tags": {
+        "amenity": "hospital",
+        "name": "โรงพยาบาลบ้านธิ",
+        "name:en": "Ban Thi Hospital",
+        "name:th": "โรงพยาบาลบ้านธิ",
+        "source": "http://www.mapillary.com/map/im/th2CZe8LNKRiW7WTQIPW3g"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1019302238,
+      "center": {
+        "lat": 17.9935075,
+        "lon": 99.0291567
+      },
+      "tags": {
+        "amenity": "hospital",
+        "check_date": "2026-02-03",
+        "healthcare": "hospital",
+        "name": "โรงพยาบาลทุ่งหัวช้าง",
+        "name:en": "Thung Hua Chang Hospital"
+      }
+    },
+    {
+      "type": "node",
+      "id": 7856667784,
+      "lat": 18.5863841,
+      "lon": 99.0468764,
+      "tags": {
+        "amenity": "hospital",
+        "name": "โรงพยาบาลหริภุญชัยเมมโมเรียล",
+        "name:en": "Hariphunchai Memorial Hospital"
+      }
+    },
+    {
+      "type": "way",
+      "id": 829706370,
+      "center": {
+        "lat": 18.5963337,
+        "lon": 99.0421357
+      },
+      "tags": {
+        "amenity": "hospital",
+        "building": "yes",
+        "building:levels": "7",
+        "name:en": "Lamphun Klaimor Hospital"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1029281206,
+      "center": {
+        "lat": 18.563011,
+        "lon": 99.0359454
+      },
+      "tags": {
+        "amenity": "hospital",
+        "building": "hospital",
+        "healthcare": "hospital",
+        "name": "Pring Lamphun Hospital",
+        "name:en": "Pring Lamphun Hospital"
+      }
+    },
+    {
+      "type": "way",
+      "id": 200549597,
+      "center": {
+        "lat": 18.5741528,
+        "lon": 98.9986448
+      },
+      "tags": {
+        "addr:housenumber": "42",
+        "addr:postcode": "51000",
+        "addr:street": "Lamphun-Pasang",
+        "addr:street:en": "Lamphun-Pasang",
+        "amenity": "college",
+        "name": "วิทยาลัยเทคนิค ลำพูน",
+        "name:en": "Lamphun Technical College",
+        "name:th": "วิทยาลัยเทคนิค ลำพูน",
+        "source": "survey"
+      }
+    },
+    {
+      "type": "way",
+      "id": 477111621,
+      "center": {
+        "lat": 18.5911669,
+        "lon": 99.0515836
+      },
+      "tags": {
+        "addr:country": "Thailand",
+        "addr:district": "Mueang Lamphun",
+        "addr:postcode": "51000",
+        "addr:province": "Lamphun",
+        "addr:subdistrict": "Ban Klang",
+        "alt_name": "นิคมอุตสาหกรรมลำพูน",
+        "alt_name:en": "Lamphun Industrial Estate",
+        "alt_name:th": "นิคมอุตสาหกรรมลำพูน",
+        "contact:facebook": "https://www.facebook.com/boithailandnews",
+        "country": "ไทย",
+        "description": "นิคมอุตสาหกรรมภาคเหนือ จังหวัดลำพูน ランプーン工業団地",
+        "landuse": "industrial",
+        "name": "นิคมอุตสาหกรรมภาคเหนือ (ลำพูน)",
+        "name:en": "Northern Region Industrial Estate (Lamphun)",
+        "name:th": "นิคมอุตสาหกรรมภาคเหนือ (ลำพูน)",
+        "province": "Lamphun",
+        "website": "https://www.ieat.go.th/en/estates/56"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4520725289,
+      "lat": 18.5756325,
+      "lon": 99.0046294,
+      "tags": {
+        "name": "ตลาดสด หนองดอก",
+        "name:en": "Nong Dok Vegetable Market",
+        "name:th": "ตลาดสด หนองดอก",
+        "shop": "supermarket"
+      }
+    },
+    {
+      "type": "node",
+      "id": 1059298259,
+      "lat": 18.5867028,
+      "lon": 99.0490851,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "ตลาดสดนิคมฯสันป่าฝ้าย",
+        "name:th": "ตลาดสดนิคมฯสันป่าฝ้าย"
+      }
+    },
+    {
+      "type": "way",
+      "id": 156818675,
+      "center": {
+        "lat": 18.5954603,
+        "lon": 99.0162177
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "yes",
+        "name": "ตลาดสุขใจ",
+        "name:en": "Sukchai Market",
+        "name:th": "ตลาดสุขใจ",
+        "source": "Bing"
+      }
+    },
+    {
+      "type": "way",
+      "id": 541037810,
+      "center": {
+        "lat": 18.6223016,
+        "lon": 99.0037938
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "yes",
+        "name": "ตลาดวัดประตูป่า",
+        "name:en": "Wat Phratu Pa Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1450770168,
+      "center": {
+        "lat": 18.5768833,
+        "lon": 99.0098622
+      },
+      "tags": {
+        "addr:postcode": "51000",
+        "addr:province": "Lamphun",
+        "amenity": "marketplace",
+        "name": "ขัวมุงท่าสิงห์",
+        "name:en": "Khua Mung Tha Sing"
+      }
+    },
+    {
+      "type": "node",
+      "id": 13304753156,
+      "lat": 18.5771933,
+      "lon": 99.0067031,
+      "tags": {
+        "addr:district": "Mueang Lamphun",
+        "addr:postcode": "51000",
+        "addr:province": "Lamphun",
+        "addr:street": "Inthayongyot Rd",
+        "addr:subdistrict": "Nai Mueang",
+        "name": "พิพิธภัณฑสถานแห่งชาติ​ หริภุญไชย",
+        "name:en": "Hari Phun Chai National Museum",
+        "tourism": "museum",
+        "website": "http://www.virtualmuseum.finearts.go.th/hariphunchai/index.php/th/"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3735398269,
+      "lat": 18.5775492,
+      "lon": 99.0059676,
+      "tags": {
+        "addr:district": "Mueang Lamphun",
+        "addr:postcode": "51000",
+        "addr:province": "Lamphun",
+        "addr:street": "Thanon Wangsai",
+        "addr:subdistrict": "Nai Mueang",
+        "alt_name:en": "Lamphun Community Museum",
+        "name": "พิพิธภัณฑ์ชุมชนเมืองลำพูน",
+        "name:en": "Khum Sampantawong Museum",
+        "opening_hours": "Mo-Su 09:00-16:00",
+        "tourism": "museum"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1463147992,
+      "center": {
+        "lat": 18.5155145,
+        "lon": 98.8945968
+      },
+      "tags": {
+        "addr:district": "Pa Sang",
+        "addr:postcode": "51120",
+        "addr:province": "Lamphun",
+        "addr:subdistrict": "Ban Ruean",
+        "building": "yes",
+        "name": "พิพิธภัณฑ์ท้องถิ่นเวียงเกาะกลาง",
+        "name:en": "Wiang Ko Klang Local Museum",
+        "opening_hours": "Mo-Fr 09:00-16:00",
+        "tourism": "museum"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1463174795,
+      "center": {
+        "lat": 18.1097969,
+        "lon": 98.8866599
+      },
+      "tags": {
+        "building": "yes",
+        "name": "พิพิธภัณฑ์ครูบาศรีวิชัย",
+        "name:en": "Khruba Si Wichai Museum",
+        "tourism": "museum"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2043472190,
+      "lat": 18.4961162,
+      "lon": 99.2697398,
+      "tags": {
+        "name": "อุทยานแห่งชาติดอยขุนตาล",
+        "name:en": "Doi Khuntan National Park",
+        "tourism": "attraction"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3419097415,
+      "lat": 17.583441,
+      "lon": 98.817642,
+      "tags": {
+        "addr:district:en": "Li",
+        "addr:postcode": "51110",
+        "addr:province:en": "Lamphun",
+        "addr:subdistrict:en": "Ko",
+        "is_in:province": "Lamphun",
+        "name": "น้ำตกก้อหลวง",
+        "name:en": "Ko Luang Waterfall",
+        "name:th-Latn": "Nam Tok Ko Luang",
+        "tourism": "attraction",
+        "waterway": "waterfall"
+      }
+    },
+    {
+      "type": "way",
+      "id": 204514249,
+      "center": {
+        "lat": 18.6047187,
+        "lon": 98.9770501
+      },
+      "tags": {
+        "attraction": "historic",
+        "name:en": "The Terracotta Garden at Lamphun",
+        "note": "boundary is approximate",
+        "old_name:en": "Baan Phor Liang Muen Thai Medicinal Plants Garden",
+        "tourism": "attraction"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2894887201,
+      "lat": 18.6164897,
+      "lon": 99.0347314,
+      "tags": {
+        "name": "Royal Princess City",
+        "tourism": "hotel"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1106830230,
+      "center": {
+        "lat": 18.5735447,
+        "lon": 99.0130553
+      },
+      "tags": {
+        "building": "yes",
+        "name": "Easy Hotel1",
+        "phone": "+66 53511558",
+        "source": "Bing",
+        "tourism": "hotel"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2043421171,
+      "lat": 18.520607,
+      "lon": 99.2276037,
+      "tags": {
+        "name": "โรงแรม บุนตาน กอล์ฟ แอนด์ รีสอร์ท",
+        "name:en": "Gassan Khutan Golf and Resort Hotel",
+        "tourism": "hotel"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1020863547,
+      "center": {
+        "lat": 17.799845,
+        "lon": 98.9524316
+      },
+      "tags": {
+        "email": "li-resort@hotmail.com",
+        "internet_access": "wlan",
+        "name": "ลี้ รีสอร์ท",
+        "name:en": "Li Resort",
+        "name:th": "ลี้ รีสอร์ท",
+        "tourism": "hotel",
+        "website": "http://www.li-resort.com"
+      }
+    }
+  ]
+}

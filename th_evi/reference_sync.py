@@ -89,10 +89,12 @@ def _source_manifest(slug: str) -> dict[str, Any]:
         f"competitors_{slug}_seed.csv",
         f"competitors_{slug}_detailed.csv",
         f"competitors_{slug}_google_verified.csv",
+        f"competitors_{slug}_inventory.csv",
         f"business_areas_{slug}.csv",
         f"heatmap_exclusions_{slug}.csv",
         f"hot_zones_{slug}.csv",
         f"district_nodes_{slug}.csv",
+        f"reference_retirements_{slug}.json",
     )
     files = []
     for name in patterns:

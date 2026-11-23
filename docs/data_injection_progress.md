@@ -1,6 +1,6 @@
 # Province Data Injection Progress
 
-Last updated: 2026-06-03
+Last updated: 2026-11-12
 
 This file is the shared progress tracker for AI agents working on province data injection.
 
@@ -46,7 +46,7 @@ Specific entries that contain unconfirmed strong claims:
 | Chiang Mai | chiang_mai | partial | raw_global | staged_csv | partial | partial_verified | partial | partial | ref_imported | provisional | Reconfirm DOPA scoring activation; verify competitor accuracy. |
 | Chiang Rai | chiang_rai | partial | raw_global | staged_csv | partial | partial | partial | partial | ref_imported | provisional | Review POI/competitor coverage and reconfirm source claims. |
 | Lampang | lampang | partial | raw_global | staged_csv | partial | partial | partial | partial | ref_imported | provisional | Add missing POI detail and verify competitor/source claims. |
-| Lamphun | lamphun | partial | raw_global | staged_csv | partial | partial | partial | partial | ref_imported | provisional | Reconfirm source claims and POI/competitor accuracy. |
+| Lamphun | lamphun | source_checked_2568_chainage_only | checked_20261031_runtime_anchor_and_12_month_new_Ror1_flow | DOPA_2568_reconciled | 44_sourced_8_districts | 11_DC_mixed_6_AC_mapped_mixed_evidence | 8_sourced_service_anchors | 5_assumption_labelled | local_parity_only | partial_csv | Confirm counter geolocation and operator hardware/access; future traffic and demand remain unvalidated. Phase hold. See lamphun_reference_readiness_20261112.md. |
 | Nan | nan | partial | raw_global | staged_csv | partial | partial | partial | partial | ref_imported | provisional | Reconfirm source claims and POI/competitor accuracy. |
 | Phayao | phayao | partial | raw_global | staged_csv | partial | partial | partial | partial | ref_imported | provisional | Verify POI/competitors and reconfirm DOPA scoring status. |
 | Phrae | phrae | partial | raw_global | staged_csv | partial_detailed | partial_detailed | partial | partial | ref_imported | provisional | Verify detailed seed rows; audit Den Chai competitors. |
@@ -301,3 +301,82 @@ Copy this template exactly when finishing a province batch. Fill every field. If
   - Historical log entries above remain provisional and should not be read as fully reconciled truth.
 - Next action:
   - Decide whether to expose DB-backed reference data through API loaders or keep CSV as the primary runtime layer for now.
+
+### 2026-11-12 — Lamphun — Codex — AADT
+
+- Scope: Lamphun AADT only; batch began 2026-11-11.
+- Files changed: `data/aadt_lamphun_seed.csv` (25 rows); `data/reference_evidence/lamphun_20261111/doh_lamphun_2568_source.csv` (25 source rows), `aadt_verification.json`, original 25-row CSV in `before/`; preparation/audit scripts and `tests/test_lamphun_reference_data.py`.
+- Code: `th_evi/data.py::load_doh_aadt` preserves actual source year/file; `th_evi/location.py::LocationDemandModel._load_highway_aadt_for_province` chooses 2568 for Lamphun; `th_evi/api.py::list_highways` accepts province/year and returns survey-source/chainage semantics without manufacturing coordinates.
+- Sources added: DOH official CSV 2568, URL and SHA-256 recorded in `aadt_verification.json`.
+- Rows added or updated: replaced 25 year-2566 seed records with all 25 official 2568 counters on 17 routes. Original values matched the 2566 source 25/25; several old English segment names were incorrect and replaced with source Thai names.
+- DB tables touched: `aadt_segments` in local review SQLite only; production none.
+- Test command run: `python -m pytest tests -q --disable-warnings --tb=short` with bundled Python, `PYTHONPATH=tmp/readiness_python_deps`, isolated `TH_EVI_DB_URL=sqlite:///D:/Work/TH-EVI/tmp/lamphun_full_final.sqlite3`.
+- Test result: final full suite 450/450 passed, 275 warnings; recorded in `tmp/lamphun_full_final_tests.log`.
+- Evidence level: code + CSV + source-verified numeric/linear-location records.
+- Official-source cross-check: 25/25 on route + control + km + AADT; bundled 2568 keys also match downloaded source. Tests verify source Thai segment names.
+- Still estimated: exact counter lat/lon unavailable; automatic site traffic mapping is not enabled. Existing AADT fallbacks must not be described as surveyed site traffic.
+- Blockers: official geolocation/chainage geometry or a defensible reviewed mapping is needed before automated Traffic-by-site.
+- Next action: resolve `aadt_location` in `outputs/lamphun_reference_20261112/audit.json`.
+
+### 2026-11-12 — Lamphun — Codex — DLT
+
+- Scope: verify 31 October 2026 registered fleet and connect 2026 passenger fleet anchor.
+- Files changed: `th_evi/constants.py`; `data/reference_evidence/lamphun_20261111/dlt_verification.json`; preparation/audit scripts and Lamphun tests. Existing global DLT CSVs unchanged.
+- Sources added: DLT `fuel31Oct26_W.xlsx`, Lamphun sheet, official URL/hash retained in verification JSON.
+- Rows added or updated: verified two existing fleet-segment rows and one Ror.1–3 summary. Added Thai/English runtime constants for passenger fleet 42,138 and 2026 Ror.1 BEVs 380.
+- DB tables touched: none for DLT in this batch; production none.
+- Test command run: same final full-suite command/environment as AADT entry above; new tests check Thai/English aliases and 380/42,138 share.
+- Test result: 450/450 passed.
+- Evidence level: source-verified workbook + CSV + runtime constants; adoption curve unchanged.
+- Official-source cross-check: segment totals/BEV/HEV/PHEV checked against workbook cells; BEV Ror.1–3 sum checked. Workbook SHA-256 matches recorded official snapshot.
+- Still estimated: after-2026 annual-new-car rate remains the existing generic fallback; this batch does not validate future station demand.
+- Blockers: source-verified Lamphun annual-registration flow required before a multi-year forecast.
+- Next action: resolve `annual_forecast_input` in the audit; do not substitute monthly registrations or cumulative stock as annual flow.
+
+### 2026-11-12 — Lamphun — Codex — POI
+
+- Scope: replace inferred POI pins with attributable physical anchors, across all eight districts.
+- Files changed: `data/poi_lamphun_seed.csv` (44 rows); `data/reference_retirements_lamphun.json` (nine retired POI IDs); evidence `poi_osm_objects.json`, `poi_review.json`, `district_boundaries.json`, and original 18-row CSV in `before/`.
+- Code: `th_evi/spatial.py::_filter_retired_reference_rows` prevents retired seeds returning from old-DB fallback; `load_pois_for_province` uses it. Preparation/audit scripts and tests added.
+- Sources added: 40 OSM physical-object references; four published locations from HA, Lamphun PAO (market/temple), and CMU contact-page map. URL per row; attribution in evidence README.
+- Rows added or updated: 18 original rows become 44 sourced anchors, with category, demand role, province/district, confidence, verification date and point/centroid precision. Corrected Big C, Lamphun Hospital, Jampha/Chatuchak and other seed locations; unsupported generic Lotus Lamphun removed from active references.
+- DB tables touched: `poi_reference` in local review SQLite only; production none.
+- Test command run: final full suite as above; the focused command `python -m pytest tests/test_lamphun_reference_data.py tests/test_reference_sync.py tests/test_map_layers_api.py tests/test_chargers_api.py -q --disable-warnings --tb=short` also ran.
+- Test result: final full suite 450/450; focused integration 21/21.
+- Evidence level: published map/official location references, not field surveys.
+- Official-source cross-check: four published coordinates; every POI passed exactly-one-district membership against retained OSM administrative boundary geometry. OSM is not claimed to be an official cadastral source.
+- Still estimated: venue public charging access, parking entrance, visitor counts and present operating status; polygon centres are not entrance points.
+- Blockers: field/venue confirmation for shortlisted investment locations remains necessary.
+- Next action: use `docs/lamphun_reference_readiness_20261112.md` and row URLs for venue-level follow-up.
+
+### 2026-11-12 — Lamphun — Codex — Competitors
+
+- Scope: reconcile named DC/mixed and AC-only station inventory; remove four unsupported competitor seeds.
+- Files changed: `data/competitors_lamphun_seed.csv` (11 DC/mixed rows); new `data/competitors_lamphun_inventory.csv` (six AC-only rows); station IDs in `data/reference_retirements_lamphun.json`; evidence `operator_station_records.json`, `public_inventory_snapshot.json`, `competitor_review.json`, `competitor_verification_queue.csv` (six mapped AC operator checks), original four-row CSV in `before/`.
+- Code: `th_evi/spatial.py::load_competitors_for_province` includes map-only inventory when map/KML context is requested and excludes it from legacy DC scoring calls; retired IDs filtered after merge. `th_evi/api.py::list_chargers` exposes evidence/type/unknown power for Lamphun. `th_evi/reference_sync.py::_source_manifest` hashes inventory/retirements too.
+- Sources added: PEA description/connector feeds, EGAT locator feed, MG locator, Evolt operator article, Saifah public province endpoint and station-directory cross-checks.
+- Rows added or updated: 11 named DC/mixed + six mapped AC = 17 Lamphun stations; ten existing KML IDs retained to deduplicate. Saifah returned 18 province-labelled rows; one Tesla Central Lampang pin is outside all Lamphun district polygons and was excluded.
+- DB tables touched: `charger_competitors` (11 DC/mixed rows) in local review SQLite only; six AC rows remain map-only CSV; production none.
+- Test command run: final full suite and focused integration as above; `python scripts/audit_lamphun_reference.py` checks local ingest parity and idempotence.
+- Test result: 450/450 full suite; 21/21 focused integration; independent local parity passed and repeat sync added zero rows.
+- Evidence level: mixed — four operator-confirmed identity/coordinate/power records, two partial, eleven public listings across DC/mixed/AC inventory. Complete physical inventory is not claimed.
+- Official-source cross-check: PEA x3 and EGAT x1 rated connectors checked; MG x1 coordinates/DC-head count confirmed but kW absent; Evolt x1 hardware from operator article and coordinate from directory. Public directory 17/17 in-province records reconciled to inventory after boundary exclusion.
+- Still estimated: public access/current operation of directory stations, BYD network discrepancy, MG power and anomalous Saturday schedule, unverified capacity/power sharing. MG kW remains blank in operator-confirmed runtime data.
+- Blockers: operator/venue verification remains; timestamps on feeds are not uptime evidence. AC-only stations are not silently converted to DC competitors.
+- Next action: close operator checks using row-level URLs and six-row queue; keep phase hold.
+
+### 2026-11-12 — Lamphun — Codex — Supporting context and review delivery
+
+- Scope: eight district service anchors, corrected Mae Tha/east-retail context, common five-province evidence standard and explicit remaining gates.
+- Files changed: `data/district_nodes_lamphun.csv` (eight rows), `data/hot_zones_lamphun.csv` (five), `data/business_areas_lamphun.csv` (two); originals retained under evidence `before/`; `context_review.json`, evidence `README.md`; `scripts/prepare_lamphun_reference.py`, `scripts/audit_lamphun_reference.py`, `tests/test_lamphun_reference_data.py` (15 test cases); `docs/northern_core_province_data_standard.md`, `docs/lamphun_reference_readiness_20261112.md`, this tracker.
+- Sources added: reviewed POI coordinates already listed above; no new observed demand pools.
+- Rows added or updated: district nodes 4 → 8; Mae Tha context moved to hospital/Highway 1033 cluster; Jampha/Chatuchak business-area centre aligned with reviewed pins. All zone/business-area pools explicitly labelled legacy screening assumptions with low confidence.
+- DB tables touched: district/hot-zone/business-area reference tables and reference-release metadata in local review SQLite only; production none. Local release verified, not published.
+- Test command run: `python scripts/audit_lamphun_reference.py`; final full suite as above. Required work-order suite `python -m pytest tests/test_heatmap.py tests/test_spatial_click_analysis.py tests/test_evhub_data.py tests/test_db_schema.py -q --disable-warnings --tb=short` observed separately.
+- Test result: audit parity/idempotence passed; full suite 450/450; work-order suite 105/105. Tests cover Heat Map all three modes, known retail click, source consistency, API/loader semantics, boundaries, retirement and map-only AC separation. They do not prove forecast accuracy or live operation.
+- Evidence level: code + CSV + explicit model context; no demand-model formula redesign.
+- Official-source cross-check: not applicable to radius/demand pools; service-node coordinates sourced from the POI layer. Existing DOPA/ADM2 population values not reverified here.
+- Scoring activation confirmed: `th_evi/spatial.py::district_node_field` still multiplies `population_weight`; all eight district nodes match existing population loader with weight in [0.75,1.35]. Population source for Lamphun remains older ADM2 fallback.
+- Still estimated: node radii/multipliers and zone/business-area demand pools, legacy AADT fallback at unmapped sites, after-2026 generic registration flow, district population scope.
+- Blockers: see audit `remaining_checks`; `advance_to_next_phase=false` until relevant gates are closed. No production deployment/database change performed.
+- Next action: review concrete package at `outputs/lamphun_reference_20261112/audit.json`; do not mark Lamphun fully verified or proceed to investment forecasting from pass counts alone. No other province data changed in this batch.

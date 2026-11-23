@@ -1,0 +1,32 @@
+{
+  "reviewed_on": "2026-11-12",
+  "runtime_rows": 11,
+  "operator_confirmed_identity_coordinates_and_power": 4,
+  "operator_identity_but_missing_power": 1,
+  "operator_hardware_directory_coordinates": 1,
+  "directory_only_rows": 5,
+  "retired_seed_ids": [
+    "pea_volta_lamphun_city",
+    "ea_anywhere_lamphun_106",
+    "big_c_lamphun_ac",
+    "ev_station_pluz_lamphun"
+  ],
+  "mapped_ac_inventory": 6,
+  "pending_ac_operator_checks": 6,
+  "public_directory_province_rows": 18,
+  "boundary_checked_lamphun_rows": 17,
+  "excluded_wrong_province": "Saifah province listing includes Tesla Central Lampang; excluded from Lamphun",
+  "complete_inventory_claimed": false,
+  "retained_kml_ids": [
+    "lamphun_kml_02597f846eca",
+    "lamphun_kml_1feae42e07a2",
+    "lamphun_kml_35116180e441",
+    "lamphun_kml_48cdde696572",
+    "lamphun_kml_4c2b78dd496b",
+    "lamphun_kml_6a2cdfa3e072",
+    "lamphun_kml_6bd71d4f4a6d",
+    "lamphun_kml_9d52120080d9",
+    "lamphun_kml_a88e7203b736",
+    "lamphun_kml_a9a9a9fdd83e"
+  ]
+}

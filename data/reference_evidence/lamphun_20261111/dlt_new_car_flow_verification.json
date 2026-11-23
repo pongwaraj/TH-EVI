@@ -1,0 +1,53 @@
+{
+  "sources": [
+    {
+      "file": "dlt_newcar_2025.xlsx",
+      "source_url": "https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=2&data_file=10584",
+      "sha256": "cb7f9e6704b4f2f8aebe971cfc99bb04dc879b6c626537c8cf8a180a693b2a7c",
+      "sheet_cell": "AU8",
+      "vehicle_class": "รย.1",
+      "province": "ลำพูน",
+      "total": 478,
+      "months": {
+        "Jan": 75,
+        "Feb": 30,
+        "Mar": 48,
+        "Apr": 22,
+        "May": 51,
+        "Jun": 44,
+        "Jul": 41,
+        "Aug": 38,
+        "Sep": 33,
+        "Oct": 35,
+        "Nov": 39,
+        "Dec": 22
+      }
+    },
+    {
+      "file": "dlt_newcar_2026_to_october.xlsx",
+      "source_url": "https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=2&data_file=10708",
+      "sha256": "9e2b6c671b6ff713e67eba7fe9a0e28a5d69528a1d208dc128db53f4b20a8296",
+      "sheet_cell": "AU8",
+      "vehicle_class": "รย.1",
+      "province": "ลำพูน",
+      "total": 565,
+      "months": {
+        "Jan": 92,
+        "Feb": 47,
+        "Mar": 54,
+        "Apr": 35,
+        "May": 46,
+        "Jun": 52,
+        "Jul": 51,
+        "Aug": 56,
+        "Sep": 78,
+        "Oct": 54
+      }
+    }
+  ],
+  "trailing_12_months": {
+    "period": "2025-11 through 2026-10",
+    "sum": 626,
+    "use": "constant forecast baseline; not a validated forecast"
+  }
+}

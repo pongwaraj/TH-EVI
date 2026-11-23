@@ -1,4 +1,12 @@
 province,district,area_codes,source_url,reviewed_at
+Lamphun,Mueang Lamphun,5101|5175|5181|5182|5183|5184|5196|5197|5198|5199,https://www.dla.go.th/upload/document/type2/2022/2/26879_2_1644220912085.pdf,2026-11-12
+Lamphun,Mae Tha,5102|5177|5194|5195,https://www.dla.go.th/upload/document/type2/2022/2/26879_2_1644220912085.pdf,2026-11-12
+Lamphun,Ban Hong,5103|5176|5193,https://www.dla.go.th/upload/document/type2/2022/2/26879_2_1644220912085.pdf,2026-11-12
+Lamphun,Li,5104|5191|5192,https://www.dla.go.th/upload/document/type2/2022/2/26879_2_1644220912085.pdf,2026-11-12
+Lamphun,Thung Hua Chang,5105|5190,https://www.dla.go.th/upload/document/type2/2022/2/26879_2_1644220912085.pdf,2026-11-12
+Lamphun,Pa Sang,5106|5180|5185|5188|5189,https://www.dla.go.th/upload/document/type2/2022/2/26879_2_1644220912085.pdf,2026-11-12
+Lamphun,Ban Thi,5107|5186,https://www.dla.go.th/upload/document/type2/2022/2/26879_2_1644220912085.pdf,2026-11-12
+Lamphun,Wiang Nong Long,5178|5179|5187,https://www.dla.go.th/upload/document/type2/2022/2/26879_2_1644220912085.pdf,2026-11-12
 Lampang,Mueang Lampang,5201|5296|5297|5298|5299,https://stat.bora.dopa.go.th/new_stat/webPage/statByYear.php,2026-10-27
 Lampang,Mae Mo,5202|5282,https://stat.bora.dopa.go.th/new_stat/webPage/statByYear.php,2026-10-27
 Lampang,Ko Kha,5203|5279|5280|5295,https://stat.bora.dopa.go.th/new_stat/webPage/statByYear.php,2026-10-27

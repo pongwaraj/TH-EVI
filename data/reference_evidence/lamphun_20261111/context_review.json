@@ -1,0 +1,22 @@
+{
+  "reviewed_on": "2026-11-11",
+  "district_nodes": 8,
+  "covered_districts": [
+    "Ban Hong",
+    "Ban Thi",
+    "Li",
+    "Mae Tha",
+    "Mueang Lamphun",
+    "Pa Sang",
+    "Thung Hua Chang",
+    "Wiang Nong Long"
+  ],
+  "district_anchors": "reviewed hospital locations; not administrative centroids",
+  "node_radius_km": 2.4,
+  "node_confidence_multiplier": 0.8,
+  "node_radius_and_multiplier_are_screening_assumptions": true,
+  "hot_zone_rows": 5,
+  "business_area_rows": 2,
+  "demand_pools_remain_assumptions": true,
+  "district_population_scope": "Existing runtime loader still uses legacy ADM2 fallback for Lamphun; registrar/municipal reconciliation not performed in this batch"
+}

@@ -1,0 +1,12 @@
+{
+  "reviewed_on": "2026-11-11",
+  "source_url": "https://opendata.doh.go.th/dataset/ed101df4-f0a1-4d7f-b9d9-76859b2ca73e/resource/f88f9c4e-b32e-4cd1-bf51-4e1f84ba7b16/download/aadt-68.csv",
+  "download_sha256": "899fa137f05d5eee887550e68784f845234007fc65af4bf069e3c0db65bc6330",
+  "official_rows": 25,
+  "matched_bundled_rows": 25,
+  "distinct_routes": 17,
+  "old_2566_seed_matches": 25,
+  "old_seed_rows": 25,
+  "point_latlon_available": false,
+  "geospatial_assignment_ready": false
+}

@@ -1,0 +1,11 @@
+{
+  "source_url": "https://dataportal.drr.go.th/dataset/3833590c-a0f4-4c99-baf1-8c540aadebb5/resource/0d612f16-e188-4604-b61c-c0da07854ef9/download/2568_traffic_aadt_drr.csv",
+  "source_sha256": "ace3a096445d642a3c0e5dc0baa3920a9618c456a38b3548f6dd0ba9c84bed13",
+  "extract": "drr_aadt_lamphun_2568.csv",
+  "extract_sha256": "7b5c41a3cdcec15039b58e0411ca5540d23370c3fda6c5b17d1cb507e71fd476",
+  "filter": "road_code begins ลพ.",
+  "row_count": 64,
+  "fiscal_year_be": 2568,
+  "precision": "road names and route codes only; no coordinates or validated counter locations",
+  "use": "source inventory only, not merged into geolocated DOH stations or automatic site traffic"
+}
