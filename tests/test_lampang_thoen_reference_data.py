@@ -100,12 +100,16 @@ def test_lampang_dopa_includes_municipalities_and_reconciles_to_province(provinc
 @pytest.mark.parametrize("invalid", ["overlap", "missing", "duplicate_district", "balance"])
 def test_dopa_reviewed_mapping_rejects_incomplete_or_double_counted_population(monkeypatch, tmp_path, invalid):
     mappings = pd.read_csv(ROOT / "data/dopa_district_components.csv", dtype=str)
+    lampang = mappings["province"].eq("Lampang")
+    mueang = lampang & mappings["district"].eq("Mueang Lampang")
+    thoen = lampang & mappings["district"].eq("Thoen")
+    mae_mo = lampang & mappings["district"].eq("Mae Mo")
     if invalid == "overlap":
-        mappings.loc[0, "area_codes"] += "|5208"
+        mappings.loc[mueang, "area_codes"] += "|5208"
     elif invalid == "missing":
-        mappings.loc[7, "area_codes"] = "5208|5283"
+        mappings.loc[thoen, "area_codes"] = "5208|5283"
     elif invalid == "duplicate_district":
-        mappings.loc[1, "district"] = mappings.loc[0, "district"]
+        mappings.loc[mae_mo, "district"] = "Mueang Lampang"
     mappings.to_csv(tmp_path / "dopa_district_components.csv", index=False)
     dopa = pd.read_csv(ROOT / "data/evhub_dopa_population_2568.csv")
     if invalid == "balance":
