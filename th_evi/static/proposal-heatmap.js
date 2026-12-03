@@ -1,0 +1,54 @@
+window.ProposalHeatmap = {
+  capture(map, heatmapLayer, point, info) {
+    const container = map.getContainer();
+    const rect = container.getBoundingClientRect();
+    const {x, y} = map.latLngToContainerPoint([point.lat, point.lon]);
+    const width = Math.min(rect.width, 1000);
+    const height = Math.min(rect.height, 700);
+    const left = Math.max(0, Math.min(rect.width - width, x - width / 2));
+    const top = Math.max(0, Math.min(rect.height - height, y - height / 2));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.floor(width);
+    canvas.height = Math.floor(height);
+    const ctx = canvas.getContext("2d");
+    ctx.translate(-left, -top);
+    ctx.fillStyle = getComputedStyle(container).backgroundColor;
+    ctx.fillRect(left, top, width, height);
+
+    for (const tile of container.querySelectorAll(".leaflet-tile-loaded")) {
+      const box = tile.getBoundingClientRect();
+      const tx = box.left - rect.left;
+      const ty = box.top - rect.top;
+      if (tile.naturalWidth && tx < left + width && tx + box.width > left &&
+          ty < top + height && ty + box.height > top) {
+        ctx.drawImage(tile, tx, ty, box.width, box.height);
+      }
+    }
+    // Use the rectangles already styled by Planning, including its visible
+    // intensity threshold, layer normalization and fragmented cell boundaries.
+    heatmapLayer.eachLayer(layer => {
+      const bounds = layer.getBounds();
+      const nw = map.latLngToContainerPoint(bounds.getNorthWest());
+      const se = map.latLngToContainerPoint(bounds.getSouthEast());
+      ctx.fillStyle = layer.options.fillColor;
+      ctx.globalAlpha = layer.options.fillOpacity;
+      ctx.fillRect(nw.x, nw.y, se.x - nw.x, se.y - nw.y);
+    });
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.arc(x, y, 7, 0, 2 * Math.PI);
+    ctx.fillStyle = "#167cc1";
+    ctx.fill();
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.font = "12px sans-serif";
+    const credit = "© OpenStreetMap contributors";
+    const creditWidth = ctx.measureText(credit).width + 12;
+    ctx.fillStyle = "white";
+    ctx.fillRect(left + width - creditWidth, top + height - 18, creditWidth, 18);
+    ctx.fillStyle = "#172a3d";
+    ctx.fillText(credit, left + width - creditWidth + 6, top + height - 5);
+    return {...info, png_base64: canvas.toDataURL("image/png").split(",", 2)[1]};
+  },
+};

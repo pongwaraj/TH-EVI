@@ -13,6 +13,9 @@
 <script src="/static/site-forecast.js"></script>
 <link rel="stylesheet" href="/static/map-layers.css">
 <script src="/static/map-layers.js"></script>
+<link rel="stylesheet" href="/static/owner-proposal.css">
+<script defer src="/static/owner-proposal.js"></script>
+<script defer src="/static/proposal-heatmap.js"></script>
 <style>
 * { box-sizing: border-box; }
 :root {
@@ -545,6 +548,7 @@ const map = L.map("map", {
 
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: "&copy; OpenStreetMap contributors",
+  crossOrigin: "anonymous",
   noWrap: true
 }).addTo(map);
 
@@ -1008,6 +1012,7 @@ function popupHtml(point) {
       <div class="note">${evidenceText(point)}</div>
       <div class="popup-actions">
         ${point.forecast_available === false ? '' : `<button class="popup-primary" onclick="window.phase1OpenReportChooser(${point.lat}, ${point.lon})">สร้างรายงาน...</button>`}
+        <button type="button" class="popup-primary" onclick="window.openPlanningProposal(${point.lat}, ${point.lon})">สร้าง Proposal เจ้าของพื้นที่</button>
         <button class="popup-primary" onclick="window.phase1AddToShortlist(${point.lat}, ${point.lon})">เพิ่มลง Shortlist</button>
         <button class="popup-primary" onclick="window.phase1SaveTeamPoint(${point.lat}, ${point.lon})">บันทึกให้ทีม</button>
         <button class="popup-maps" onclick="window.phase1OpenGoogleMaps(${point.lat}, ${point.lon})">เปิด Google Maps</button>
@@ -1186,6 +1191,22 @@ window.phase1DownloadOwnerReportPdf = (lat, lon) => {
 window.phase1OpenReportChooser = (lat, lon) => {
   const point = selectedPlanningPointAt(lat, lon);
   if (point) openReportChooser(point);
+};
+window.openPlanningProposal = (lat, lon) => {
+  const point = selectedPlanningPointAt(lat, lon);
+  if (!point) return;
+  try {
+    const heatmap = ProposalHeatmap.capture(map, heatmapLayer, point, {
+      layer: currentMetric() === "net" ? "net" : "demand",
+      resolution_km: latestHeatmapData.resolution_km,
+      year: latestHeatmapData.year,
+    });
+    OwnerProposal.open({lat, lon, province: $("province").value, site_name: reportSiteName(point)}, heatmap);
+  } catch (error) {
+    $("status").textContent = "เตรียมภาพ Heat Map ไม่สำเร็จ โปรดโหลดแผนที่แล้วเลือกจุดอีกครั้ง";
+    $("status").className = "status error";
+    console.error(error);
+  }
 };
 window.phase1SaveTeamPoint = (lat, lon) => {
   const point = selectedPlanningPointAt(lat, lon);
