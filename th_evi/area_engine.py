@@ -168,7 +168,15 @@ def fixed_surface(province: str, year: int, scenario: str, mode: str) -> dict:
         row["lat"] = a + round((row["lat"] - a) / dy) * dy
         row["lon"] = b + round((row["lon"] - b) / dx) * dx
         source_points.append(row)
-    competitors = load_competitors_for_province(province, include_nationwide_kml=False)
+    competitors = list(load_competitors_for_province(province, include_nationwide_kml=False))
+    profile = profile_for_province(province) or {}
+    if profile.get("scope") == "partial_bang_talat_screening_only":
+        # Directory-only candidates have unknown power/access. They inform the
+        # missing-data envelope, not the central competition-pressure score.
+        known_ids = {row.get("station_id") for row in competitors}
+        competitors += [row for row in load_competitors_for_province(province)
+                        if row.get("source_type") == "public_directory"
+                        and row.get("station_id") not in known_ids]
     budget = configured_spatial_budget(province, year)
     surface = allocate_support(source_points, competitors,
                                energy_kwh=budget["connector_kwh"] if budget else None,
@@ -208,6 +216,7 @@ def generate_area_surface(province: str, year: int, scenario: str, resolution_km
         metadata["station_calibration"] = None
         metadata["coverage_status"] = "partial_bang_talat_only_not_province_wide"
         metadata["coverage_note"] = "Partial local reference coverage; not a station demand forecast."
+        metadata["directory_candidates_in_uncertainty_only"] = True
     districts = {}
     if mode == "district":
         for point in fixed["points"]:
