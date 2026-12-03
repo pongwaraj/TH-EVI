@@ -202,6 +202,12 @@ def generate_area_surface(province: str, year: int, scenario: str, resolution_km
                 "uncertainty_semantics": "missing_data_envelope_not_prediction_interval",
                 "density_max_scores": density_max,
                 "normalization": "fixed_support_density", "spatial_weights": "legacy_proxies_not_travel_model"}
+    profile = profile_for_province(canonical) or {}
+    if profile.get("scope") == "partial_bang_talat_screening_only":
+        # Chiang Mai station observations cannot validate a Nonthaburi site.
+        metadata["station_calibration"] = None
+        metadata["coverage_status"] = "partial_bang_talat_only_not_province_wide"
+        metadata["coverage_note"] = "Partial local reference coverage; not a station demand forecast."
     districts = {}
     if mode == "district":
         for point in fixed["points"]:

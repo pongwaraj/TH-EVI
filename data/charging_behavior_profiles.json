@@ -33,6 +33,34 @@
       },
       "fleet_source_url": "https://web.dlt.go.th/statistics/m1_collect_new_car.php",
       "notes": "DLT stock is available. Behaviour and efficiency inputs require Chiang Mai evidence; do not copy US assumptions or legacy proposal session values into this profile."
+    },
+    {
+      "province": "นนทบุรี",
+      "spatial_pilot_enabled": true,
+      "spatial_energy_enabled": false,
+      "spatial_coverage_fraction": null,
+      "scope": "partial_bang_talat_screening_only",
+      "reviewed_on": "2026-12-03",
+      "cohorts": [],
+      "average_dc_session_kwh": null,
+      "dc_vehicle_efficiency": null,
+      "dc_station_efficiency": null,
+      "evidence": {},
+      "notes": "Partial Bang Talat references; no site-level calibration or provincial coverage. Not a vehicle forecast."
+    },
+    {
+      "province": "Nonthaburi",
+      "spatial_pilot_enabled": true,
+      "spatial_energy_enabled": false,
+      "spatial_coverage_fraction": null,
+      "scope": "partial_bang_talat_screening_only",
+      "reviewed_on": "2026-12-03",
+      "cohorts": [],
+      "average_dc_session_kwh": null,
+      "dc_vehicle_efficiency": null,
+      "dc_station_efficiency": null,
+      "evidence": {},
+      "notes": "Partial Bang Talat references; no site-level calibration or provincial coverage. Not a vehicle forecast."
     }
   ]
 }

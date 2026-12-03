@@ -2113,7 +2113,7 @@ async function loadHeatMap() {
     const maxScores = data.max_scores || {};
     const layerMax = Number(maxScores[metric] ?? data.max_heat_score ?? 0);
     const metaText = `${data.point_count} cells | ${resolution.toFixed(2)} km | ${heatmapMetricLabel(metric)} max ${fmt(layerMax)} | ${modeLabel} | ${viewLabel} | ${data.year} ${t(data.scenario)}`;
-    $("heatmap-meta").textContent = metaText;
+    $("heatmap-meta").textContent = metaText + (["นนทบุรี", "Nonthaburi"].includes(province) ? " | ข้อมูลนำร่องเฉพาะบางตะลาด ยังไม่ครอบคลุมทั้งจังหวัด และไม่ใช่การพยากรณ์จำนวนรถ" : "");
     $("heatmap-meta").style.color = "#2c7bb6";
     $("status").textContent = effectiveView !== view
       ? `✓ ${t("heatmapLoaded")} (${t("exclusionsForceGrid")})`
