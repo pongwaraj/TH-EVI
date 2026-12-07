@@ -75,7 +75,7 @@ def test_phitsanulok_heatmap_supports_kaeng_sopha_pt_scope():
         mode="urban",
     )
 
-    assert target["aadt_used"] == 6_946
+    assert target["aadt_used"] == 7_070
     assert target["location_type"] == "highway"
     assert target["net_sessions_per_day"] > 0
     assert any(

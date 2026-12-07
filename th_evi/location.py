@@ -144,9 +144,9 @@ LOCAL_ACCESS_AADT_BBOXES_BY_PROVINCE = {
     ],
     "พิษณุโลก": [
         # The requested Kaeng Sopha point sits on the measured Route 12
-        # Wang Thong - Khek Noi segment. Use that official 2566 counter
+        # Wang Thong - Khek Noi segment, control 0502, km 297+859. Use the 2568 count
         # instead of the province-wide maximum for Route 12.
-        ((16.845, 16.900, 100.620, 100.700), 6_946),
+        ((16.845, 16.900, 100.620, 100.700), 7_070),
     ],
     "นครราชสีมา": [
         # Official Route 24 control 201 (17,539 AADT) is the measured
@@ -475,10 +475,8 @@ class LocationDemandModel:
         if canonical_province in HIGHWAY_AADT_BY_PROVINCE:
             return HIGHWAY_AADT_BY_PROVINCE[canonical_province]
 
-        # Lamphun's reviewed 2568 survey replaces its 2566 seed. This changes
-        # the source year only; it does not assign a counter to an unlocated
-        # site or add a broad road bounding box.
-        year_be = 2568 if canonical_province == "ลำพูน" else 2566
+        # Use the reviewed 2568 DOH counts for Lamphun and Phitsanulok.
+        year_be = 2568 if canonical_province in {"ลำพูน", "พิษณุโลก"} else 2566
         df = load_doh_aadt(year_be=year_be, province=canonical_province)
         if df.empty:
             HIGHWAY_AADT_BY_PROVINCE[canonical_province] = {}
