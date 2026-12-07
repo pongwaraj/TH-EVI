@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "reviewed_on": "2026-12-07",
+  "reason": "Government House is in Bangkok. Generic Phitsanulok-1 is a duplicate of the identified PTT Phitsanulok hub.",
+  "station_id": [
+    "phitsanulok_kml_1a3f79f39f0f",
+    "ptt_charging_station_phitsanulok_1"
+  ]
+}

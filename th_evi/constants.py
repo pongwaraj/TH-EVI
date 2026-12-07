@@ -283,8 +283,8 @@ PROVINCE_FLEET_SIZE = {
     "อุบลราชธานี": 220_000,
     "ภูเก็ต": 155_308,     # DLT Apr 2026 ร.1 passenger-car fleet
     "Phuket": 155_308,
-    "พิษณุโลก": 151_213,  # DLT fuel30Jun26_W.xlsx, รย.1 passenger-car fleet
-    "Phitsanulok": 151_213,
+    "พิษณุโลก": 153_343,  # DLT รย.1 passenger-car fleet, 30 Nov 2026
+    "Phitsanulok": 153_343,
     "ชลบุรี": 440_524,   # DLT 30 Jun 2569 รย.1 passenger-car fleet
     "Chon Buri": 440_524,
     "ศรีสะเกษ": 62_499,  # DLT Apr 2569 รย.1 passenger-car fleet
@@ -310,6 +310,8 @@ PROVINCE_FLEET_SIZE = {
 # The forecast model uses the observed stock at the anchor year, then carries
 # its existing annual adoption and scrappage curve forward.
 PROVINCE_BEV_FLEET_ANCHOR = {
+    "พิษณุโลก": (2026, 5_019),  # DLT รย.1 BEVs, 30 Nov 2026
+    "Phitsanulok": (2026, 5_019),
     "ลำพูน": (2026, 380),  # DLT 31 Oct 2026 Ror.1 BEVs; not all-vehicle BEVs.
     "Lamphun": (2026, 380),
     "เชียงใหม่": (2026, 17_538),  # DLT รย.1 BEVs, cumulative 31 Oct 2026

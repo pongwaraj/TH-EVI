@@ -784,11 +784,12 @@ def test_phitsanulok_competitor_loader_prefers_named_city_and_gateway_stations()
 
     assert {
         "ptt_charging_station_phitsanulok",
-        "ptt_charging_station_phitsanulok_1",
         "ptt_charging_station_phitsanulok_2",
         "ptt_charging_station_phitsanulok_3",
         "sharge_phitsanulok",
     }.issubset(competitor_ids)
+    assert "ptt_charging_station_phitsanulok_1" not in competitor_ids
+    assert "phitsanulok_kml_1a3f79f39f0f" not in competitor_ids
     assert "ev_station_pluz_city_seed" not in competitor_ids
     assert "ev_station_pluz_bypass_seed" not in competitor_ids
     assert "ea_anywhere_city_seed" not in competitor_ids
