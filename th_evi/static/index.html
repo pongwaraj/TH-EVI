@@ -129,6 +129,7 @@ body[data-workspace-mode="planning"] [data-planning-hide="true"] { display: none
   #map-hint { bottom: 20px; }
 }
 </style>
+<script src="/static/heat-cells.js"></script>
 </head>
 <body>
 <aside id="panel">
@@ -369,7 +370,8 @@ body[data-workspace-mode="planning"] [data-planning-hide="true"] { display: none
       </div>
       <div class="planning-meta">
         <div id="status" class="status"></div>
-        <div class="heat-legend">
+        <div id="province-scale" hidden style="font-size:12px;color:#125578;background:#e9f6ff;padding:6px 9px;border-radius:6px"></div>
+      <div class="heat-legend">
           <span data-i18n="heat">Heat Map:</span>
           <span id="heatmap-meta" data-i18n="notLoaded" style="font-weight:600;color:#12395b">ยังไม่ได้โหลด</span>
         </div>
@@ -1344,6 +1346,7 @@ function addDistrictSummaryMarkers(data) {
 }
 
 function drawGridHeat(data) {
+  HeatCells.describeScale(data);
   const metric = currentHeatmapMetric();
   const latStep = Number(data.lat_step_deg || 0);
   const lonStep = Number(data.lon_step_deg || 0);
@@ -1351,7 +1354,7 @@ function drawGridHeat(data) {
   const halfLon = lonStep > 0 ? lonStep / 2 : 0.0045;
   data.points.forEach(point => {
     const displayIntensity = pointDisplayIntensity(point, metric);
-    if (displayIntensity < HEATMAP_MIN_VISIBLE_INTENSITY) return;
+    if (!Number.isFinite(displayIntensity) || displayIntensity < HeatCells.minimum(data)) return;
     const color = heatColor(displayIntensity);
     const cellOpacity = Math.max(0.32, Math.min(0.78, 0.24 + 0.58 * displayIntensity));
 
@@ -1363,7 +1366,8 @@ function drawGridHeat(data) {
     const heatCell = L.rectangle(bounds, {
       stroke: false,
       fillColor: color,
-      fillOpacity: cellOpacity
+      fillOpacity: cellOpacity,
+      ...(displayIntensity < HEATMAP_MIN_VISIBLE_INTENSITY ? HeatCells.lowBand(displayIntensity) : {})
     }).addTo(heatmapLayer);
 
     heatCell.on("click", e => {
@@ -1375,6 +1379,8 @@ function drawGridHeat(data) {
 }
 
 function drawClassicHeat(data) {
+  HeatCells.describeScale(data);
+  if (HeatCells.minimum(data) < HEATMAP_MIN_VISIBLE_INTENSITY) return drawGridHeat(data);
   if (Number(data?.metadata?.heatmap_exclusion_count || 0) > 0) {
     drawGridHeat(data);
     return;
@@ -1383,7 +1389,7 @@ function drawClassicHeat(data) {
   const heatPoints = [];
   data.points.forEach(point => {
     const displayIntensity = pointDisplayIntensity(point, metric);
-    if (displayIntensity < HEATMAP_MIN_VISIBLE_INTENSITY) return;
+    if (!Number.isFinite(displayIntensity) || displayIntensity < HeatCells.minimum(data)) return;
     heatPoints.push([point.lat, point.lon, Math.max(0.2, Math.min(1, displayIntensity))]);
   });
 
@@ -2092,6 +2098,7 @@ async function loadHeatMap() {
     if (requestId !== activeHeatmapRequestId) return;
     latestHeatmapData = data;
     heatmapLayer.clearLayers();
+    HeatCells.describeScale(null);
 
     if (view === "classic") {
       drawClassicHeat(data);
@@ -2129,6 +2136,7 @@ async function loadHeatMap() {
     if (err && err.name === "AbortError") return;
     if (requestId !== activeHeatmapRequestId) return;
     heatmapLayer.clearLayers();
+    HeatCells.describeScale(null);
     latestHeatmapData = null;
     $("heatmap-meta").textContent = t("heatmapUnavailable");
     $("status").textContent = `⚠ ${err.message}`;

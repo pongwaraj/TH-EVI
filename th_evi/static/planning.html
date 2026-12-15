@@ -195,6 +195,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   .report-modal-actions { grid-template-columns: 1fr; }
 }
 </style>
+<script src="/static/heat-cells.js"></script>
 </head>
 <body>
 <aside>
@@ -286,6 +287,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
         <div class="metric"><span>Default Heat Layer</span><strong>Net Opportunity</strong></div>
         <div class="metric"><span>Planning Goal</span><strong>Shortlist for Survey</strong></div>
       </div>
+      <div id="province-scale" hidden style="font-size:12px;color:#125578;background:#e9f6ff;padding:6px 9px;border-radius:6px"></div>
       <div class="legend">
         <div class="legend-row"><span class="legend-swatch" style="background:#fff3bf"></span> Low</div>
         <div class="legend-row"><span class="legend-swatch" style="background:#ffd166"></span> Watchlist</div>
@@ -519,15 +521,6 @@ const PROVINCE_API_VALUES = {
   "แพร่": "Phrae",
   "แม่ฮ่องสอน": "Mae Hong Son"
 };
-const HEAT_COLORS = [
-  { at: 0.30, color: "#fff3bf" },
-  { at: 0.45, color: "#ffd166" },
-  { at: 0.60, color: "#f8961e" },
-  { at: 0.75, color: "#ef476f" },
-  { at: 0.90, color: "#b5179e" },
-  { at: 1.00, color: "#7b2cbf" }
-];
-const HEATMAP_MIN_VISIBLE_INTENSITY = 0.30;
 const STATION_TIERS = [
   { id: "starter", maxKwh: 220, sessions: 8, label: "Starter", spec: "30 kW | 1 หัวชาร์จ", note: "เริ่มต้นในจุดทดลองหรือทำเลชุมชนขนาดเล็ก" },
   { id: "compact", maxKwh: 500, sessions: 16, label: "Compact", spec: "60 kW | 2 หัวชาร์จ", note: "เหมาะกับจุดแวะสั้นและ community retail" },
@@ -619,34 +612,6 @@ function syncProvinceSearch() {
   mapLayers.setProvince(apiProvinceValue());
 }
 
-function colorForIntensity(intensity) {
-  const normalized = Math.max(HEATMAP_MIN_VISIBLE_INTENSITY, Math.min(1, Number(intensity || 0)));
-  for (let i = 1; i < HEAT_COLORS.length; i += 1) {
-    const prev = HEAT_COLORS[i - 1];
-    const next = HEAT_COLORS[i];
-    if (normalized <= next.at) {
-      const ratio = (normalized - prev.at) / Math.max(next.at - prev.at, 0.0001);
-      const from = hexToRgb(prev.color);
-      const to = hexToRgb(next.color);
-      return rgbToHex(
-        from.r + (to.r - from.r) * ratio,
-        from.g + (to.g - from.g) * ratio,
-        from.b + (to.b - from.b) * ratio
-      );
-    }
-  }
-  return HEAT_COLORS[HEAT_COLORS.length - 1].color;
-}
-
-function hexToRgb(hex) {
-  const value = parseInt(hex.replace("#", ""), 16);
-  return { r: (value >> 16) & 255, g: (value >> 8) & 255, b: value & 255 };
-}
-
-function rgbToHex(r, g, b) {
-  return "#" + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
-}
-
 function recommendationForPoint(point) {
   if (point.forecast_available === false) {
     return { label: "พื้นที่คัดกรอง", spec: "ยังไม่ระบุขนาดสถานี", note: "คะแนนพื้นที่ไม่ใช่จำนวนรถที่จะมาชาร์จ" };
@@ -665,13 +630,6 @@ function pointMetricValue(point, metric = currentMetric()) {
     return Number(point.net_opportunity_score ?? point.heat_score ?? 0);
   }
   return Number(point.demand_score ?? point.heat_score ?? 0);
-}
-
-function pointMetricIntensity(point, metric = currentMetric()) {
-  if (metric === "net") {
-    return Number(point.display_intensity ?? point.intensity_layers?.net ?? point.intensity ?? 0);
-  }
-  return Number(point.intensity_layers?.demand ?? point.display_intensity ?? point.intensity ?? 0);
 }
 
 function metricLabel(metric = currentMetric()) {
@@ -1095,16 +1053,9 @@ function drawDistrictSummaries(data) {
 }
 
 function attachCell(point, data) {
-  const latHalf = Number(data.lat_step_deg || 0) / 2;
-  const lonHalf = Number(data.lon_step_deg || 0) / 2;
-  const intensity = pointMetricIntensity(point);
-  if (intensity < HEATMAP_MIN_VISIBLE_INTENSITY) return;
-  const fillColor = colorForIntensity(intensity);
-  const fillOpacity = Math.max(0.32, Math.min(0.78, 0.24 + 0.58 * intensity));
-  const fragments = point.coverage_fragments || [[
-    [point.lat - latHalf, point.lon - lonHalf],
-    [point.lat + latHalf, point.lon + lonHalf]
-  ]];
+  const cell = HeatCells.style(point, data, currentMetric());
+  if (!cell) return;
+  const {fillColor, fillOpacity, fragments} = cell;
   fragments.forEach(bounds => {
   const rectangle = L.rectangle(bounds, {
     stroke: false,
@@ -1144,26 +1095,16 @@ async function loadHeatmap() {
   $("status").className = "status";
   $("load-btn").disabled = true;
   heatmapLayer.clearLayers();
+  HeatCells.describeScale(null);
   districtLayer.clearLayers();
   try {
     const resp = await fetch(`/api/heatmap?province=${encodeURIComponent(province)}&year=${year}&scenario=base&mode=${mode}&resolution_km=${encodeURIComponent(resolution)}&method=${encodeURIComponent(new URLSearchParams(location.search).get("method") || "auto")}`, { signal: activeHeatmapController.signal });
     if (!resp.ok) throw new Error(await resp.text());
     const data = await resp.json();
     if (requestId !== activeHeatmapRequestId) return;
-    if (data.metadata?.production_method === "fixed_support_area_v1") {
-      (data.points || []).forEach(point => {
-        point.forecast_available = false;
-        point.score_semantics = data.metadata.score_semantics;
-        point.support_area_km2 ??= data.resolution_km ** 2;
-        point.intensity_layers = {};
-        for (const [layer, field] of Object.entries({demand: "demand_score", competition: "competition_score", net: "net_opportunity_score"})) {
-          point.intensity_layers[layer] = Math.min(1, point[field] / point.support_area_km2 / Math.max(data.metadata.density_max_scores[layer], 1e-12));
-        }
-        point.heat_score = point.net_opportunity_score;
-        point.display_intensity = point.intensity = point.intensity_layers.net;
-        Object.assign(point, data.support_evidence?.[point.support_ids?.[0]] || {});
-      });
-    }
+    HeatCells.prepare(data);
+    HeatCells.describeScale(data);
+
     latestHeatmapData = data;
     showPhayaoRoads(data.province, requestId).catch(console.warn);
     (data.points || []).forEach(point => attachCell(point, data));
