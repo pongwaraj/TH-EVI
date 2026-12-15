@@ -732,7 +732,14 @@ SessionLocal: sessionmaker[Session] | None = None
 def get_session_factory() -> sessionmaker[Session]:
     global SessionLocal
     if SessionLocal is None:
-        SessionLocal = create_session_factory()
+        url = get_database_url()
+        if os.getenv("VERCEL_ENV") == "production" and url.startswith("postgresql"):
+            # The production schema is provisioned before deployment. Cold
+            # starts must not ALTER tables or reset sequences in live traffic.
+            engine = create_engine(url, pool_pre_ping=True)
+            SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+        else:
+            SessionLocal = create_session_factory()
     return SessionLocal
 
 

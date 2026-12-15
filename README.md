@@ -137,3 +137,10 @@ Tracked datasets include Chiang Mai AADT files, population tables, OSM charging
 station data, and `Fuel_NewCar_Apr69.xls`. Large derived datasets and notebook
 HTML outputs are ignored, except for `th_evi/static/index.html`, which is kept
 as the local frontend for the API.
+
+### Production database initialization
+
+Vercel production requests use the existing PostgreSQL schema. Provision a new
+database and apply schema upgrades before deployment via the database setup
+process using `th_evi.db.create_session_factory()`. The web request handler
+does not run DDL or reset sequences. Local SQLite initialization is unchanged.

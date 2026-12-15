@@ -168,3 +168,19 @@ def test_reference_schema_supports_hot_zones_and_district_nodes():
         assert zone.updated_at is not None
         assert node.node_id == "cm_mueang"
         assert node.active is True
+
+
+def test_vercel_runtime_uses_prepared_postgres_without_schema_mutations(monkeypatch):
+    from th_evi import db
+    monkeypatch.setattr(db, "SessionLocal", None)
+    monkeypatch.setenv("VERCEL_ENV", "production")
+    monkeypatch.setenv("TH_EVI_DB_URL", "postgresql://localhost/thevi_test")
+
+    def unexpected_setup():
+        raise AssertionError("Runtime tried to change the production schema")
+
+    monkeypatch.setattr(db, "create_session_factory", unexpected_setup)
+    factory = db.get_session_factory()
+    assert factory.kw["bind"].dialect.name == "postgresql"
+    assert db.get_session_factory() is factory
+    factory.kw["bind"].dispose()
