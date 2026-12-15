@@ -5,12 +5,16 @@
     th: { title: 'ชั้นข้อมูล', heat: 'Heat Map', pois: 'POI ของเรา', competitors: 'สถานีคู่แข่ง',
       candidates: 'พื้นที่ที่บันทึก', loading: 'กำลังโหลด', empty: 'ไม่มีข้อมูล', failed: 'โหลดไม่สำเร็จ',
       retry: 'ลองใหม่', maps: 'Google Maps', street: 'Street View', power: 'กำลังสูงสุด',
-      unknownPower: 'ยังไม่ยืนยันกำลังไฟ', unknownType: 'ยังไม่ยืนยันชนิดหัวชาร์จ', bays: 'หัวชาร์จ',
+      unknownPower: 'ยังไม่ยืนยันกำลังสูงสุดต่อหัว', unknownType: 'ยังไม่ยืนยันชนิดหัวชาร์จ', bays: 'หัวชาร์จ',
+      sitePower: 'กำลังรวมสถานี', accessUnknown: 'ยังไม่ยืนยันการใช้งานข้ามยี่ห้อ',
+      referencePrice: 'ราคาอ้างอิง (บาท/kWh)',
       status: 'สถานะข้อมูล', unverified: 'ยังไม่ยืนยัน', source: 'แหล่งข้อมูล' },
     en: { title: 'Map layers', heat: 'Heat Map', pois: 'Our POIs', competitors: 'Competitors',
       candidates: 'Saved sites', loading: 'Loading', empty: 'No data', failed: 'Load failed',
       retry: 'Retry', maps: 'Google Maps', street: 'Street View', power: 'Maximum power',
       unknownPower: 'Power not confirmed', unknownType: 'Connector type not confirmed', bays: 'connectors',
+      sitePower: 'Total site power', accessUnknown: 'Other-brand access not confirmed',
+      referencePrice: 'Reference price (THB/kWh)',
       status: 'Data status', unverified: 'Not verified', source: 'Source' }
   };
   function mount({ map, heatLayers, poiLayer, competitorLayer, candidateLayer = null }) {
@@ -79,9 +83,15 @@
       if (key === 'competitors') {
         if (row.network || row.operator) line(row.network || row.operator);
         const power = Number(row.max_kw);
+        const sitePower = Number(row.total_site_kw);
+        if (Number.isFinite(sitePower) && sitePower > 0) line(`${t('sitePower')}: ${sitePower} kW`);
+        if (row.access_scope === 'brand_access_unconfirmed') line(t('accessUnknown'));
         line(Number.isFinite(power) && power > 0 ? `${t('power')}: ${power} kW` : t('unknownPower'));
         const guns = Number(row.guns ?? row.capacity);
         if (Number.isInteger(guns) && guns > 0) line(`${guns} ${t('bays')}`);
+        if (row.compatible_guns && row.compatible_guns < guns) line(`CCS2: ${row.compatible_guns}`);
+        if (row.price_per_kwh) line(`${t('referencePrice')}: ${Number(row.price_per_kwh).toFixed(2)}`);
+        if (row.opening_hours && row.opening_hours !== 'unknown') line(row.opening_hours);
         line(['dc', 'ac'].includes(row.charging_type) ? row.charging_type.toUpperCase() : t('unknownType'));
       }
       line(`${t('status')}: ${row.verification_status || t('unverified')}`);

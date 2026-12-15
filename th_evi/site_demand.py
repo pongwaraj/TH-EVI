@@ -201,6 +201,7 @@ def transfer_site_demand(*, lat, lon, year, points, competitors, reference_stati
     _positive("support_weight_sum", total_weight)
     candidate = {"station_id": "proposed_site", "lat": lat, "lon": lon,
                  "max_kw": station.max_kw_per_gun, "guns": station.guns,
+                 "total_site_kw": station.total_site_kw,
                  "connector_summary": "DC CCS2"}
     choice_rows, unknowns = [], {}
     reference_share = 0.0

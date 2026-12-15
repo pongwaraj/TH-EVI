@@ -299,6 +299,15 @@ def test_dlt_ingest_prefers_latest_snapshot_without_touching_prior_month(monkeyp
         assert rows['2569-09'].bev == 500
         assert rows['2569-10'].bev == 600
         assert rows['2569-10'].source_url.endswith('data_file=1340')
+    _write_csv(tmp_path / 'evhub_dlt_fleet_2569_11.csv', columns, [
+        {**base, 'source_file': 'fuel30Nov26_W.xlsx', 'source_month': '2569-11',
+         'province': 'พิษณุโลก', 'bev': 750}])
+    with Session() as session:
+        stats = ingest.ingest_dlt_province_fleet(session, ingest.seed_reference_sources(session))
+        assert stats == {'source_month': '2569-11', 'processed_rows': 2, 'new_rows': 1}
+        session.flush()
+        nov = session.query(DLTProvinceFleetSnapshot).filter_by(source_month='2569-11').one()
+        assert nov.bev == 750 and nov.source_url.endswith('data_file=1350')
 
 
 def test_aadt_official_crosscheck_downgrades_mismatch(monkeypatch, tmp_path):

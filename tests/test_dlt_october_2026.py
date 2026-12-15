@@ -22,8 +22,12 @@ def test_october_fleet_rows_are_province_unique_and_numerically_consistent():
     assert int(lookup['เชียงใหม่', 'all_vehicle_law']['total_vehicles']) == 1683232
     assert int(lookup['เชียงใหม่', 'ror1_passenger_car']['bev']) == 17538
     assert int(lookup['พะเยา', 'ror1_passenger_car']['bev']) == 571
-    assert observed_bev_fleet('Chiang Mai')['source_month'] == '2569-10'
-    assert observed_bev_fleet('Chiang Mai')['bev'] == 17538
+    # November is a partial refresh. Other provinces retain their October rows.
+    assert observed_bev_fleet('Chiang Mai')['source_month'] == '2569-11'
+    assert observed_bev_fleet('Chiang Mai')['bev'] == 18190
+    assert observed_bev_fleet('Phayao')['source_month'] == '2569-11'
+    assert observed_bev_fleet('Phayao')['bev'] == 610
+    assert observed_bev_fleet('Lamphun')['source_month'] == '2569-10'
 
 
 def test_october_private_summary_has_76_provinces_and_matches_component_totals():

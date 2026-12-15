@@ -180,6 +180,48 @@ def _iter_anchor_points(
     return anchors
 
 
+def missing_heatmap_provinces(session) -> list[str]:
+    """List provinces without input coordinates, not a certification of data quality.
+
+    Inspect reference tables in one query. The nationwide charger directory,
+    exclusions and traffic counts alone cannot define a demand surface.
+    """
+    from sqlalchemy import select, union
+    from . import spatial
+    from .reference_sync import REFERENCE_LAYERS
+
+    statements = []
+    for layer, model, _, _ in REFERENCE_LAYERS:
+        if layer == "heatmap_exclusions":
+            continue
+        lat, lon = (model.center_lat, model.center_lon) if hasattr(model, "center_lat") else (model.lat, model.lon)
+        statements.append(select(model.province).where(
+            model.active.is_(True), lat.is_not(None), lon.is_not(None)))
+    database = set(session.scalars(union(*statements)))
+    files = {p.name for p in spatial.DATA_DIR.glob("*.csv")}
+    missing = []
+    for thai, province in spatial.THAILAND_PROVINCE_PAIRS:
+        if province in database or thai in database:
+            continue
+        slug = spatial.PROVINCE_SLUGS[province]
+        sources = [
+            f"poi_{slug}_seed.csv", f"district_nodes_{slug}.csv",
+            f"hot_zones_{slug}.csv", f"business_areas_{slug}.csv",
+            f"competitors_{slug}_seed.csv", f"competitors_{slug}_detailed.csv",
+            f"competitors_{slug}_google_verified.csv",
+        ]
+        if slug == "lampang":
+            sources.append("poi_lampang_city_seed.csv")
+        if not any(
+            _float_or_none(row.get("center_lat", row.get("lat"))) is not None
+            and _float_or_none(row.get("center_lon", row.get("lon"))) is not None
+            for name in sources if name in files
+            for row in spatial._read_csv(spatial.DATA_DIR / name)
+        ):
+            missing.append(province)
+    return missing
+
+
 def _province_bounds(
     pois: list[dict[str, Any]],
     zones: list[dict[str, Any]],
@@ -635,6 +677,7 @@ def generate_province_heatmap(
     resolution_km: float = 1.0,
     mode: Literal["urban", "community", "district"] = "urban",
     method: str = "legacy",
+    *, dc_support_only: bool = False,
 ) -> dict[str, Any]:
     """Generate a province heat map for urban hotspots or community coverage."""
     if scenario not in VALID_HEATMAP_SCENARIOS:
@@ -663,6 +706,10 @@ def generate_province_heatmap(
         exclusions = [r for r in exclusions if not str(r.get("exclusion_id")).startswith("py_kwan_phayao_")]
         pois = [r for r in pois if not on_water(r)]
     bounds = _province_bounds(pois, zones, business_areas, competitors, district_nodes, resolution_km)
+    if dc_support_only:
+        # Preserve the grid origin even when a station lacks evidence to support a cell.
+        from .competition import dc_support_anchors
+        competitors = dc_support_anchors(competitors)
     scenario_factor = SCENARIO_FACTORS.get(scenario, 1.0)
     min_context, min_heat = _heatmap_thresholds(mode)
 

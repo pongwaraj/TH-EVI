@@ -361,6 +361,8 @@ CONFIDENCE_MULTIPLIERS = {
 
 COMPETITOR_STATUS_MULTIPLIERS = {
     "verified": 1.0,
+    "operator_dc": 1.0,
+    "directory_dc": 0.72,
     "public_listing_verified_ac_only": 0.30,
     "public_listing_needs_operator_verification": 0.72,
     "operator_app_verification_needed": 0.70,
@@ -560,6 +562,8 @@ def _load_db_competitors_for_province(province: str) -> list[dict[str, Any]]:
             )) else None,
             "guns": row.gun_count,
             "max_kw": row.max_kw,
+            "total_site_kw": row.total_site_kw,
+            "status": row.status,
             "connector_summary": row.connector_summary,
             "power_summary": row.power_summary,
             "source_url": row.source_url,
@@ -755,6 +759,10 @@ def _filter_and_dedupe_chiang_mai_competitors(rows: list[dict[str, Any]]) -> lis
         source_type = str(row.get("source_type") or "").strip().lower()
         source = str(row.get("source") or "").strip().lower()
         status_rank = {
+            "operator_dc": 5,
+            "directory_dc": 4,
+            "directory_ac": 3,
+            "directory_pending": 2,
             "verified": 5,
             "partial": 4,
             "public_listing_verified_ac_only": 3,
@@ -945,6 +953,30 @@ def _filter_retired_reference_rows(slug: str, rows: list[dict[str, Any]], id_key
     return [row for row in rows if str(row.get(id_key) or "").strip() not in retired]
 
 
+def _review_cm_inventory(rows):
+    """Apply dated branch-level evidence before merging published database rows."""
+    path = DATA_DIR / "chiang_mai_competitor_review_20261213.json"
+    if not path.exists():
+        return rows
+    review = json.loads(path.read_text(encoding="utf8"))
+    result = []
+    for source in rows:
+        record = review["stations"].get(source.get("station_id"))
+        if not record:
+            result.append(source)
+            continue
+        row = {**source, **record, "reviewed_on": review["reviewed_on"]}
+        kind = record["kind"]
+        row.update(verification_status=record.get("source_grade", "directory") + "_" + kind,
+                   max_kw=record.get("max_kw"), guns=record.get("guns"), gun_count=record.get("guns"),
+                   dc_fast={"dc":True, "ac":False}.get(kind), power_summary="",
+                   connector_summary={"dc":"DC", "ac":"AC Type 2"}.get(kind, ""))
+        if kind == "pending":
+            row["access_scope"] = record.get("access_scope", "pending_review")
+        result.append(row)
+    return result
+
+
 @lru_cache(maxsize=64)
 def load_competitors_for_province(
     province: str,
@@ -977,6 +1009,8 @@ def load_competitors_for_province(
             for row in _read_csv(NATIONWIDE_KML_COMPETITOR_PATH)
             if str(row.get("province") or "").strip() == canonical_province
         )
+    if slug == "chiang_mai":
+        rows = _review_cm_inventory(rows)
     rows = _merge_reference_rows(province, rows, _load_db_competitors_for_province(province), "station_id")
     rows = _filter_retired_reference_rows(slug, rows, "station_id")
     if slug == "chiang_mai":
@@ -1555,6 +1589,8 @@ def competitor_penalty_field(
     contributions = []
     skipped_without_coordinates = 0
     for competitor in competitors:
+        if competitor.get("kind") in {"pending", "ac"}:
+            continue
         comp_lat = _float_or_none(competitor.get("lat"))
         comp_lon = _float_or_none(competitor.get("lon"))
         if comp_lat is None or comp_lon is None:
@@ -2003,6 +2039,7 @@ def analyze_click_location(
         "mode": mode,
         "location_type": location_type,
         "aadt_used": location_result["aadt_used"],
+        "aadt_source": location_result.get("aadt_source", "unknown"),
         "fleet_ev_share_pct": location_result["fleet_ev_share_pct"],
         "charge_probability_pct": location_result["charge_probability_pct"],
         "raw_base_sessions": area_demand["raw_base_sessions"],

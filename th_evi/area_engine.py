@@ -6,13 +6,14 @@ not another forecast. Missing behaviour leaves physical outputs unavailable.
 
 from __future__ import annotations
 
+from collections import Counter
 from copy import deepcopy
 from functools import lru_cache
 from math import ceil, floor, fsum, isfinite
 
 from .charging_energy import allocate_energy_budget
-from .competition import dc_competition_pressure
-from .charging_profiles import configured_spatial_budget, profile_for_province
+from .competition import METHOD as COMPETITION_METHOD, dc_competition_pressure
+from .charging_profiles import configured_spatial_budget, observed_bev_fleet, profile_for_province
 from .constants import canonical_province_name
 from .poi_policy import screening_weight
 
@@ -33,14 +34,16 @@ def allocate_support(points: list[dict], competitors: list[dict], *, energy_kwh=
     if physical and coverage_fraction is None:
         raise ValueError("Physical allocation requires an explicit spatial coverage fraction")
     weights = {}
+    evidence_by_id = {}
     for index, point in enumerate(points):
         # These are legacy spatial proxies ONLY; never generate a physical budget.
         evidence = screening_weight(
-            model_prior=point.get("model_sessions", 0), poi_score=point.get("poi_score", 0),
+            model_prior=point.get("traffic_prior", point.get("model_sessions", 0)), poi_score=point.get("poi_score", 0),
             zone_score=point.get("zone_score", 0), business_area_score=point.get("business_area_score", 0),
             district_score=point.get("district_score", 0),
         )
         weights[str(index)] = evidence["weight"]
+        evidence_by_id[str(index)] = evidence
     has_weights = fsum(weights.values()) > 0
     budget = float(energy_kwh) if physical else 100.0
     coverage = float(coverage_fraction) if physical else (1.0 if has_weights else 0.0)
@@ -52,6 +55,11 @@ def allocate_support(points: list[dict], competitors: list[dict], *, energy_kwh=
         competition = gross * pressure["competition_share"]
         available = gross - competition
         row = deepcopy(point)
+        if "traffic_prior" in row:
+            # Keep metadata aligned with the weights used in this allocation.
+            recalculated = evidence_by_id[str(len(output))]
+            row.update(screening_evidence=recalculated, screening_weight=recalculated["weight"])
+            row.pop("traffic_prior")
         row["support_id"] = str(len(output))
         row.update({
             "demand_score": gross, "competition_score": competition,
@@ -141,7 +149,7 @@ def aggregate_support(points: list[dict], lat_step: float, lon_step: float, reso
             row["area_available_connector_kwh"] = row["net_opportunity_score"]
         row["top_competitors"] = sorted(row.pop("evidence_by_station").values(), key=lambda p: p["pressure"], reverse=True)
         row["competition_unknown_count"] = sum(
-            item["public_active"] and item["charging_type"] != "ac" and (
+            item["public_active"] and item["charging_type"] in {"dc", "unknown"} and (
                 not item["direct_dc_eligible"] or item["guns"] is None
             ) for item in row["top_competitors"]
         )
@@ -157,7 +165,9 @@ def fixed_surface(province: str, year: int, scenario: str, mode: str) -> dict:
 
     # Preserve the audited activity/water exclusion mask. Legacy values supply
     # relative evidence only; their session units are not carried into forecasts.
-    support = generate_province_heatmap(province, year, scenario, SUPPORT_KM, mode, method="legacy")
+    chiang_mai = canonical_province_name(province) == "เชียงใหม่"
+    support = generate_province_heatmap(province, year, scenario, SUPPORT_KM, mode, method="legacy",
+                                        dc_support_only=chiang_mai)
     # Reconstruct coherent cell centers from the fixed origin; legacy JSON
     # rounds each coordinate separately, leaving sub-metre gaps/overlaps.
     dy, dx = support["lat_step_deg"], support["lon_step_deg"]
@@ -178,12 +188,24 @@ def fixed_surface(province: str, year: int, scenario: str, mode: str) -> dict:
                         if row.get("source_type") == "public_directory"
                         and row.get("station_id") not in known_ids]
     budget = configured_spatial_budget(province, year)
+    source_metadata = dict(support["metadata"])
+    if chiang_mai:
+        from .traffic import screen_support
+        source_metadata["traffic"] = screen_support(source_points, year, scenario)
     surface = allocate_support(source_points, competitors,
                                energy_kwh=budget["connector_kwh"] if budget else None,
                                coverage_fraction=budget["coverage_fraction"] if budget else None)
     surface["physical_basis"] = budget
+    if chiang_mai:
+        source_metadata.update(
+            support_anchor_station_count=source_metadata.get("competitor_count"),
+            competitor_count=len(competitors),
+            support_cell_count=len(source_points),
+            aadt_source_counts=dict(Counter(p.get("aadt_source", "unknown") for p in source_points)),
+            observed_fleet=observed_bev_fleet(province),
+        )
     surface.update(lat_step_deg=support["lat_step_deg"], lon_step_deg=support["lon_step_deg"],
-                   bounds=support["bounds"], zones=support["zones"], source_metadata=support["metadata"])
+                   bounds=support["bounds"], zones=support["zones"], source_metadata=source_metadata)
     return surface
 
 
@@ -205,7 +227,7 @@ def generate_area_surface(province: str, year: int, scenario: str, resolution_km
     metadata = {**fixed["source_metadata"], "production_method": METHOD,
                 "score_semantics": "allocated_connector_kwh_not_site_forecast" if physical else "normalized_screening_share_percent", "forecast_available": False,
                 "energy_budget_enforced": physical, "fixed_support_km": SUPPORT_KM,
-                "accounting": fixed["accounting"], "competition_method": "dc_relative_pressure_v1_not_sales",
+                "accounting": fixed["accounting"], "competition_method": COMPETITION_METHOD,
                 "physical_basis": fixed.get("physical_basis"),
                 "uncertainty_semantics": "missing_data_envelope_not_prediction_interval",
                 "density_max_scores": density_max,
@@ -285,6 +307,10 @@ def analyze_area_cell(lat: float, lon: float, province: str, year: int, scenario
                       "Area screening share is not customers/day, competitor sales or a site forecast.",
                       "Travel behaviour, incoming travel and station choice are not calibrated.",
                   ], metadata=surface["metadata"])
+    if cell and canonical_province_name(province) == "เชียงใหม่":
+        from .traffic import road_context, context_text
+        result["traffic"] = road_context(lat, lon)
+        result["traffic_note"] = context_text(result["traffic"])
     if cell and cell["competition_unknown_count"]:
         result["warnings"].append("Some nearby stations have unconfirmed DC type, power or connector counts; competition can be understated.")
     return result

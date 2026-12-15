@@ -269,9 +269,9 @@ PROVINCE_FLEET_SIZE = {
     # DLT fuel31Oct26_W.xlsx, Lamphun sheet row 8 (Ror.1), verified 2026-11-11.
     "ลำพูน": 42_138,
     "Lamphun": 42_138,
-    # DLT 31 Oct 2026, รย.1 registered passenger-car fleet.
-    "เชียงใหม่": 461_068,
-    "Chiang Mai": 461_068,
+    # DLT 30 Nov 2026, รย.1 registered passenger-car fleet.
+    "เชียงใหม่": 462_249,
+    "Chiang Mai": 462_249,
     "ลำปาง": 100_950,  # DLT 30 Sep 2026 Ror.1 passenger cars
     "อุดรธานี": 180_000,
     # DLT April 2569 รย.1 passenger-car fleet (not all vehicle classes).
@@ -314,8 +314,8 @@ PROVINCE_BEV_FLEET_ANCHOR = {
     "Phitsanulok": (2026, 5_019),
     "ลำพูน": (2026, 380),  # DLT 31 Oct 2026 Ror.1 BEVs; not all-vehicle BEVs.
     "Lamphun": (2026, 380),
-    "เชียงใหม่": (2026, 17_538),  # DLT รย.1 BEVs, cumulative 31 Oct 2026
-    "Chiang Mai": (2026, 17_538),
+    "เชียงใหม่": (2026, 18_190),  # DLT รย.1 BEVs, cumulative 30 Nov 2026
+    "Chiang Mai": (2026, 18_190),
     "ลำปาง": (2026, 1_725),  # DLT Ror.1, cumulative as of 30 Sep 2026
     "Lampang": (2026, 1_725),
 }

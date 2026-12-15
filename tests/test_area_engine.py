@@ -5,7 +5,7 @@ import pytest
 
 from th_evi.api import app, _clear_reference_caches
 from th_evi import area_engine as engine
-from th_evi.competition import competitor_evidence, dc_competition_pressure
+from th_evi.competition import competitor_evidence, dc_competition_pressure, dc_support_anchors
 
 
 def competitor(**kwargs):
@@ -30,6 +30,30 @@ def test_missing_power_is_never_assumed_to_be_120(field):
 def test_no_implicit_gun_count():
     evidence = competitor_evidence(competitor(guns=None, connector_summary="DC CCS2"))
     assert evidence["guns"] is None
+
+
+def test_shared_power_limits_pressure_without_manufacturing_connector_ratings():
+    old = competitor(guns=None, gun_count=12, connector_summary="DC", max_kw=720,
+                     power_summary="720 kW site power", total_site_kw=720)
+    hub = competitor(guns=10, max_kw=180, total_site_kw=900)
+    assert competitor_evidence(old)["max_kw"] is None
+    assert competitor_evidence(old)["pressure_kw_per_head"] == 60
+    assert competitor_evidence(hub)["max_kw"] == 180
+    assert competitor_evidence(hub)["pressure_kw_per_head"] == 90
+    result = dc_competition_pressure(18.005, 99.005, [old, hub])
+    assert result["pressure"] == pytest.approx(.5 * 12**.5 + .75 * 10**.5)
+    anchors = dc_support_anchors([old, hub, competitor(max_kw=None), competitor(status="closed")])
+    assert [r["max_kw"] for r in anchors] == [60, 90]
+    assert old["max_kw"] == 720 and hub["max_kw"] == 180
+
+
+def test_restricted_and_inactive_stations_are_not_public_dc_pressure():
+    rows = [competitor(station_id="brand", access_scope="brand_access_unconfirmed"),
+            competitor(status="offline"), competitor(active=False), competitor(dc_fast=False)]
+    result = dc_competition_pressure(18.005, 99.005, rows)
+    assert result["pressure"] == 0
+    assert result["unknown_station_ids"] == ["brand"]
+    assert not dc_support_anchors(rows)
 
 
 def test_assumed_numeric_power_in_existing_data_is_not_verified_evidence():

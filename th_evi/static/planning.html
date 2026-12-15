@@ -8,6 +8,9 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <link rel="stylesheet" href="/static/map-coordinates.css">
 <script src="/static/place-search.js"></script>
+<script src="/static/heat-cells.js"></script>
+<script src="/static/traffic.js"></script>
+<script src="/static/heat-coverage.js"></script>
 <script src="/static/map-coordinates.js"></script>
 <link rel="stylesheet" href="/static/site-forecast.css">
 <script src="/static/site-forecast.js"></script>
@@ -74,6 +77,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .check-row input { width: auto; }
 .status { margin-top: 10px; min-height: 18px; font-size: 12px; color: var(--muted); }
 .status.error { color: #b42318; }
+#coverage-note { margin-top:8px; padding:9px 12px; border-left:3px solid #d48b19; border-radius:6px;
+  background:#fff3db; color:#79460b; font-size:13px; }
 .summary-card {
   padding: 14px;
   border-radius: 14px;
@@ -195,7 +200,6 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   .report-modal-actions { grid-template-columns: 1fr; }
 }
 </style>
-<script src="/static/heat-cells.js"></script>
 </head>
 <body>
 <aside>
@@ -203,6 +207,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
     <h1>TH-EVI Planning</h1>
     <p>ดู Heat Map ระดับจังหวัดและอำเภอใหญ่ เพื่อคัดจุดที่ควรส่งทีมเซลส์หรือทีม Survey ไปตรวจพื้นที่ต่อได้ทันที</p>
     <div class="hero-links">
+      <a href="/executive">รายงานผู้บริหาร</a>
       <a href="/analysis">Advanced Analysis</a>
       <a href="/admin">Data Admin</a>
     </div>
@@ -214,6 +219,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
       <label class="label" for="province-search">จังหวัด</label>
       <input id="province-search" list="province-options" autocomplete="off" placeholder="ค้นหาจังหวัด">
       <datalist id="province-options"></datalist>
+      <div id="coverage-note" role="status" hidden></div>
       <select id="province" style="display:none">
         <option value="เชียงใหม่">เชียงใหม่</option>
         <option value="สมุทรปราการ">สมุทรปราการ</option>
@@ -267,6 +273,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
       </select>
     </div>
     <div class="field">
+      <div id="traffic-layer" hidden>
+        <label><input type="checkbox" style="width:auto;height:auto"> แนวถนนและจุดนับ AADT</label>
+        <small></small>
+      </div>
       <label class="label" for="recorded-by">ชื่อผู้บันทึก</label>
       <input id="recorded-by" type="text" placeholder="เช่น Aom / ฝ่ายขายเหนือ">
     </div>
@@ -546,6 +556,7 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
 }).addTo(map);
 
 const heatmapLayer = L.layerGroup().addTo(map);
+const showTraffic = TrafficLayer(map);
 const districtLayer = L.layerGroup().addTo(map);
 const competitorLayer = L.layerGroup().addTo(map);
 const poiLayer = L.layerGroup();
@@ -598,6 +609,35 @@ function renderProvinceOptions() {
   $("province-options").innerHTML = options.map(value => `<option value="${value}"></option>`).join("");
   $("province-search").value = DEFAULT_PROVINCE;
   $("province").value = DEFAULT_PROVINCE;
+  HeatCoverage.ready.then(() => {
+    for (const option of $("province-options").options) {
+      if (HeatCoverage.unavailable(PROVINCE_API_VALUES[option.value])) option.label = "ยังไม่มี Heat Map";
+    }
+    checkProvinceCoverage();
+  });
+}
+
+function checkProvinceCoverage() {
+  if (apiProvinceValue() !== "Chiang Mai") showTraffic(false);
+  const missing = HeatCoverage.unavailable(apiProvinceValue());
+  $("coverage-note").hidden = !missing;
+  $("coverage-note").textContent = missing ? HeatCoverage.notice($("province").value) : "";
+  if (missing) {
+    activeHeatmapRequestId++;
+    activeHeatmapController?.abort();
+    activeHeatmapController = null;
+    latestHeatmapData = selectedPlanningPoint = null;
+    map.closePopup();
+    heatmapLayer.clearLayers();
+    HeatCells.describeScale(null);
+    districtLayer.clearLayers();
+    renderDistrictList({district_summaries:[]});
+    $("status").textContent = "";
+    $("load-btn").disabled = true;
+  } else if (!activeHeatmapController) {
+    $("load-btn").disabled = false;
+  }
+  return !missing;
 }
 
 function syncProvinceSearch() {
@@ -610,6 +650,7 @@ function syncProvinceSearch() {
     $("province-search").value = $("province").value;
   }
   mapLayers.setProvince(apiProvinceValue());
+  checkProvinceCoverage();
 }
 
 function recommendationForPoint(point) {
@@ -1072,6 +1113,18 @@ function attachCell(point, data) {
       .setLatLng(event.latlng)
       .setContent(content)
       .openOn(map);
+    if (data.metadata?.traffic) {
+      const note = document.createElement("div");
+      note.className = "note";
+      content.querySelector("table").after(note);
+      fetch("/api/traffic/chiang-mai/context", {method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({lat:selected.lat,lon:selected.lon})})
+        .then(response => response.ok ? response.json() : Promise.reject())
+        .then(ref => {
+          note.textContent = ref.note + " · ข้อมูลสายทางใช้ประกอบการสำรวจ";
+          if (popup.isOpen()) popup.update();
+        }).catch(() => {note.textContent="ไม่สามารถโหลดข้อมูลสายทางได้";});
+    }
     THEVISiteForecast.renderInto(popup.getElement().querySelector('[data-site-forecast]'), {
       lat: selected.lat, lon: selected.lon, province: data.province, year: Number(data.year)
     }, () => popup.update());
@@ -1083,6 +1136,7 @@ async function loadHeatmap() {
   map.closePopup();
   selectedPlanningPoint = null;
   syncProvinceSearch();
+  if (HeatCoverage.unavailable(apiProvinceValue())) return;
   const province = apiProvinceValue();
   const mode = $("scope").value;
   const resolution = $("resolution").value;
@@ -1099,15 +1153,20 @@ async function loadHeatmap() {
   districtLayer.clearLayers();
   try {
     const resp = await fetch(`/api/heatmap?province=${encodeURIComponent(province)}&year=${year}&scenario=base&mode=${mode}&resolution_km=${encodeURIComponent(resolution)}&method=${encodeURIComponent(new URLSearchParams(location.search).get("method") || "auto")}`, { signal: activeHeatmapController.signal });
-    if (!resp.ok) throw new Error(await resp.text());
+    if (!resp.ok) {
+      const detail = (await resp.json().catch(() => ({}))).detail;
+      throw new Error(HeatCoverage.noAnchors(detail) ? HeatCoverage.notice($("province").value) :
+        "ระบบไม่สามารถโหลดข้อมูลได้ กรุณาลองอีกครั้ง");
+    }
     const data = await resp.json();
     if (requestId !== activeHeatmapRequestId) return;
     HeatCells.prepare(data);
     HeatCells.describeScale(data);
-
+    showTraffic(Boolean(data.metadata?.traffic));
     latestHeatmapData = data;
     showPhayaoRoads(data.province, requestId).catch(console.warn);
     (data.points || []).forEach(point => attachCell(point, data));
+    if (!heatmapLayer.getLayers().length) throw new Error("ไม่มีพื้นที่สีสำหรับตัวเลือกนี้ กรุณาลองเปลี่ยนมุมมองหรือความละเอียด");
     renderDistrictList(data);
     if (mode === "district") drawDistrictSummaries(data);
     if (data.bounds && !coordinateSearch.getTarget()) {
@@ -1186,8 +1245,11 @@ window.phase1SaveTeamPoint = (lat, lon) => {
 };
 
 $("province-search").addEventListener("change", syncProvinceSearch);
+$("province-search").addEventListener("input", () => {
+  if (Object.hasOwn(PROVINCE_API_VALUES, $("province-search").value)) syncProvinceSearch();
+});
 $("province-search").addEventListener("blur", syncProvinceSearch);
-$("province").addEventListener("change", () => { $("province-search").value = $("province").value; renderTeamShortlist(); mapLayers.setProvince(apiProvinceValue()); });
+$("province").addEventListener("change", () => { $("province-search").value = $("province").value; renderTeamShortlist(); mapLayers.setProvince(apiProvinceValue()); checkProvinceCoverage(); });
 $("recorded-by").addEventListener("input", saveRecorderName);
 ["report-template","report-site-name","report-start-year","report-end-year","report-avg-kwh","report-price","report-owner-gp","report-electricity-cost","report-cpo-gp-rate","report-capex","report-annual-om","report-perception-factor","report-spec","report-note"].forEach(id => {
   $(id).addEventListener("input", saveReportOptions);

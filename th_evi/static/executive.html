@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TH-EVI Executive · วิเคราะห์ทำเลสถานีชาร์จ</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/static/executive.css">
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script defer src="/static/heat-cells.js"></script>
+<script defer src="/static/traffic.js"></script>
+<script defer src="/static/heat-coverage.js"></script>
+<script defer src="/static/map-coordinates.js"></script>
+<script defer src="/static/proposal-heatmap.js"></script>
+<script defer src="/static/executive.js"></script>
+</head>
+<body>
+<header><nav>
+  <img src="/static/tce-logo.png" alt="TCE"><b>TH-EVI</b><span>Executive</span>
+  <a href="/planning">เปิดแผนที่ Planning ↗</a>
+</nav></header>
+<main>
+  <div class="row title"><h1>วิเคราะห์ทำเลสถานีชาร์จ</h1><button type="button" class="link" id="example">ลองตัวอย่าง R7F2</button></div>
+  <form id="search" class="card">
+    <label>พิกัดหรือลิงก์ Google Maps<input id="coords" autocomplete="off" placeholder="วางละติจูด, ลองจิจูด"></label>
+    <button id="find" type="submit">วิเคราะห์พื้นที่</button>
+    <span class="or">หรือ</span>
+    <label>สำรวจรายจังหวัด<select id="province"><option value="">เลือกจังหวัด</option></select></label>
+    <button id="load-province" type="button">โหลด Heat Map</button>
+  </form>
+  <div id="coverage-note" role="status" hidden></div>
+  <div id="province-scale" hidden style="font-size:12px;color:#125578;background:#e9f6ff;padding:6px 9px;border-radius:6px"></div>
+      <div id="message" role="status">วางพิกัดเพื่อวิเคราะห์ทันที หรือเลือกจังหวัดแล้วโหลด Heat Map เพื่อค้นหาทำเล</div>
+  <div class="workspace">
+    <section class="card geo">
+      <div class="row">
+        <h2>Heat Map</h2><span id="area"></span>
+        <button class="link" id="zoom-province" type="button" hidden>ดูทั้งจังหวัด</button>
+        <button class="link" id="center" type="button" hidden>กลับไปที่หมุด</button>
+      </div>
+      <div id="map"></div>
+      <div id="traffic-layer" hidden>
+        <label><input type="checkbox"> แนวถนนและจุดนับ AADT</label>
+        <small></small>
+      </div>
+      <div class="legend">ต่ำ<i></i>สูง <span>ความต้องการชาร์จ</span>
+        <label for="resolution">กริด</label>
+        <select id="resolution"><option value="0.5">500 ม.</option><option value="0.25">250 ม.</option></select></div>
+      <div class="readout">
+        <div>ประมาณการสุทธิจากโมเดลพิกัด<div><strong id="net">—</strong> ครั้ง/วัน</div></div>
+        <div><b id="basis"></b><div id="source"></div></div>
+      </div>
+      <div id="traffic-panel" hidden>
+        <b>การจราจรรอบหมุด</b>
+        <p id="traffic-info"></p>
+        <p>ใช้เปรียบเทียบแนวถนน ควรนับรถที่ผ่านหน้าที่ดินแยกต่างหาก</p>
+        <details id="survey">
+          <summary>ระบุทางเข้าและจุดกลับรถสำหรับรายงาน</summary>
+          <div class="access-buttons">
+            <button id="gate-here">ใช้หมุดเป็นทางเข้า</button>
+            <button id="gate-pick">เลือกทางเข้าบนแผนที่</button>
+            <button id="gate-clear">ล้างข้อมูล</button>
+          </div>
+          <div id="directions" hidden>
+            <label>ทิศทางที่รถวิ่งผ่านทางเข้า<select id="direction"></select></label>
+            <div class="fields">
+              <div><label><span id="heading-a"></span><select id="access-a"></select></label>
+                <button id="turn-a" hidden>ปักจุดกลับรถ</button></div>
+              <div><label><span id="heading-b"></span><select id="access-b"></select></label>
+                <button id="turn-b" hidden>ปักจุดกลับรถ</button></div>
+            </div>
+          </div>
+          <p id="access-info" role="status"></p>
+          <p>บันทึกตามผลสำรวจเฉพาะรายงานนี้ ระยะเป็นเส้นตรง ข้อมูลนี้ไม่ปรับดีมานด์อัตโนมัติ</p>
+        </details>
+      </div>
+    </section>
+    <section class="card settings">
+      <h2>ข้อมูลในรายงาน</h2>
+      <label>ชื่อโครงการหรือสถานที่<input id="site" maxlength="90" placeholder="ใช้ชื่อจังหวัดและพิกัดหากเว้นว่าง"></label>
+      <label>ที่อยู่ <small>(ถ้ามี)</small><input id="address" maxlength="120" placeholder="ถนน ตำบล อำเภอ"></label>
+      <details id="recipient">
+        <summary>ข้อมูลลูกค้าและใบเสนอราคา</summary>
+        <p>กรอกเฉพาะรายการที่ต้องการให้ปรากฏใน Word</p>
+        <label>เสนอต่อ<input id="customer" maxlength="90" autocomplete="off" placeholder="ชื่อบริษัทหรือผู้รับเอกสาร"></label>
+        <label>เลขที่ใบเสนอราคา<input id="quotation" maxlength="40" autocomplete="off"></label>
+        <label>ผู้ประสานงาน TCE<input id="contact" maxlength="90" autocomplete="off" placeholder="ชื่อและช่องทางติดต่อ"></label>
+      </details>
+      <form id="plan">
+        <div class="row"><h2>ขนาดสถานี</h2><button type="button" class="link" id="reset">คืนค่าจากแผนที่</button></div>
+        <div class="suggest"><div id="advice">เลือกจุดเพื่อดูคำแนะนำ</div><button type="button" class="link" id="apply">ใช้ค่าที่แนะนำ</button></div>
+        <div class="fields">
+          <label>เป้าปีแรก (คัน/วัน)<input type="number" name="demand" min="0" max="5000" step=".01" required></label>
+          <label>กำลังต่อตู้ (kW)<input type="number" name="kw" min="10" max="1000" required></label>
+          <label>จำนวนตู้ DC<input type="number" name="cabinets" min="1" max="12" required></label>
+          <label>ช่องจอดต่อตู้<input type="number" name="bays_per_unit" min="1" max="12" required></label>
+        </div>
+        <div id="spec">—</div>
+        <details id="supply">
+          <summary>หม้อแปลงและเสารับไฟ</summary>
+          <label>รูปแบบตามแบบไฟฟ้า<select name="mount">
+            <option value="auto">ไม่ระบุรูปแบบ</option>
+            <option value="single">แบบแขวนเสาเดี่ยว</option>
+            <option value="pair">แบบคานเสาคู่</option>
+            <option value="ground">แบบตั้งพื้นพร้อมเสารับไฟ</option>
+          </select></label>
+          <label>ขนาดหม้อแปลงตามแบบไฟฟ้า (kVA)<input name="transformer_kva" type="number" min="1" max="100000" step="1" placeholder="เว้นว่างหากยังไม่มีขนาดที่ยืนยัน"></label>
+          <p>รายงานจะแสดงเฉพาะรูปแบบและขนาดหม้อแปลงที่ระบุ</p>
+        </details>
+        <details id="finance"><summary>เงินลงทุนและสมมติฐาน <span id="investment"></span></summary>
+          <p>ค่าเริ่มต้นจาก R7F2 ขนาด 360 kW งบลงทุนคงที่ กรุณาปรับตามใบเสนอราคาของทำเลนี้</p>
+          <div class="fields">
+            <label>เงินลงทุนรวม (บาท)<input name="capex" min=".01" max="1000000000"></label>
+            <label>รถเพิ่มต่อปี (%)<input name="growth" max="100"></label>
+            <label>พลังงาน (kWh/คัน)<input name="kwh" min="1" max="200"></label>
+            <label>ราคาขาย (บาท/kWh)<input name="price" min=".01" max="100"></label>
+            <label>ค่าไฟ (บาท/kWh)<input name="cost" max="100"></label>
+            <label>แพลตฟอร์ม (% รายได้)<input name="platform" max="100"></label>
+            <label>GP พื้นที่ (บาท/kWh)<input name="gp" max="100"></label>
+            <label>ค่าเช่าและอื่น ๆ (บาท/ปี)<input name="fixed" max="100000000"></label>
+          </div>
+          <label class="check"><input name="limit_capacity" type="checkbox" checked>จำกัดยอดขายตามกำลังไฟและช่องจอด</label>
+          <p>หากปิด จะคำนวณตามเป้าทุกปีเพื่อเทียบรายงานเดิม</p>
+        </details>
+      </form>
+    </section>
+  </div>
+  <section class="card" id="review" hidden>
+    <div class="row"><h2>ตรวจข้อมูลก่อนออกเอกสาร</h2><button type="button" class="link" id="edit-recipient">แก้ไขข้อมูลลูกค้า</button></div>
+    <b id="review-site"></b>
+    <p id="review-customer"></p>
+    <p id="review-plan"></p>
+    <p id="review-equipment"></p>
+    <p id="review-check"></p>
+    <p id="photo-note">เพิ่มภาพสถานีภายหลังได้ที่หน้า 3 ใน Word โดยคลิกไอคอนรูปภาพในกรอบว่าง</p>
+  </section>
+  <section class="result card">
+    <div>รายได้ปีแรก (บาท)<b id="first">—</b></div>
+    <div>รายได้ 10 ปี (บาท)<b id="total">—</b></div>
+    <div>คืนทุนโดยประมาณ<b id="payback">—</b></div>
+    <button type="button" id="download" disabled>↓ &nbsp; ดาวน์โหลด Word</button>
+  </section>
+  <p id="notice" role="status"></p>
+  <details class="card" id="projection"><summary>ประมาณการรายได้และกระแสเงินสด 10 ปี</summary>
+    <div class="scroll"><table><thead><tr><th>ปี</th><th>คัน/วัน</th><th>kWh/ปี</th><th>รายได้ (บาท)</th><th>ส่วนเหลือ (บาท)</th><th>สะสมหลังลงทุน (บาท)</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <p>ส่วนเหลือหักค่าไฟ ค่าแพลตฟอร์ม GP และค่าใช้จ่ายรายปีตามที่ระบุ ก่อนภาษีและต้นทุนทางการเงิน คิด 365 วันต่อปี</p>
+  </details>
+  <details class="card"><summary>จุดสนใจและสถานีคู่แข่งใกล้เคียง</summary><p id="pois"></p>
+    <div class="scroll"><table><thead><tr><th>สถานี</th><th>เครือข่าย</th><th>ระยะตรง (กม.)</th><th>สูงสุด (kW)</th><th>รวมสถานี (kW)</th><th>หัวชาร์จ</th><th>ราคาอ้างอิง (บาท/kWh)</th><th>เวลาเปิด</th></tr></thead><tbody id="stations"></tbody></table></div>
+    <p>ราคาและเวลาเปิดใช้ประกอบการตรวจสอบภายใน รายงานแสดงเฉพาะสถานี DC ที่มีข้อมูลกำลังไฟ</p>
+  </details>
+</main>
+</body></html>

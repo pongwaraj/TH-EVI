@@ -27,19 +27,6 @@ HIGHWAY_AADT_BY_PROVINCE = {}
 PROVINCE_AADT_ALIASES = C.PROVINCE_CANONICAL_NAMES
 
 ROUTE_BBOXES_BY_PROVINCE = {
-    "เชียงใหม่": [
-        (1141, (18.76, 18.80, 98.94, 98.98)),
-        # Saraphi / Chai Sathan sits beside the Ring 3 - Highway 11 interface.
-        # Use Route 121 as the nearest mapped arterial context here, before the
-        # much broader Route 118 box can incorrectly assign north-east traffic.
-        (121, (18.70, 18.75, 99.00, 99.07)),
-        (121, (18.75, 18.90, 98.90, 99.10)),
-        (1001, (18.80, 19.00, 98.85, 99.00)),
-        (107, (18.80, 19.50, 98.80, 99.10)),
-        (108, (18.20, 18.80, 98.60, 99.00)),
-        (118, (18.70, 19.30, 98.95, 99.50)),
-        (11, (18.60, 18.85, 98.85, 99.20)),
-    ],
     "ภูเก็ต": [
         (4024, (7.84, 7.94, 98.34, 98.40)),
         (402, (7.93, 8.13, 98.31, 98.37)),
@@ -354,7 +341,7 @@ class LocationDemandModel:
         else:
             location_type = self._classify_location(lat, lon)
 
-        aadt_source = "caller" if aadt is not None else "model"
+        aadt_source = "caller"
         if aadt is not None:
             if not isinstance(aadt, int):
                 raise TypeError(f"aadt must be an integer, got {type(aadt).__name__}")
@@ -362,7 +349,7 @@ class LocationDemandModel:
                 logger.warning(f"Negative AADT provided: {aadt}, using 0")
                 aadt = 0
         else:
-            aadt = self._estimate_aadt(lat, lon, location_type)
+            aadt, aadt_source = self._aadt_with_source(lat, lon, location_type)
 
         if aadt_source != "caller" and self.province.lower() in {"phayao", "พะเยา"}:
             from .phayao_traffic import match_counter
@@ -450,6 +437,9 @@ class LocationDemandModel:
         Returns:
             Estimated AADT value
         """
+        return self._aadt_with_source(lat, lon, loc_type)[0]
+
+    def _aadt_with_source(self, lat: float, lon: float, loc_type: str) -> tuple[int, str]:
         # AADT in the source file belongs to a surveyed road segment, not the
         # entire rectangle around that segment. Applying it to every nearby
         # destination makes airport and mountain-side cells inherit arterial
@@ -458,9 +448,10 @@ class LocationDemandModel:
         if loc_type == "highway":
             highway_aadt = self._find_nearest_highway(lat, lon, self.province)
             if highway_aadt:
-                return highway_aadt
+                source = "doh_section" if C.canonical_province_name(self.province) == "เชียงใหม่" else "highway_bbox"
+                return highway_aadt, source
 
-        return self._fallback_aadt(loc_type)
+        return self._fallback_aadt(loc_type), "location_type_default"
 
     @staticmethod
     def _fallback_aadt(loc_type: str) -> int:
@@ -520,6 +511,9 @@ class LocationDemandModel:
             AADT value or None if no highway found
         """
         canonical_province = PROVINCE_AADT_ALIASES.get(province, province)
+        if canonical_province == "เชียงใหม่":
+            from .traffic import highway_aadt
+            return highway_aadt(lat, lon)
         for (lat_min, lat_max, lon_min, lon_max), local_aadt in LOCAL_ACCESS_AADT_BBOXES_BY_PROVINCE.get(canonical_province, []):
             if lat_min <= lat <= lat_max and lon_min <= lon <= lon_max:
                 return local_aadt

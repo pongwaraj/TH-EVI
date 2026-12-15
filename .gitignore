@@ -36,6 +36,7 @@ TCE_logo.png
 !th_evi/static/
 !th_evi/static/index.html
 !th_evi/static/planning.html
+!th_evi/static/executive.html
 !th_evi/static/admin.html
 .ipynb_checkpoints/
 
@@ -43,3 +44,10 @@ TCE_logo.png
 Thumbs.db
 .vercel
 .env*
+
+# Raw transport downloads and local survey tests
+/tmp/cm_accident*.csv
+/tmp/cm-traffic-validation.docx
+
+# Local Blender build dependencies for station artwork
+/tmp/station3d-tools/

@@ -19,6 +19,36 @@ python -m th_evi.api
 
 Then open `http://localhost:8000`.
 
+### TH-EVI Executive
+
+Open `/executive` from Planning or link directly with
+`/executive?coords=16.822570,100.250233`. Choose either starting point.
+
+- Paste coordinates or a full Google Maps link to start automatically.
+  When typing coordinates, press Enter or select **วิเคราะห์พื้นที่**.
+  Verify the suggested province, based on nearby reference points within
+  20 km. To override it, select the province and click **วิเคราะห์พื้นที่**.
+- Select a province and click **โหลด Heat Map** without coordinates.
+  Zoom in and click the map to analyze a location. Subsequent clicks
+  reuse the same province layer. Loading the province overview clears
+  the current pin and site results. Word export requires a selected pin.
+
+The **ลองตัวอย่าง R7F2** button loads the reference site on demand.
+
+The map shares Planning's 500 m and 250 m Demand layers, palette and snapshot renderer.
+The daily estimate uses the legacy point model after competition. Pilot map
+scores are relative and do not provide daily sessions. Hardware suggestions
+use `recommend_station_spec`. The editable target and the selected station
+feed both the preview and the in-memory Word export.
+
+Review the fixed investment and operating assumptions for each project.
+The reference budget is THB 4.9 million for R7F2, independent of edits to
+station hardware. Revenue is capped by default using station capacity.
+For comparison with the original R7F2 report, set the target to 35 cars/day
+and turn off the capacity limit. Simple payback uses the cumulative
+operating surplus before financing and tax. The exported map requires
+OpenStreetMap tiles and the browser's Leaflet assets.
+
 ## Project Structure
 
 ```text

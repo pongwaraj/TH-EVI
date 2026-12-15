@@ -58,6 +58,7 @@ from .site import (
 from . import spatial as spatial_module
 from .reference_sync import serialize_release, sync_province_reference
 from .report import generate_location_report
+from .executive import router as executive_router
 from .owner_proposal import router as owner_proposal_router
 from .owner_area_report import (
     OwnerAreaReportRequest as OwnerAreaReportDocRequest,
@@ -74,6 +75,7 @@ STATIC_DIR.mkdir(exist_ok=True)
 
 app = FastAPI(title="TH-EVI", version="0.2.0")
 app.include_router(owner_proposal_router)
+app.include_router(executive_router)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 logger = logging.getLogger(__name__)
 
@@ -1167,7 +1169,8 @@ def list_chargers(province: str = Query("Chiang Mai", min_length=1)):
         if pilot or reviewed_lamphun:
             evidence = competitor_evidence(row)
             stations[-1].update({key: evidence[key] for key in (
-                "max_kw", "guns", "charging_type", "power_evidence", "direct_dc_eligible", "source_url",
+                "max_kw", "guns", "total_site_kw", "access_scope", "charging_type", "power_evidence", "direct_dc_eligible", "source_url",
+                "compatible_guns", "price_per_kwh", "reviewed_on", "opening_hours", "review_note",
             )})
             stations[-1]["capacity"] = evidence["guns"]
     return {"province": province, "stations": _json_safe(stations), "station_count": len(stations)}
@@ -1215,6 +1218,17 @@ def database_health():
                 "hint": "Set TH_EVI_DB_URL, DATABASE_URL, or POSTGRES_URL to a managed Postgres connection string for production.",
             },
         )
+
+
+@app.get("/api/heatmap/coverage")
+def heatmap_coverage():
+    """Return only known gaps. A failed check must not mark a province missing."""
+    try:
+        with session_scope() as session:
+            return {"missing": heatmap_module.missing_heatmap_provinces(session)}
+    except Exception as exc:
+        logger.warning("Heat map coverage unavailable (%s)", type(exc).__name__)
+        raise HTTPException(503, detail="ตรวจสอบสถานะ Heat Map ไม่สำเร็จ") from exc
 
 
 @app.get("/api/heatmap/data-status")

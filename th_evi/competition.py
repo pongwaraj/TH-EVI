@@ -5,6 +5,8 @@ from __future__ import annotations
 from math import asin, cos, exp, isfinite, radians, sin, sqrt
 import re
 
+METHOD = "dc_shared_power_pressure_v2_not_sales"
+
 
 def positive_number(value):
     if isinstance(value, bool):
@@ -29,38 +31,72 @@ def competitor_evidence(row: dict) -> dict:
     assumed = bool(re.search(r"model[l]?ed|modeling assumption|interim|assumed|conservatively as", power_text, re.I))
     kw = next((v for k in ("max_kw", "power_kw", "kw")
                if (v := positive_number(row.get(k))) is not None), None)
+    site_kw = positive_number(row.get("total_site_kw"))
+    # Old inventories sometimes placed a site rating in the maximum field.
+    if kw and any(float(v) == kw for v in re.findall(
+            r"(\d+(?:\.\d+)?)\s*kW\s*(?:total|site power)", power_text, re.I)):
+        kw = None
     # Never interpret a bare number, year, or site-total rating as per-gun power.
     if kw is None and not re.search(r"\btotal\b|site power", power_text, re.I):
         values = re.findall(r"(\d+(?:\.\d+)?)\s*kW\b", power_text, re.I)
         kw = max((float(v) for v in values), default=None)
     if assumed:
         kw = None
-    guns = next((v for k in ("guns", "connector_count")
+    guns = next((v for k in ("guns", "gun_count", "connector_count")
                  if (v := positive_number(row.get(k))) is not None), None)
     if guns is None:
         match = re.search(r"(\d+)\s*(?:guns|heads|CCS2|DC connectors)", text, re.I)
         guns = float(match.group(1)) if match else None
     if assumed:
         guns = None
+        site_kw = None
     if guns is not None and guns != int(guns):
         guns = None
     has_dc = bool(re.search(r"\bDC\b|CCS|CHAdeMO|supercharg", text, re.I))
     has_ac = bool(re.search(r"\bAC\b|type\s*2", text, re.I))
-    kind = "dc" if has_dc else "ac" if has_ac else "unknown"
+    dc_flag = str(row.get("dc_fast", "")).strip().lower()
+    if dc_flag in {"false", "no", "0"}:
+        kind = "ac" if has_ac else "non_dc"
+    else:
+        kind = "dc" if has_dc or dc_flag in {"true", "yes", "1"} else "ac" if has_ac else "unknown"
     public = str(row.get("public_access", "")).lower() not in {"false", "no", "private", "0"}
     status = str(row.get("verification_status") or "").lower()
-    active = status not in {"closed", "removed", "offline", "inactive"}
+    inactive = {"closed", "removed", "offline", "inactive"}
+    active = status not in inactive and str(row.get("status", "")).strip().lower() not in inactive
+    active = active and str(row.get("active", "")).lower() not in {"false", "no", "0"}
+    # With a shared power pool, simultaneous equal sharing is a screening
+    # assumption only. Never publish this proxy as the rating of a connector.
+    shared = site_kw / guns if site_kw and guns else None
+    effective = min(kw, shared) if kw and shared else kw or shared
+    restricted = row.get("access_scope") in {"brand_access_unconfirmed", "pending_review"}
+    ccs2 = positive_number(row.get("ccs2"))
+    compatible = min(ccs2, guns) if ccs2 and guns else guns
     return {
         "station_id": row.get("station_id") or row.get("name"),
         "name": row.get("name") or row.get("station_id") or "Competitor",
         "network": row.get("network") or row.get("operator") or "unknown",
         "charging_type": kind, "max_kw": kw, "guns": guns,
-        "compatible_guns": min(guns, positive_number(row.get("ccs2")) or guns) if guns else None,
-        "power_evidence": "assumed_not_verified" if assumed else "specified" if kw else "unknown",
+        "total_site_kw": site_kw, "pressure_kw_per_head": effective,
+        "compatible_guns": compatible, "review_note": row.get("review_note"),
+        "price_per_kwh": positive_number(row.get("price_per_kwh")),
+        "reviewed_on": row.get("reviewed_on"), "opening_hours": row.get("opening_hours"),
+        "power_evidence": "assumed_not_verified" if assumed else "specified" if kw else "site_total_only" if site_kw else "unknown",
+        "access_scope": row.get("access_scope") or None,
         "source_url": row.get("source_url"), "verification_status": status or "unknown",
-        "direct_dc_eligible": public and active and kind == "dc" and kw is not None,
+        "direct_dc_eligible": public and active and not restricted and kind == "dc" and effective is not None,
         "public_active": public and active,
     }
+
+
+def dc_support_anchors(rows: list[dict]) -> list[dict]:
+    """Keep legacy default power and gun counts out of the pilot coverage mask."""
+    anchors = []
+    for row in rows:
+        item = competitor_evidence(row)
+        if item["direct_dc_eligible"] and item["guns"]:
+            anchors.append({**row, "guns": int(item["compatible_guns"]), "max_kw": item["pressure_kw_per_head"],
+                            "power_summary": ""})
+    return anchors
 
 
 def dc_competition_pressure(lat: float, lon: float, rows: list[dict], radius_km: float = 3.0) -> dict:
@@ -88,10 +124,10 @@ def dc_competition_pressure(lat: float, lon: float, rows: list[dict], radius_km:
         item["distance_km"] = distance
         item["pressure"] = 0.0
         if item["direct_dc_eligible"]:
-            count_factor = sqrt(item["compatible_guns"]) if item["guns"] else 1.0
-            item["pressure"] = item["max_kw"] / 120.0 * count_factor * exp(-(distance / radius_km) ** 2)
+            count_factor = sqrt(item["compatible_guns"]) if item["compatible_guns"] else 1.0
+            item["pressure"] = item["pressure_kw_per_head"] / 120.0 * count_factor * exp(-(distance / radius_km) ** 2)
             pressure += item["pressure"]
-        if item["public_active"] and item["charging_type"] != "ac" and (
+        if item["public_active"] and item["charging_type"] in {"dc", "unknown"} and (
             not item["direct_dc_eligible"] or item["guns"] is None
         ):
             uncertain.append(item["station_id"])
@@ -99,7 +135,7 @@ def dc_competition_pressure(lat: float, lon: float, rows: list[dict], radius_km:
     share = pressure / (1.0 + pressure)
     contributions.sort(key=lambda item: item["pressure"], reverse=True)
     return {
-        "method": "dc_relative_pressure_v1_not_sales",
+        "method": METHOD,
         "pressure": pressure, "competition_share": share,
         "competition_share_missing_data_bounds": [share, 1.0 if uncertain else share],
         "unknown_station_ids": uncertain, "skipped_without_coordinates": skipped,

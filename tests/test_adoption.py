@@ -42,8 +42,9 @@ def test_english_and_thai_province_names_share_calibrated_fleet_data():
 
 def test_chiang_mai_2026_anchor_matches_latest_dlt_passenger_fleet():
     observed = get_evhub_dlt_fleet("เชียงใหม่")
-    assert observed["source_month"] == "2569-10"
-    assert estimate_fleet_ev_population(2026, "Chiang Mai") == observed["bev"] == 17538
+    assert observed["source_month"] == "2569-11"
+    assert observed["total_vehicles"] == 462249
+    assert estimate_fleet_ev_population(2026, "Chiang Mai") == observed["bev"] == 18190
     assert abs(estimate_fleet_ev_share(2026, "เชียงใหม่") - observed["bev"] / observed["total_vehicles"]) < 1e-10
 
 if __name__ == '__main__':

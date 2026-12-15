@@ -1,0 +1,292 @@
+{
+  "reviewed_on": "2026-12-13",
+  "sources": {
+    "pea_connectors": "https://peavoltaev.pea.co.th/wp-content/import-json/chargerStatus.json",
+    "pea_location": "https://peavoltaev.pea.co.th/wp-content/import-json/chargerDescription.json",
+    "ptt_snapshot": "artifacts/ptt.js",
+    "spark_snapshot": "artifacts/spark.js"
+  },
+  "stations": {
+    "charging_station_cmu": {
+      "kind": "pending",
+      "review_note": "ERDI-CMU มีข้อมูลหลายชุด กำลังและจำนวนหัวไม่ตรงกัน ต้องยืนยันแยกตู้",
+      "other_sources": [
+        "https://netcarthailand.com/en/ev-charging-map",
+        "https://chargethai.com/station/elex-1875705_9893992"
+      ],
+      "source_url": "https://saifah.app/station/RUxFWC1CWS1FR0FULTBhMGJiNWVmZWMxYjZmOTM3NjE3YzMzYmQ3YzI3ZjhjNzZiOGJkNTU"
+    },
+    "ea_anywhere_km_hotel": {
+      "kind": "ac",
+      "review_note": "พบเฉพาะ Type 2 ในข้อมูล KM Hotel",
+      "source_url": "https://saifah.app/station/RUEtQU5ZV0hFUkUtMzM1"
+    },
+    "onion_kad_farang": {
+      "kind": "pending",
+      "review_note": "ยังไม่พบหลักฐานชนิดหัวที่สาขากาดฝรั่ง"
+    },
+    "ptt_ev_station_nong_hoi": {
+      "kind": "dc",
+      "review_note": "เทียบชื่อสาขาและตำแหน่งกับทะเบียน PluZ ในโครงการ Nong Hoy",
+      "display_name": "ปตท. หนองหอย",
+      "max_kw": 120,
+      "guns": 2,
+      "opening_hours": "24 ชั่วโมง",
+      "network": "EV Station PluZ",
+      "source_url": "https://evnavth.com/province/chiang-mai"
+    },
+    "ptt_ev_station_mahidon": {
+      "kind": "dc",
+      "review_note": "เทียบชื่อสาขาและตำแหน่งกับทะเบียน PluZ ในโครงการ Haiya",
+      "display_name": "ปตท. หายยา ถนนมหิดล",
+      "max_kw": 180,
+      "guns": 4,
+      "opening_hours": "24 ชั่วโมง",
+      "network": "EV Station PluZ",
+      "source_url": "https://evnavth.com/province/chiang-mai"
+    },
+    "ptt_ev_station_don_jan": {
+      "kind": "dc",
+      "review_note": "เทียบชื่อสาขาและตำแหน่งกับทะเบียน PluZ ในโครงการ Northern Chiang Mai Oil",
+      "display_name": "ปตท. นอร์ธเทิร์น เชียงใหม่ออยล์",
+      "max_kw": 120,
+      "guns": 2,
+      "opening_hours": "24 ชั่วโมง",
+      "network": "EV Station PluZ",
+      "source_url": "https://evnavth.com/province/chiang-mai"
+    },
+    "ptt_ev_station_ruamchock": {
+      "kind": "dc",
+      "review_note": "เทียบชื่อสาขาและตำแหน่งกับทะเบียน PluZ ในโครงการ Nakara Petro Station",
+      "display_name": "ปตท. นคราปิโตรสเตชั่น",
+      "max_kw": 120,
+      "guns": 2,
+      "opening_hours": "24 ชั่วโมง",
+      "network": "EV Station PluZ",
+      "source_url": "https://evnavth.com/province/chiang-mai"
+    },
+    "ptt_ev_station_payap": {
+      "kind": "dc",
+      "review_note": "เทียบชื่อสาขาและตำแหน่งกับทะเบียน PluZ ในโครงการ Lan Pan Kaew Oil",
+      "display_name": "ปตท. ล้านพันแก้ว ออยล์",
+      "max_kw": 120,
+      "guns": 2,
+      "opening_hours": "24 ชั่วโมง",
+      "network": "EV Station PluZ",
+      "source_url": "https://evnavth.com/province/chiang-mai"
+    },
+    "shell_recharge_mahidol": {
+      "kind": "dc",
+      "review_note": "Shell สาขาท่าศาลา ถนนมหิดล 411",
+      "display_name": "เชลล์ ถนนมหิดล",
+      "max_kw": 180,
+      "guns": 2,
+      "opening_hours": "24 ชั่วโมง",
+      "network": "SHARGE",
+      "source_url": "https://netcarthailand.com/en/ev-charging-map"
+    },
+    "pea_volta_doi_saket": {
+      "kind": "dc",
+      "review_note": "นับหัว DC จากรายการเครื่องของ กฟภ. แยก CCS2 จาก CHAdeMO",
+      "display_name": "บางจาก ดอยสะเก็ด",
+      "max_kw": 50,
+      "guns": 4,
+      "opening_hours": "24 ชั่วโมง",
+      "source_grade": "operator",
+      "network": "PEA VOLTA",
+      "ccs2": 2,
+      "equipment": [
+        {
+          "id": "T54-HU1-4520-003",
+          "ports": [
+            "CCS2",
+            "CHAdeMO"
+          ]
+        },
+        {
+          "id": "T54-HU1-0621-003",
+          "ports": [
+            "CCS2",
+            "CHAdeMO"
+          ]
+        }
+      ],
+      "source_url": "https://peavoltaev.pea.co.th/find-charging-station/"
+    },
+    "pea_volta_fang": {
+      "kind": "dc",
+      "review_note": "นับหัว DC จากรายการเครื่องของ กฟภ. แยก CCS2 จาก CHAdeMO",
+      "display_name": "กฟภ. ฝาง",
+      "max_kw": 26,
+      "guns": 1,
+      "opening_hours": "24 ชั่วโมง",
+      "source_grade": "operator",
+      "network": "PEA VOLTA",
+      "ccs2": 1,
+      "equipment": [
+        {
+          "id": "V26-1123-1095",
+          "ports": [
+            "CCS2"
+          ]
+        }
+      ],
+      "source_url": "https://peavoltaev.pea.co.th/find-charging-station/"
+    },
+    "pea_volta_bangchak_superhighway": {
+      "kind": "dc",
+      "review_note": "นับหัว DC จากรายการเครื่องของ กฟภ. แยก CCS2 จาก CHAdeMO",
+      "display_name": "บางจาก ซูเปอร์ไฮเวย์",
+      "max_kw": 50,
+      "guns": 4,
+      "opening_hours": "24 ชั่วโมง",
+      "source_grade": "operator",
+      "network": "PEA VOLTA",
+      "ccs2": 2,
+      "equipment": [
+        {
+          "id": "T54-HU1-2920-008",
+          "ports": [
+            "CCS2",
+            "CHAdeMO"
+          ]
+        },
+        {
+          "id": "T54-HU1-2620-012",
+          "ports": [
+            "CCS2",
+            "CHAdeMO"
+          ]
+        }
+      ],
+      "source_url": "https://peavoltaev.pea.co.th/find-charging-station/"
+    },
+    "elex_pt_san_kamphaeng_6": {
+      "kind": "dc",
+      "review_note": "พิกัดและชื่อสาขาตรงกัน",
+      "display_name": "พีที สันกำแพง 6",
+      "max_kw": 150,
+      "guns": 2,
+      "opening_hours": "24 ชั่วโมง",
+      "other_sources": [
+        "https://netcarthailand.com/en/ev-charging-map"
+      ],
+      "source_url": "https://saifah.app/station/RUxFWC1CWS1FR0FULWI5MGU0NjcwNzcwYmVlN2Q2MmU4YzhhNTliYmUzN2IzODZmMDBjY2Q"
+    },
+    "bcp_pornphawit_oil_san_sai": {
+      "kind": "dc",
+      "review_note": "จำนวนหัวจากทะเบียน Spark หมายเลข 353 กำลังจาก ChargeThai",
+      "display_name": "BCP Pornphawit Oil (0609)",
+      "max_kw": 180,
+      "guns": 2,
+      "opening_hours": null,
+      "network": "Spark EV",
+      "source_url": "https://chargethai.com/station/spark-353"
+    },
+    "chargenow_airport_plaza": {
+      "kind": "pending",
+      "review_note": "พบ EVolt AC ที่ศูนย์การค้าเดียวกัน แต่ยังยืนยันจุด ChargeNow เดิมไม่ได้",
+      "source_url": "https://chargethai.com/station/evolt-4931"
+    },
+    "elex_max_chiangmai_ram": {
+      "kind": "dc",
+      "review_note": "แยกจากสถานี AC ในอาคารจอดรถชั้น P3",
+      "display_name": "เชียงใหม่ ราม เฮลท์เซ็นเตอร์",
+      "max_kw": 50,
+      "guns": 2,
+      "opening_hours": "06:00–24:00",
+      "other_sources": [
+        "https://netcarthailand.com/en/ev-charging-map"
+      ],
+      "source_url": "https://saifah.app/station/RUxFWC1CWS1FR0FULTZhNDM1YjQxYjAyODBkMDlhODZlNzVmM2NhMDJlMGVmMGU3YjE2NDE"
+    },
+    "ginka_star_avenue": {
+      "kind": "ac",
+      "review_note": "พบ AC 22 kW ที่สตาร์ เอวีนิว",
+      "source_url": "https://saifah.app/station/R0lOS0EtMTEwMDI2OA"
+    },
+    "onion_centralfestival": {
+      "kind": "pending",
+      "review_note": "ข้อมูล EVolt ที่ศูนย์การค้าเดียวกันยังยืนยันสเปก On-ion ไม่ได้",
+      "source_url": "https://chargethai.com/station/evolt-4932"
+    },
+    "altervim_lotus_khamtieng": {
+      "kind": "dc",
+      "review_note": "แยกหัว AC 11 kW ออกแล้ว ราคาอ้างอิงจากรายชื่อสาธารณะ",
+      "display_name": "โลตัส คำเที่ยง",
+      "max_kw": 150,
+      "guns": 2,
+      "opening_hours": "24 ชั่วโมง",
+      "price_per_kwh": 7.5,
+      "network": "Altervim",
+      "source_url": "https://saifah.app/station/QUxURVJWSU0tNjRiNTUyODBmZjNhZDczYzlkMzhiYmYw"
+    },
+    "ea_anywhere_chanasin": {
+      "kind": "ac",
+      "review_note": "พบเฉพาะ AC และมีประกาศว่าอาจย้ายจุด ต้องตรวจสถานะก่อนเดินทาง",
+      "source_url": "https://saifah.app/station/RUEtQU5ZV0hFUkUtMzIz"
+    },
+    "ea_anywhere_cbp": {
+      "kind": "pending",
+      "review_note": "ใกล้ My Hip Condo 2 ภายใน 20 ม. ตรวจรหัสสถานีก่อนนับแยก"
+    },
+    "evolt_thung_hotel": {
+      "kind": "pending",
+      "review_note": "ยังไม่มีหลักฐานยืนยันประเภทหัวและสถานะจุดถนนทุ่งโฮเต็ล"
+    },
+    "ev_charger_wasabi_parkc": {
+      "kind": "ac",
+      "review_note": "พบเฉพาะ Type 2 ที่ Wasabi Park",
+      "source_url": "https://chargethai.com/station/evolt-5125"
+    },
+    "tesla_supercharger_big_c_extra": {
+      "kind": "pending",
+      "review_note": "พบ 6 หัว 250 kW แต่ยังไม่ยืนยันการรับรถต่างยี่ห้อ",
+      "access_scope": "brand_access_unconfirmed",
+      "max_kw": 250,
+      "guns": 6
+    },
+    "ea_anywhere_my_hip_condo": {
+      "kind": "pending",
+      "review_note": "ข้อมูลกำลังและจำนวนหัวที่ My Hip Condo 2 ขัดกันระหว่างสองแหล่ง",
+      "source_url": "https://chargethai.com/station/ea-418"
+    },
+    "elexa_route_118_sansai": {
+      "kind": "dc",
+      "review_note": "เทียบกับหมุดทะเบียน PT สันทราย 4 สาย 118 และข้อมูลแผนที่เดิม",
+      "display_name": "พีที สันทราย 4",
+      "max_kw": 150,
+      "guns": 2,
+      "opening_hours": "05:00–22:00",
+      "source_url": "https://netcarthailand.com/en/ev-charging-map"
+    },
+    "evolt_parking_area_sansai": {
+      "kind": "dc",
+      "review_note": "อ้างอิงจุด Caltex Tin-Tungsten และข้อมูลแผนที่เดิม",
+      "display_name": "คาลเท็กซ์ ทินทังสเตน",
+      "max_kw": 150,
+      "guns": 2,
+      "opening_hours": "24 ชั่วโมง",
+      "other_sources": [
+        "https://chargethai.com/station/evolt-4924"
+      ],
+      "source_url": "https://netcarthailand.com/en/ev-charging-map"
+    },
+    "mg_supercharge_chiangmai_lamphun": {
+      "kind": "pending",
+      "review_note": "พิกัดซ้อนกับ ปตท. หนองหอย ต้องแยกผู้ให้บริการและยืนยันที่ตั้ง"
+    },
+    "elexa_pt_chiangmai8": {
+      "kind": "dc",
+      "review_note": "เทียบชื่อและพิกัดใกล้สนามบิน",
+      "display_name": "พีที เชียงใหม่ 8",
+      "max_kw": 125,
+      "guns": 2,
+      "opening_hours": "24 ชั่วโมง",
+      "other_sources": [
+        "https://netcarthailand.com/en/ev-charging-map"
+      ],
+      "source_url": "https://saifah.app/station/RUxFWC1CWS1FR0FULTYxMzNjMTU2ZTUyODJiZGUwNWY1Yzc0ODEzZjk4NDE0MTZmMjMwY2M"
+    }
+  }
+}
