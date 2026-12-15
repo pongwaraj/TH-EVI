@@ -1043,22 +1043,52 @@ function renderDistrictList(data) {
   });
 }
 
+const phayaoRoads = L.layerGroup();
+const trafficToggle = L.control.layers(null, {"AADT 2568 · พะเยา": phayaoRoads}, {collapsed:false, position:"bottomleft"});
+async function showPhayaoRoads(province, requestId) {
+  trafficToggle.remove();
+  phayaoRoads.clearLayers().remove();
+  if (!["phayao","พะเยา"].includes(province.toLowerCase())) return;
+  const response = await fetch("/static/phayao-traffic.json");
+  if (!response.ok) throw new Error("โหลดแนวถนนพะเยาไม่สำเร็จ");
+  const traffic = await response.json();
+  if (requestId !== activeHeatmapRequestId) return;
+  for (const r of traffic.counters) {
+    const color = r.apply ? "#0369a1" : "#b45309";
+    const popup = '<b>ทล. ' + r.route + ' กม. ' + r.km + '</b><br>กรมทางหลวง 2568 · ' +
+      r.aadt.toLocaleString() + ' คัน/วัน<br>ตำแหน่งประมาณตามแนวถนน<br>' +
+      (r.apply ? 'ใช้คำนวณใกล้แนวถนน' : 'รอตรวจหลักกิโลเมตร · ไม่ใช้คำนวณ') +
+      '<br><small>© OpenStreetMap contributors · OpenFreeMap</small>';
+    L.polyline(r.lines, {color, weight:4, dashArray:r.apply ? null : "5 5"}).bindPopup(popup).addTo(phayaoRoads);
+    L.circleMarker([r.lat,r.lon], {color, radius:5, fillOpacity:1}).bindPopup(popup).addTo(phayaoRoads);
+  }
+  trafficToggle.addTo(map);
+}
+
+
 function drawDistrictSummaries(data) {
   districtLayer.clearLayers();
+  const counts = new Map();
+  for (const {district_name: name} of data.points || []) {
+    if (name) counts.set(name, (counts.get(name) || 0) + 1);
+  }
   (data.district_summaries || []).forEach(summary => {
     if (summary.lat == null || summary.lon == null) return;
+    const count = counts.get(summary.district_name) || 0;
+    const supported = count > 0 && summary.coverage_status !== "insufficient_evidence";
     const marker = L.circleMarker([summary.lat, summary.lon], {
       radius: 8,
       color: "#12395b",
-      fillColor: "#ffd166",
+      fillColor: supported ? "#ffd166" : "#adb8bf",
       fillOpacity: 0.95,
       weight: 2
     }).addTo(districtLayer);
     marker.bindPopup(`
       <div>
         <h3>${summary.district_name}</h3>
-        <div><b>Heat score:</b> ${fmt(summary.heat_score)}</div>
-        <div><b>Cells:</b> ${summary.point_count}</div>
+        ${supported ? `<div>คะแนนสูงสุดในอำเภอ ${fmt(summary.max_heat_score ?? summary.heat_score)}</div>
+          <div>จำนวนช่องข้อมูล ${count}</div>` :
+          "<div>ข้อมูลยังไม่พอประเมิน ควรสำรวจเพิ่มก่อนสรุปดีมานด์</div>"}
       </div>
     `);
   });
@@ -1135,6 +1165,7 @@ async function loadHeatmap() {
       });
     }
     latestHeatmapData = data;
+    showPhayaoRoads(data.province, requestId).catch(console.warn);
     (data.points || []).forEach(point => attachCell(point, data));
     renderDistrictList(data);
     if (mode === "district") drawDistrictSummaries(data);

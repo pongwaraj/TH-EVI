@@ -1,11 +1,33 @@
-year_be,route,name,km,aadt,province,source,notes
-2566,1,Mae Ka - Pratu Chai,836+967,37625,Phayao,DOH aadt_2566.csv,"Highest available Phayao AADT point in current dataset."
-2566,1,Mae Ka - Pratu Chai,822+117,19487,Phayao,DOH aadt_2566.csv,"Route 1 city approach / through-traffic count."
-2566,1021,Mae Tam - Ban Mai,7+800,9340,Phayao,DOH aadt_2566.csv,"Main east-side city connector."
-2566,1021,Nam Waen - Salaeng,70+000,8864,Phayao,DOH aadt_2566.csv,"Route 1021 district corridor."
-2566,1,Pratu Chai - Phan,867+967,8235,Phayao,DOH aadt_2566.csv,"Route 1 north/south gateway count."
-2566,1148,Sop Tu - Ban Yuan,111+404,6848,Phayao,DOH aadt_2566.csv,"Northern/eastern district connector."
-2566,1202,Phayao - San Ton Haen,5+000,5445,Phayao,DOH aadt_2566.csv,"Local city connector."
-2566,1148,Sakoen - Sop Tu,95+200,4770,Phayao,DOH aadt_2566.csv,"District/tourism corridor with higher heavy-vehicle share."
-2566,1021,Nam Waen - Salaeng,87+108,4496,Phayao,DOH aadt_2566.csv,"Secondary Route 1021 point."
-2566,1021,Ban Mai - Nam Waen,46+592,4250,Phayao,DOH aadt_2566.csv,"Secondary Route 1021 district corridor."
+year_be,route,name,km,aadt,province,source,notes,heavy_vehicle_pct,source_confidence
+2568,1,แม่กา - แยกประตูชัย,822+117,26049,Phayao,DOH aadt_2568.csv,Section 1301; count at survey km only.,16.77,high
+2568,1,แม่กา - แยกประตูชัย,836+967,30850,Phayao,DOH aadt_2568.csv,Section 1301; count at survey km only.,9.68,high
+2568,1,แยกประตูชัย - พาน,867+967,7488,Phayao,DOH aadt_2568.csv,Section 1302; count at survey km only.,23.39,high
+2568,120,พะเยา - ปากบอก,9+000,2941,Phayao,DOH aadt_2568.csv,Section 100; count at survey km only.,7.40,high
+2568,1021,แม่ต๋ำ - บ้านใหม่,7+800,9611,Phayao,DOH aadt_2568.csv,Section 101; count at survey km only.,12.56,high
+2568,1021,บ้านใหม่ - น้ำแวน,46+592,4490,Phayao,DOH aadt_2568.csv,Section 102; count at survey km only.,14.47,high
+2568,1021,น้ำแวน - สะแล่ง,70+000,8242,Phayao,DOH aadt_2568.csv,Section 103; count at survey km only.,6.76,high
+2568,1021,น้ำแวน - สะแล่ง,87+108,3738,Phayao,DOH aadt_2568.csv,Section 103; count at survey km only.,12.05,high
+2568,1091,จุน - ห้วยคอกหมู,5+000,4477,Phayao,DOH aadt_2568.csv,Section 101; count at survey km only.,8.44,high
+2568,1091,ห้วยคอกหมู - ป่าแดง,27+350,4371,Phayao,DOH aadt_2568.csv,Section 102; count at survey km only.,7.83,high
+2568,1091,ห้วยคอกหมู - ป่าแดง,34+000,2756,Phayao,DOH aadt_2568.csv,Section 102; count at survey km only.,10.84,high
+2568,1091,ป่าแดง - ปงสนุก,58+600,2411,Phayao,DOH aadt_2568.csv,Section 103; count at survey km only.,11.45,high
+2568,1092,ปง - ปัวดอย,5+000,2540,Phayao,DOH aadt_2568.csv,Section 100; count at survey km only.,6.45,high
+2568,1092,ปัวดอย - สิบสองพัฒนา,16+000,6847,Phayao,DOH aadt_2568.csv,Section 200; count at survey km only.,39.78,high
+2568,1093,สบบง - ขุนห้วยไคร้,5+000,2336,Phayao,DOH aadt_2568.csv,Section 100; count at survey km only.,3.40,high
+2568,1120,แม่เต้น - เชียงม่วน,44+000,1296,Phayao,DOH aadt_2568.csv,Section 200; count at survey km only.,24.85,high
+2568,1126,บ้านวัง - ห้วยงิ้ว,56+500,2244,Phayao,DOH aadt_2568.csv,Section 200; count at survey km only.,8.77,high
+2568,1148,สะเกิน - สบทุ,82+000,6721,Phayao,DOH aadt_2568.csv,Section 103; count at survey km only.,39.21,high
+2568,1148,สะเกิน - สบทุ,95+200,7558,Phayao,DOH aadt_2568.csv,Section 103; count at survey km only.,42.96,high
+2568,1148,สบทุ - บ้านหย่วน,111+404,4643,Phayao,DOH aadt_2568.csv,Section 200; count at survey km only.,2.96,high
+2568,1179,ฝายกวาง - ดอนเงิน,1+000,3332,Phayao,DOH aadt_2568.csv,Section 100; count at survey km only.,7.74,high
+2568,1186,น้ำแวน - ทุ่งหล่ม,1+000,2680,Phayao,DOH aadt_2568.csv,Section 100; count at survey km only.,8.43,high
+2568,1188,ปง - ห้วยกอก,0+860,2440,Phayao,DOH aadt_2568.csv,Section 100; count at survey km only.,20.05,high
+2568,1188,ห้วยกอก - ห้วยอ่วม,44+460,5623,Phayao,DOH aadt_2568.csv,Section 200; count at survey km only.,35.68,high
+2568,1193,แม่ต๋ำ - แม่ใจ,4+000,5799,Phayao,DOH aadt_2568.csv,Section 100; count at survey km only.,3.61,high
+2568,1202,พะเยา - สันต้นแหน,5+000,8902,Phayao,DOH aadt_2568.csv,Section 100; count at survey km only.,15.74,high
+2568,1210,สบสา - ก๊อหลวง,1+000,1543,Phayao,DOH aadt_2568.csv,Section 100; count at survey km only.,3.40,high
+2568,1251,ดอกคำใต้ - บ้านถ้ำ,5+000,3876,Phayao,DOH aadt_2568.csv,Section 101; count at survey km only.,8.74,high
+2568,1251,บ้านถ้ำ - เชียงม่วน,58+000,1267,Phayao,DOH aadt_2568.csv,Section 102; count at survey km only.,4.66,high
+2568,1292,ห้วยข้าวก่ำ - น้ำจุน,4+000,2319,Phayao,DOH aadt_2568.csv,Section 100; count at survey km only.,4.73,high
+2568,1298,บ้านใหม่ - หนองลาว,3+000,2667,Phayao,DOH aadt_2568.csv,Section 100; count at survey km only.,10.95,high
+2568,1345,ทุ่งบานเย็น - ผาแดงบน,1+000,4719,Phayao,DOH aadt_2568.csv,Section 100; count at survey km only.,2.11,high

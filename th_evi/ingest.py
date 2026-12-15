@@ -251,6 +251,13 @@ def seed_reference_sources(session) -> dict[str, int]:
             "notes": "Cumulative vehicle registration fleet by province as of 31 October 2026; normalized DLT extract.",
         },
         {
+            "source_name": "DLT fuel30Nov26_W.xlsx",
+            "source_type": "official",
+            "source_url": "https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1350",
+            "confidence": "high",
+            "notes": "Cumulative fleet at 30 November 2026, selected provinces only.",
+        },
+        {
             "source_name": "OpenStreetMap",
             "source_type": "map",
             "confidence": "medium_high",
@@ -283,14 +290,22 @@ def seed_reference_sources(session) -> dict[str, int]:
 
 
 def ingest_dlt_province_fleet(session, source_map: dict[str, int]) -> dict[str, int | str]:
-    """Upsert the latest normalized DLT province fleet snapshot into the DB."""
+    """Upsert the newest observation per province and segment, including partial releases."""
     snapshots = (
+        ("2569-11", "evhub_dlt_fleet_2569_11.csv", "DLT fuel30Nov26_W.xlsx", "https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1350", "30 November 2026"),
         ("2569-10", "evhub_dlt_fleet_2569_10.csv", "DLT fuel31Oct26_W.xlsx", "https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1340", "31 October 2026"),
         ("2569-09", "evhub_dlt_fleet_2569_09.csv", "DLT fuel30Sep26_W.xlsx", "https://web.dlt.go.th/statistics/load_file_select_new_car.php?t=3&data_file=1302", "30 September 2026"),
     )
-    selected = next((item for item in snapshots if (DATA_DIR / item[1]).exists()), None)
-    if selected is None:
+    available = [item for item in snapshots if (DATA_DIR / item[1]).exists()]
+    if not available:
         raise FileNotFoundError("No supported DLT fleet snapshot found")
+    seen = set()
+    counts = [_upsert_fleet_snapshot(session, source_map, item, seen) for item in available]
+    return {"source_month": available[0][0], "processed_rows": sum(n for n, _ in counts),
+            "new_rows": sum(n for _, n in counts)}
+
+
+def _upsert_fleet_snapshot(session, source_map, selected, seen):
     source_month, filename, source_name, source_url, date_label = selected
     csv_path = DATA_DIR / filename
     if not csv_path.exists():
@@ -303,6 +318,10 @@ def ingest_dlt_province_fleet(session, source_map: dict[str, int]) -> dict[str, 
         for row in csv.DictReader(handle):
             if row["source_month"].strip() != source_month:
                 raise ValueError(f"DLT source month mismatch in {csv_path}")
+            identity = (row["province"].strip(), row["vehicle_segment"].strip())
+            if identity in seen:
+                continue
+            seen.add(identity)
             key = {
                 "province": row["province"].strip(),
                 "source_month": row["source_month"].strip(),
@@ -331,7 +350,7 @@ def ingest_dlt_province_fleet(session, source_map: dict[str, int]) -> dict[str, 
             record.notes = f"Snapshot date: {date_label}. BEV/PHEV totals are registration stock, not charging demand."
             processed += 1
 
-    return {"source_month": source_month, "processed_rows": processed, "new_rows": created}
+    return processed, created
 
 
 def ingest_district_population(session, source_map: dict[str, int]) -> int:

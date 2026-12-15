@@ -1,3 +1,5 @@
-﻿source_project,source_file,source_month,source_year_be,province,vehicle_segment,total_vehicles,gasoline,diesel,bev,hev_gasoline,hev_diesel,phev_gasoline,phev_diesel,bev_share
+source_project,source_file,source_month,source_year_be,province,vehicle_segment,total_vehicles,gasoline,diesel,bev,hev_gasoline,hev_diesel,phev_gasoline,phev_diesel,bev_share
 TH-EVI,fuel30Nov26_W.xlsx,2569-11,2569,พิษณุโลก,all_vehicle_law,595284,409184,160718,5865,6923,68,597,3,0.0098524402
 TH-EVI,fuel30Nov26_W.xlsx,2569-11,2569,พิษณุโลก,ror1_passenger_car,153343,88093,45018,5019,6853,68,597,3,0.0327305452
+TH-EVI,fuel30Nov26_W.xlsx,2569-11,2569,พะเยา,all_vehicle_law,276913,200790,69800,759,4444,9,105,0,0.0027409331
+TH-EVI,fuel30Nov26_W.xlsx,2569-11,2569,พะเยา,ror1_passenger_car,51745,33960,14744,610,1586,9,105,0,0.0117885786

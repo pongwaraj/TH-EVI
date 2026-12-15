@@ -555,6 +555,9 @@ def _load_db_competitors_for_province(province: str) -> list[dict[str, Any]]:
             "lon": row.lon,
             "plug_count": row.plug_count,
             "gun_count": row.gun_count,
+            "ccs2": int(match[1]) if (match := re.match(
+                r"^\s*(\d+)\s*x?\s*CCS2\b", row.connector_summary or "", re.I
+            )) else None,
             "guns": row.gun_count,
             "max_kw": row.max_kw,
             "connector_summary": row.connector_summary,
@@ -1563,6 +1566,9 @@ def competitor_penalty_field(
             continue
 
         guns = _parse_guns(competitor)
+        compatible = _float_or_none(competitor.get("ccs2"))
+        if compatible is not None and compatible > 0:
+            guns = min(guns, int(compatible))
         reported_power = _reported_power_kw(competitor)
         max_kw = reported_power if reported_power is not None else 120.0
         status_mult = _competitor_status_multiplier(competitor.get("verification_status"))

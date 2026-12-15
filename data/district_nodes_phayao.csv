@@ -1,5 +1,10 @@
 node_id,district_name,name,node_type,lat,lon,radius_km,confidence_multiplier,notes
 py_mueang,Mueang Phayao,Phayao city and lakefront,district_center,19.1666,99.9003,4.3,1.0,Provincial capital and strongest city node.
-py_dok_khamtai,Dok Khamtai,Dok Khamtai district and Route 1 node,transport_junction,19.1523,99.9937,3.6,0.82,Southbound district on the main corridor.
+py_dok_khamtai,Dok Khamtai,Dok Khamtai district and Route 1021,transport_junction,19.1523,99.9937,3.6,0.82,Eastern district on Route 1021.
 py_chiang_kham,Chiang Kham,Chiang Kham district center,district_center,19.5234,100.3009,3.8,0.8,Northeast district service center.
 py_pong,Pong,Pong district coverage node,coverage_anchor,19.1498,100.2705,3.5,0.72,Eastern district coverage node.
+py_mae_chai,Mae Chai,Mae Chai district reference,coverage_anchor,19.345,99.815,3,0.65,"District reference only, not a measured demand site. https://en.wikipedia.org/wiki/Mae_Chai_district"
+py_chun,Chun,Chun district reference,coverage_anchor,19.33722,100.135,3,0.65,"District reference only, not a measured demand site. https://en.wikipedia.org/wiki/Chun_district"
+py_phu_kamyao,Phu Kamyao,Phu Kamyao district reference,coverage_anchor,19.27167,99.97,3,0.65,"District reference only, not a measured demand site. https://en.wikipedia.org/wiki/Phu_Kamyao_district"
+py_phu_sang,Phu Sang,Phu Sang district reference,coverage_anchor,19.59917,100.32417,3,0.65,"District reference only, not a measured demand site. https://en.wikipedia.org/wiki/Phu_Sang_district"
+py_chiang_muan,Chiang Muan,Chiang Muan district reference,coverage_anchor,18.88667,100.30333,3,0.65,"District reference only, not a measured demand site. https://en.wikipedia.org/wiki/Chiang_Muan_district"

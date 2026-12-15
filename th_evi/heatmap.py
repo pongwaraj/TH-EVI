@@ -797,6 +797,7 @@ def generate_province_heatmap(
                 "lon": round(lon, 6),
                 "location_type": location_type,
                 "aadt_used": estimate["aadt_used"],
+                "aadt_source": estimate.get("aadt_source", "unknown"),
                 "model_sessions": round(model_sessions, 1),
                 "screening_weight": screening["weight"],
                 "screening_evidence": screening,

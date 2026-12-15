@@ -18,3 +18,47 @@ def test_june_market_and_corrected_city_anchors_have_evidence():
         poi = pois[poi_id]
         assert km_between(float(poi['lat']), float(poi['lon']), expected_lat, expected_lon) < .01
         assert source_id in poi['notes']
+
+def test_phayao_district_and_station_coverage():
+    from th_evi.spatial import load_district_nodes_for_province, load_competitors_for_province
+    from th_evi.competition import competitor_evidence
+
+    districts = load_district_nodes_for_province("Phayao")
+    assert len({row["district_name"] for row in districts}) == 9
+    stations = {r["station_id"]: competitor_evidence(r) for r in
+                load_competitors_for_province("Phayao", include_nationwide_kml=False)}
+    assert stations["pea_volta_phayao_2"]["compatible_guns"] == 2
+    assert stations["pea_volta_phayao_2"]["guns"] == 4
+    assert stations["pea_volta_chun"]["max_kw"] == 26
+    assert stations["ptt_wansiri_service"]["max_kw"] == 120
+    assert sum(bool(s["guns"] and s["max_kw"]) for s in stations.values()) >= 10
+
+    for key in ("mg_lanna_phayao", "pea_volta_chiang_muan"):
+        assert stations[key]["max_kw"] == 120
+        assert stations[key]["guns"] == 2
+    assert len(stations) == 15
+    assert all(s["guns"] and s["max_kw"] for s in stations.values())
+
+
+def test_phayao_road_linkage_and_overrides():
+    import csv
+    from pathlib import Path
+    from th_evi.location import LocationDemandModel
+    from th_evi.phayao_traffic import counters, match_counter
+
+    path = Path(__file__).resolve().parents[1] / "data/aadt_phayao_seed.csv"
+    with path.open(encoding="utf-8-sig") as stream:
+        expected = {(r["route"], r["km"], int(r["aadt"])) for r in csv.DictReader(stream)}
+    assert len(expected) == len(counters()) == 32
+    assert {(r["route"], r["km"], r["aadt"]) for r in counters()} == expected
+    model = LocationDemandModel(province="Phayao")
+    for r in counters():
+        assert r["lines"]
+        lat, lon = r["lat"], r["lon"]
+        if r["apply"]:
+            assert match_counter(lat, lon) == r
+            assert model.estimate(lat, lon, 2026)["aadt_used"] == r["aadt"]
+        else:
+            assert match_counter(lat, lon) is None
+        assert model.estimate(lat, lon, 2026, aadt=123)["aadt_used"] == 123
+    assert match_counter(19.0, 99.5) is None

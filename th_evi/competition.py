@@ -55,6 +55,7 @@ def competitor_evidence(row: dict) -> dict:
         "name": row.get("name") or row.get("station_id") or "Competitor",
         "network": row.get("network") or row.get("operator") or "unknown",
         "charging_type": kind, "max_kw": kw, "guns": guns,
+        "compatible_guns": min(guns, positive_number(row.get("ccs2")) or guns) if guns else None,
         "power_evidence": "assumed_not_verified" if assumed else "specified" if kw else "unknown",
         "source_url": row.get("source_url"), "verification_status": status or "unknown",
         "direct_dc_eligible": public and active and kind == "dc" and kw is not None,
@@ -87,7 +88,7 @@ def dc_competition_pressure(lat: float, lon: float, rows: list[dict], radius_km:
         item["distance_km"] = distance
         item["pressure"] = 0.0
         if item["direct_dc_eligible"]:
-            count_factor = sqrt(item["guns"]) if item["guns"] else 1.0
+            count_factor = sqrt(item["compatible_guns"]) if item["guns"] else 1.0
             item["pressure"] = item["max_kw"] / 120.0 * count_factor * exp(-(distance / radius_km) ** 2)
             pressure += item["pressure"]
         if item["public_active"] and item["charging_type"] != "ac" and (

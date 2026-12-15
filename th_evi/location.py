@@ -354,6 +354,7 @@ class LocationDemandModel:
         else:
             location_type = self._classify_location(lat, lon)
 
+        aadt_source = "caller" if aadt is not None else "model"
         if aadt is not None:
             if not isinstance(aadt, int):
                 raise TypeError(f"aadt must be an integer, got {type(aadt).__name__}")
@@ -362,6 +363,13 @@ class LocationDemandModel:
                 aadt = 0
         else:
             aadt = self._estimate_aadt(lat, lon, location_type)
+
+        if aadt_source != "caller" and self.province.lower() in {"phayao", "พะเยา"}:
+            from .phayao_traffic import match_counter
+            counter = match_counter(lat, lon)
+            if counter:
+                aadt = counter["aadt"]
+                aadt_source = f"doh_2568_estimated_road:{counter['route']}:{counter['km']}"
 
         fleet_ev_share = estimate_fleet_ev_share(year, self.province)
         p_charge = self.CHARGE_PROB.get(location_type, 0.05)
@@ -373,6 +381,7 @@ class LocationDemandModel:
         result = {
             "location_type": location_type,
             "aadt_used": aadt,
+            "aadt_source": aadt_source,
             "fleet_ev_share_pct": round(fleet_ev_share * 100, 3),
             "charge_probability_pct": round(p_charge * 100, 1),
             "daily_ev_visits": daily_ev_visits,
