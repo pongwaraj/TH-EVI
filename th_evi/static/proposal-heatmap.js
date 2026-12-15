@@ -32,7 +32,22 @@ window.ProposalHeatmap = {
       const se = map.latLngToContainerPoint(bounds.getSouthEast());
       ctx.fillStyle = layer.options.fillColor;
       ctx.globalAlpha = layer.options.fillOpacity;
-      ctx.fillRect(nw.x, nw.y, se.x - nw.x, se.y - nw.y);
+      if (layer instanceof L.Rectangle) {
+        ctx.fillRect(nw.x, nw.y, se.x - nw.x, se.y - nw.y);
+      } else {
+        ctx.beginPath();
+        for (const polygon of layer.getLatLngs()) {
+          for (const ring of polygon) {
+            ring.forEach((ll, i) => {
+              const p = map.latLngToContainerPoint(ll);
+              if (i) ctx.lineTo(p.x, p.y);
+              else ctx.moveTo(p.x, p.y);
+            });
+            ctx.closePath();
+          }
+        }
+        ctx.fill("evenodd");
+      }
     });
     ctx.globalAlpha = 1;
     ctx.beginPath();

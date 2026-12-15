@@ -92,5 +92,22 @@ window.HeatCells = (() => {
     return intensity < HEATMAP_MIN_VISIBLE_INTENSITY
       ? {...lowBand(intensity), fragments} : {fillColor, fillOpacity, fragments};
   }
-  return {prepare, style, minimum, lowBand, describeScale};
+  function contains(polygons, lat, lon) {
+    return polygons.some(rings => {
+      let inside = false;
+      for (const ring of rings) {
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+          const [y, x] = ring[i], [v, u] = ring[j];
+          if ((y > lat) !== (v > lat) && lon < x + (u-x)*(lat-y)/(v-y)) inside = !inside;
+        }
+      }
+      return inside;
+    });
+  }
+  function layer(point, bounds, options) {
+    return point.land_polygons
+      ? L.polygon(point.land_polygons, {...options, smoothFactor:0, fillRule:"evenodd"})
+      : L.rectangle(bounds, options);
+  }
+  return {prepare, style, minimum, lowBand, describeScale, layer, contains};
 })();

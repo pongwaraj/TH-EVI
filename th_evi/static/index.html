@@ -1363,7 +1363,7 @@ function drawGridHeat(data) {
       [point.lat + halfLat, point.lon + halfLon]
     ]];
     fragments.forEach(bounds => {
-    const heatCell = L.rectangle(bounds, {
+    const heatCell = HeatCells.layer(point, bounds, {
       stroke: false,
       fillColor: color,
       fillOpacity: cellOpacity,
@@ -1415,6 +1415,7 @@ function approxKmBetween(lat1, lon1, lat2, lon2) {
 }
 
 function heatPointContains(lat, lon, point, data = latestHeatmapData) {
+  if (point.land_polygons) return HeatCells.contains(point.land_polygons, lat, lon);
   const dy = Number(data?.lat_step_deg || 0);
   const dx = Number(data?.lon_step_deg || 0);
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || !(dy > 0 && dx > 0)) return false;
@@ -1436,7 +1437,7 @@ function nearestHeatPoint(lat, lon) {
   if (!latestHeatmapData || !Array.isArray(latestHeatmapData.points) || !latestHeatmapData.points.length) {
     return null;
   }
-  if (latestHeatmapData.metadata?.production_method === "fixed_support_area_v1") {
+  if (latestHeatmapData.metadata?.water_mask || latestHeatmapData.metadata?.production_method === "fixed_support_area_v1") {
     return latestHeatmapData.points.find(point => heatPointContains(lat, lon, point)) || null;
   }
   let nearest = null;

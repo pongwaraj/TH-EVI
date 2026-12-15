@@ -1057,7 +1057,7 @@ function attachCell(point, data) {
   if (!cell) return;
   const {fillColor, fillOpacity, fragments} = cell;
   fragments.forEach(bounds => {
-  const rectangle = L.rectangle(bounds, {
+  const rectangle = HeatCells.layer(point, bounds, {
     stroke: false,
     fillColor,
     fillOpacity

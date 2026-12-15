@@ -656,6 +656,12 @@ def generate_province_heatmap(
     competitors = load_competitors_for_province(province, include_nationwide_kml=False)
     district_nodes = load_enriched_district_nodes(province)
     exclusions = load_heatmap_exclusions_for_province(province)
+    use_lake = province.strip().lower() in {"phayao", "พะเยา"}
+    if use_lake:
+        from .phayao_water import land_cell, on_water
+        # Ignore obsolete circles and boxes even on databases with old releases.
+        exclusions = [r for r in exclusions if not str(r.get("exclusion_id")).startswith("py_kwan_phayao_")]
+        pois = [r for r in pois if not on_water(r)]
     bounds = _province_bounds(pois, zones, business_areas, competitors, district_nodes, resolution_km)
     scenario_factor = SCENARIO_FACTORS.get(scenario, 1.0)
     min_context, min_heat = _heatmap_thresholds(mode)
@@ -666,12 +672,42 @@ def generate_province_heatmap(
 
     demand = LocationDemandModel(province=province)
     points = []
-    lat = bounds["lat_min"]
-    while lat <= bounds["lat_max"] + 1e-9:
-        lon = bounds["lon_min"]
-        while lon <= bounds["lon_max"] + 1e-9:
+    if use_lake:
+        # Conservative bounds for _heatmap_supports_candidate. Pad for
+        # rounded distances and a sample moved inside a clipped shoreline cell.
+        windows = []
+        for rows, limit in [(pois, HEATMAP_MAX_POI_DISTANCE_KM),
+                            (competitors, HEATMAP_MAX_COMPETITOR_DISTANCE_KM),
+                            (district_nodes, HEATMAP_MAX_ANCHOR_DISTANCE_KM),
+                            (zones + business_areas, None)]:
+            for row in rows:
+                prefix = "center_" if limit is None else ""
+                y = _float_or_none(row.get(prefix + "lat"))
+                x = _float_or_none(row.get(prefix + "lon"))
+                if y is None or x is None:
+                    continue
+                radius = limit or HEATMAP_MAX_ZONE_DISTANCE_FACTOR * float(row.get("radius_km") or 0)
+                margin = radius + resolution_km + 0.25
+                windows.append((y, x, margin / 110, margin / 100))
+    grid_lat = bounds["lat_min"]
+    while grid_lat <= bounds["lat_max"] + 1e-9:
+        if use_lake:
+            spans = [(x-dx, x+dx) for y, x, dy, dx in windows if abs(grid_lat-y) <= dy]
+        grid_lon = bounds["lon_min"]
+        while grid_lon <= bounds["lon_max"] + 1e-9:
+            lat, lon = grid_lat, grid_lon
+            land_polygons = None
+            if use_lake:
+                if not any(w <= lon <= e for w, e in spans):
+                    grid_lon += lon_step
+                    continue
+                clipped = land_cell(lat, lon, lat_step / 2, lon_step / 2)
+                if clipped is None:
+                    grid_lon += lon_step
+                    continue
+                lat, lon, land_polygons = clipped
             if _point_hits_heatmap_exclusion(lat, lon, exclusions):
-                lon += lon_step
+                grid_lon += lon_step
                 continue
             zone_score, zone_contributions = zone_influence_field(lat, lon, zones, scenario=scenario)
             business_area_score, business_area_contributions = business_area_field(
@@ -716,7 +752,7 @@ def generate_province_heatmap(
             evidence_context_sessions = supportive_context_sessions + competitor_signal_sessions
 
             if evidence_context_sessions < min_context and poi_score < MIN_POI_ACTIVITY_WEIGHT:
-                lon += lon_step
+                grid_lon += lon_step
                 continue
 
             if not _heatmap_supports_candidate(
@@ -727,7 +763,7 @@ def generate_province_heatmap(
                 top_competitors=competitor_contributions,
                 mode=mode,
             ):
-                lon += lon_step
+                grid_lon += lon_step
                 continue
 
             model_sessions = area_demand["base_sessions"]
@@ -773,7 +809,7 @@ def generate_province_heatmap(
                 or competition_score >= min_context
             )
             if not layer_is_material:
-                lon += lon_step
+                grid_lon += lon_step
                 continue
 
             avg_kwh_per_session = _average_kwh_per_session_for_heat(location_type)
@@ -793,6 +829,7 @@ def generate_province_heatmap(
             ]
 
             points.append({
+                **({"land_polygons": land_polygons} if land_polygons else {}),
                 "lat": round(lat, 6),
                 "lon": round(lon, 6),
                 "location_type": location_type,
@@ -827,8 +864,8 @@ def generate_province_heatmap(
                 ),
                 "competitors": [item["name"] for item in competitor_contributions[:3]],
             })
-            lon += lon_step
-        lat += lat_step
+            grid_lon += lon_step
+        grid_lat += lat_step
 
     layer_max_scores = {
         layer: max((p[field] for p in points), default=1.0)
@@ -929,7 +966,8 @@ def generate_province_heatmap(
             "poi_count": len(pois),
             "zone_count": len(zones),
             "business_area_count": len(business_areas),
-            "heatmap_exclusion_count": len(exclusions),
+            "heatmap_exclusion_count": len(exclusions) + int(use_lake),
+            **({"water_mask": "kwan_phayao_osm_20261122"} if use_lake else {}),
             "competitor_count": len(competitors),
             "district_node_count": len(district_nodes),
             "heatmap_mode": mode,

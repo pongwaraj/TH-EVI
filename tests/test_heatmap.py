@@ -714,81 +714,40 @@ def test_phayao_heatmap_includes_business_area_signal():
     assert any(point["business_area_score"] > 0 for point in result["points"])
 
 
-def test_phayao_heatmap_excludes_kwan_phayao_open_water_core():
-    result = generate_province_heatmap(
-        "Phayao",
-        year=2026,
-        scenario="base",
-        resolution_km=1.0,
-        mode="urban",
-    )
+@pytest.mark.parametrize("resolution", [1.0, 0.5, 0.25])
+def test_phayao_shoreline_preserves_land_and_excludes_open_water(resolution):
+    from shapely.geometry import Polygon, Point, box
+    from th_evi.phayao_water import lake
 
-    water_core_points = [
-        point for point in result["points"]
-        if 19.16 <= point["lat"] <= 19.19 and 99.91 <= point["lon"] <= 99.93
-    ]
-
-    assert result["metadata"]["heatmap_exclusion_count"] >= 1
-    assert water_core_points == []
-
-
-def test_phayao_heatmap_excludes_broader_kwan_phayao_water_body():
-    result = generate_province_heatmap(
-        "Phayao",
-        year=2026,
-        scenario="base",
-        resolution_km=1.0,
-        mode="urban",
-    )
-
-    broad_water_points = [
-        point for point in result["points"]
-        if 19.145 <= point["lat"] <= 19.20 and 99.912 <= point["lon"] <= 99.945
-    ]
-
-    assert broad_water_points == []
-
-
-def test_phayao_heatmap_excludes_kwan_phayao_far_west_water_point():
-    result = generate_province_heatmap(
-        "Phayao",
-        year=2026,
-        scenario="base",
-        resolution_km=0.25,
-        mode="urban",
-    )
-
-    west_water_points = [
-        point for point in result["points"]
-        if abs(point["lat"] - 19.1637) <= 0.01 and abs(point["lon"] - 99.8834) <= 0.01
-    ]
-
-    assert result["metadata"]["heatmap_exclusion_count"] >= 6
-    assert west_water_points == []
-
-
-def test_phayao_heatmap_excludes_kwan_phayao_reviewed_west_water_points():
-    result = generate_province_heatmap(
-        "Phayao",
-        year=2026,
-        scenario="base",
-        resolution_km=0.25,
-        mode="urban",
-    )
-
-    reviewed_water_points = [
-        (19.1987, 99.8601),
-        (19.1728, 99.8556),
-        (19.1508, 99.8696),
-    ]
-    for lat, lon in reviewed_water_points:
-        nearby_points = [
-            point for point in result["points"]
-            if abs(point["lat"] - lat) <= 0.01 and abs(point["lon"] - lon) <= 0.01
-        ]
-        assert nearby_points == []
-
-    assert result["metadata"]["heatmap_exclusion_count"] >= 9
+    result = generate_province_heatmap("Phayao", year=2026, scenario="base",
+                                       resolution_km=resolution, mode="urban", method="auto")
+    assert result["metadata"]["water_mask"] == "kwan_phayao_osm_20261122"
+    water = lake()
+    for lat, lon in [(19.1987, 99.8601), (19.1728, 99.8556),
+                     (19.1508, 99.8696), (19.1637, 99.8834)]:
+        assert water.contains(Point(lon, lat))
+    expected = [Point(99.888549, 19.178148), Point(99.8982347, 19.1727424),
+                Point(99.9000, 19.1700), Point(99.8935929, 19.1865827)]
+    dx, dy = result["lon_step_deg"]/2, result["lat_step_deg"]/2
+    clipped = 0
+    for row in result["points"]:
+        x, y = row["lon"], row["lat"]
+        assert not water.contains(Point(x, y))
+        if row.get("land_polygons"):
+            clipped += 1
+            shapes = []
+            for rings in row["land_polygons"]:
+                coords = [[(lon, lat) for lat, lon in ring] for ring in rings]
+                shapes.append(Polygon(coords[0], coords[1:]))
+        else:
+            shapes = [box(x-dx, y-dy, x+dx, y+dy)]
+        for shape in shapes:
+            assert shape.is_valid
+            assert shape.intersection(water).area < 1e-14
+            if row["intensity_layers"]["demand"] >= .1:
+                expected = [pin for pin in expected if not shape.covers(pin)]
+    assert clipped > 0
+    assert not expected
 
 
 def test_lamphun_heatmap_includes_business_area_signal_near_jampha_chatuchak():
