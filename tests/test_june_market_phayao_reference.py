@@ -62,3 +62,23 @@ def test_phayao_road_linkage_and_overrides():
             assert match_counter(lat, lon) is None
         assert model.estimate(lat, lon, 2026, aadt=123)["aadt_used"] == 123
     assert match_counter(19.0, 99.5) is None
+
+@pytest.mark.parametrize("resolution", [1.0, 0.5, 0.25])
+def test_phayao_relocated_pois_contribute_on_land(resolution):
+    from th_evi.heatmap import generate_province_heatmap
+    from th_evi.phayao_water import on_water
+
+    pois = load_pois_for_province("Phayao")
+    surface = generate_province_heatmap("Phayao", 2026, "base", resolution, "urban", "auto")
+    for key, lat, lon in [
+        ("lotus_phayao", 19.1831966, 99.8972135),
+        ("pt_pump_phayao_seed", 19.1958398, 99.8757695),
+    ]:
+        poi, = [p for p in pois if p["poi_id"] == key]
+        assert not on_water(poi)
+        assert km_between(float(poi["lat"]), float(poi["lon"]), lat, lon) < .01
+        nearest = min(surface["points"], key=lambda p: km_between(lat, lon, p["lat"], p["lon"]))
+        assert km_between(lat, lon, nearest["lat"], nearest["lon"]) <= resolution * .72
+        assert poi["name"] in nearest["pois"]
+        assert nearest["poi_score"] > 0
+        assert nearest["intensity_layers"]["demand"] >= .1
