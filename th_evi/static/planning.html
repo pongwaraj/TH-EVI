@@ -1073,7 +1073,7 @@ function drawDistrictSummaries(data) {
   }
   (data.district_summaries || []).forEach(summary => {
     if (summary.lat == null || summary.lon == null) return;
-    const count = counts.get(summary.district_name) || 0;
+    const count = counts.get(summary.district_name) ?? summary.point_count ?? 0;
     const supported = count > 0 && summary.coverage_status !== "insufficient_evidence";
     const marker = L.circleMarker([summary.lat, summary.lon], {
       radius: 8,

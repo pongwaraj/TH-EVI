@@ -19,7 +19,10 @@ def test_inventory_preserves_official_counts_and_never_maps_drr_totals_as_counte
     assert len(rural) == 86
     assert all(not r["counters"] and r["excluding_mc"] == r["total"]-r["motorcycles"] for r in rural)
     counters = TestClient(app).get("/api/traffic/chiang-mai").json()["counters"]
-    assert len(counters) == 15
+    assert len(counters) == 17
+    assert {("1001","30+300",8996), ("1260","2+500",10332)} <= {
+        (c["route"], c["km"], c["aadt"]) for c in counters
+    }
     for row in counters:
         assert row["status"] == "interpolated_not_survey_gps"
         a, b = row["bracket_km"]

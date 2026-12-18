@@ -204,6 +204,8 @@ def _overview(doc, req, point, forecast, snapshot, site, spec):
         shade.set(qn("w:fill"), color)
         run._r.get_or_add_rPr().append(shade)
     p.add_run(f"  สูง      สีแสดงความต้องการเปรียบเทียบในพื้นที่ กริด {int(req.resolution_km * 1000)} เมตร หมุดแสดงตำแหน่งโครงการ")
+    if point["province"] in {"Chiang Mai", "เชียงใหม่"}:
+        p.add_run(" · เฉพาะสันทราย สีฟ้าอ่อนแสดงความเข้ม 10% ถึงต่ำกว่า 30%")
     if point["province"] == "Phayao":
         p.add_run(" · สีฟ้าอ่อนแสดงความเข้มตั้งแต่ 10% ถึงต่ำกว่า 30%")
     p = doc.add_paragraph("แผนที่ TH-EVI    ", "Caption")

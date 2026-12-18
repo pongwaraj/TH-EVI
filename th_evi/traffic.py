@@ -16,7 +16,13 @@ METHOD = "cm_section_chainage_v1"
 
 @lru_cache(maxsize=1)
 def inventory():
-    return json.loads(FILE.read_text(encoding="utf8"))
+    data = json.loads(FILE.read_text(encoding="utf8"))
+    # Override geometry only. Keep all official 2568 counts and section keys.
+    local = json.loads(FILE.with_name("san_sai_roads.json").read_text(encoding="utf8"))
+    by_section = {(r["route"], r["name"]): r for r in data["roads"]}
+    for row in local["roads"]:
+        by_section[row["route"], row["name"]]["tracks"] = row["tracks"]
+    return data
 
 
 def counter_on_track(road, track, km):

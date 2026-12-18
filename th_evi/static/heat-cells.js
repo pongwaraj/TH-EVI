@@ -9,7 +9,8 @@ window.HeatCells = (() => {
   ];
   const HEATMAP_MIN_VISIBLE_INTENSITY = 0.30;
   // Display only. Keep the original palette and cutoffs above 30%.
-  function minimum(data) {
+  function minimum(data, point) {
+    if (point?.san_sai_tambon) return 0.10;
     return ["phayao", "พะเยา"].includes(String(data?.province).trim().toLowerCase())
       ? 0.10 : HEATMAP_MIN_VISIBLE_INTENSITY;
   }
@@ -17,6 +18,11 @@ window.HeatCells = (() => {
   function describeScale(data) {
     const note = document.getElementById("province-scale");
     if (!note) return;
+    if (data?.points?.some(p => p.san_sai_tambon)) {
+      note.hidden = false;
+      note.textContent = "สันทราย · สีฟ้าอ่อนแสดงความเข้ม 10% ถึงต่ำกว่า 30% ของค่าสูงสุดในจังหวัด ใช้คัดกรองพื้นที่";
+      return;
+    }
     note.hidden = minimum(data) >= HEATMAP_MIN_VISIBLE_INTENSITY;
     note.textContent = note.hidden ? "" :
       "พะเยา · สีใช้เทียบภายในพื้นที่เท่านั้น สีฟ้าอ่อนแสดงความเข้ม 10–ต่ำกว่า 30% ไม่ใช่จำนวนรถต่อวัน";
@@ -82,7 +88,7 @@ window.HeatCells = (() => {
     const latHalf = Number(data.lat_step_deg || 0) / 2;
     const lonHalf = Number(data.lon_step_deg || 0) / 2;
     const intensity = pointMetricIntensity(point, metric);
-    if (!Number.isFinite(intensity) || intensity < minimum(data)) return;
+    if (!Number.isFinite(intensity) || intensity < minimum(data, point)) return;
     const fillColor = colorForIntensity(intensity);
     const fillOpacity = Math.max(0.32, Math.min(0.78, 0.24 + 0.58 * intensity));
     const fragments = point.coverage_fragments || [[

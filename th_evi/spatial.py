@@ -1014,6 +1014,17 @@ def load_competitors_for_province(
     rows = _merge_reference_rows(province, rows, _load_db_competitors_for_province(province), "station_id")
     rows = _filter_retired_reference_rows(slug, rows, "station_id")
     if slug == "chiang_mai":
+        # Resolve reviewed branches after the DB merge so both map surfaces
+        # use the same connector evidence. Keep closed and private flags.
+        path = DATA_DIR / "san_sai_station_review.json"
+        review = json.loads(path.read_text(encoding="utf8")) if path.exists() else {}
+        for row in rows:
+            item = review.get(row.get("station_id"))
+            if item:
+                row.update(item)
+                row.update(name=item["display_name"], gun_count=item["guns"],
+                           connector_summary="DC" if item["kind"] == "dc" else "AC Type 2",
+                           dc_fast=item["kind"] == "dc", power_summary="")
         rows = _filter_and_dedupe_chiang_mai_competitors(rows)
     elif slug == "nakhon_ratchasima":
         rows = _filter_and_dedupe_nakhon_ratchasima_competitors(rows)
@@ -1589,7 +1600,8 @@ def competitor_penalty_field(
     contributions = []
     skipped_without_coordinates = 0
     for competitor in competitors:
-        if competitor.get("kind") in {"pending", "ac"}:
+        if (competitor.get("kind") in {"pending", "ac"}
+                or competitor.get("access_scope") in {"brand_access_unconfirmed", "pending_review"}):
             continue
         comp_lat = _float_or_none(competitor.get("lat"))
         comp_lon = _float_or_none(competitor.get("lon"))

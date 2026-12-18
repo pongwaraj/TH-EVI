@@ -77,7 +77,9 @@ def test_reviewed_stations_use_dc_evidence_and_keep_unresolved_out_of_customer_t
     from th_evi import spatial
 
     rows = spatial.load_competitors_for_province("Chiang Mai", include_nationwide_kml=False)
-    reviewed = {r["station_id"]: r for r in rows if r.get("reviewed_on") == "2026-12-13"}
+    import json
+    original = json.loads((spatial.DATA_DIR / "chiang_mai_competitor_review_20261213.json").read_text(encoding="utf8"))["stations"]
+    reviewed = {r["station_id"]: r for r in rows if r.get("reviewed_on") and r["station_id"] in original}
     assert len(reviewed) == 29
     assert sum(r["kind"] == "dc" for r in reviewed.values()) == 16
     for row in reviewed.values():

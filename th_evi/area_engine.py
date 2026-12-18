@@ -223,6 +223,12 @@ def generate_area_surface(province: str, year: int, scenario: str, resolution_km
             for layer, field in fields.items()
         }
         point["intensity"] = point["display_intensity"] = point["intensity_layers"]["net"]
+    if canonical == "เชียงใหม่":
+        from .san_sai import tambon
+        for point in points:
+            name = tambon(point["lat"], point["lon"])
+            if name:
+                point["san_sai_tambon"] = name
     physical = fixed["accounting"]["energy_budget_enforced"]
     metadata = {**fixed["source_metadata"], "production_method": METHOD,
                 "score_semantics": "allocated_connector_kwh_not_site_forecast" if physical else "normalized_screening_share_percent", "forecast_available": False,
@@ -275,6 +281,8 @@ def heatmap_transport(surface: dict) -> dict:
     points = []
     for row in surface["points"]:
         point = {field: row[field] for field in fields}
+        if row.get("san_sai_tambon"):
+            point["san_sai_tambon"] = row["san_sai_tambon"]
         if row["competition_unknown_count"]:
             point["competition_unknown_count"] = row["competition_unknown_count"]
         if abs(row["support_area_km2"] - surface["resolution_km"] ** 2) > 1e-8:

@@ -1354,7 +1354,7 @@ function drawGridHeat(data) {
   const halfLon = lonStep > 0 ? lonStep / 2 : 0.0045;
   data.points.forEach(point => {
     const displayIntensity = pointDisplayIntensity(point, metric);
-    if (!Number.isFinite(displayIntensity) || displayIntensity < HeatCells.minimum(data)) return;
+    if (!Number.isFinite(displayIntensity) || displayIntensity < HeatCells.minimum(data, point)) return;
     const color = heatColor(displayIntensity);
     const cellOpacity = Math.max(0.32, Math.min(0.78, 0.24 + 0.58 * displayIntensity));
 
@@ -1380,7 +1380,7 @@ function drawGridHeat(data) {
 
 function drawClassicHeat(data) {
   HeatCells.describeScale(data);
-  if (HeatCells.minimum(data) < HEATMAP_MIN_VISIBLE_INTENSITY) return drawGridHeat(data);
+  if (data.points.some(p => p.san_sai_tambon) || HeatCells.minimum(data) < HEATMAP_MIN_VISIBLE_INTENSITY) return drawGridHeat(data);
   if (Number(data?.metadata?.heatmap_exclusion_count || 0) > 0) {
     drawGridHeat(data);
     return;
@@ -1389,7 +1389,7 @@ function drawClassicHeat(data) {
   const heatPoints = [];
   data.points.forEach(point => {
     const displayIntensity = pointDisplayIntensity(point, metric);
-    if (!Number.isFinite(displayIntensity) || displayIntensity < HeatCells.minimum(data)) return;
+    if (!Number.isFinite(displayIntensity) || displayIntensity < HeatCells.minimum(data, point)) return;
     heatPoints.push([point.lat, point.lon, Math.max(0.2, Math.min(1, displayIntensity))]);
   });
 
