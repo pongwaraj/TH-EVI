@@ -1,0 +1,28 @@
+{
+  "name": "JD Plaza Community Mall",
+  "latitude": 18.978144,
+  "longitude": 98.981537,
+  "match_radius_km": 0.15,
+  "status": "planned",
+  "source": "เอกสารนำเสนอผู้พัฒนาโครงการ 2 พ.ย. 2569 หน้า 5–7",
+  "source_date": "2026-11-02",
+  "retail_units": 38,
+  "zones": {
+    "A2": 6,
+    "B": 16,
+    "C": 16
+  },
+  "unit_area_m2": 48,
+  "kiosk_area_m2": 6.25,
+  "parking": "แสดงในผังโครงการ ยังไม่ยืนยันจำนวนช่องและสถานะก่อสร้าง",
+  "opening_date": null,
+  "occupancy": null,
+  "daily_visits": null,
+  "demand_scenarios": {
+    "low": 8,
+    "base": 12,
+    "best": 18
+  },
+  "scenario_basis": "สมมติฐานเพื่อวางแผนเมื่อโครงการเปิดและมีร้านค้าเข้ามาตามแผน ยังไม่มีข้อมูลผู้เข้าใช้หรือยอดชาร์จจริง",
+  "traffic_overlap": "ตลาดและร้านค้าติดกันอาจใช้กลุ่มลูกค้าร่วมกัน"
+}

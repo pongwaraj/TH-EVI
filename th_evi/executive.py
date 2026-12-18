@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal as D, ROUND_HALF_UP
 from functools import lru_cache
+import json
 from pathlib import Path
 from typing import Literal
 
@@ -208,7 +209,13 @@ def analyze(loc: Location):
     net = result["net_sessions_per_day"]
     pois = [p for p in result["top_pois"] if p.get("demand_role") != "analysis_target"
             and p.get("sessions", 0) > 0]
-    return dict(province=province, thai=THAI[province], year=year, net=net,
+    project = None
+    if province == "Chiang Mai":
+        source = Path(__file__).resolve().parents[1] / "data" / "jd_plaza_project.json"
+        jd = json.loads(source.read_text(encoding="utf8"))
+        if spatial.km_between(loc.lat, loc.lon, jd["latitude"], jd["longitude"]) <= jd["match_radius_km"]:
+            project = jd
+    return dict(planned_project=project, province=province, thai=THAI[province], year=year, net=net,
                 gross=result["gross_area_demand_sessions"], penalty=result["competitor_penalty_sessions"],
                 status=result["eligibility_status"], pois=sorted(pois, key=lambda p: p["distance_km"]),
                 screening=screening, traffic=traffic, traffic_note=traffic_note,

@@ -172,6 +172,7 @@ function resetPreview() {
 function invalidate(keepSurface=false) {
   analysisId++;
   point = result = null;
+  $("jd-project").hidden = true;
   clearAccess();
   $("traffic-panel").hidden = true;
   $("survey").open = false;
@@ -330,6 +331,7 @@ async function overview() {
 
 async function analyze(example=false, keepPlan=false) {
   if (!checkCoverage()) return;
+  $("jd-project").hidden = true;
   const id = ++analysisId;
   point = result = null;
   if (!keepPlan) clearAccess();
@@ -359,6 +361,8 @@ async function analyze(example=false, keepPlan=false) {
       throw Error("ไม่มีสี Heat Map ในมุมมองนี้ กรุณาตรวจจังหวัดหรือเลือกจุดใกล้เคียง");
     }
     result = data;
+    $("jd-project").hidden = !data.planned_project;
+    if (data.planned_project) $("jd-details").textContent = "แผนร้านค้า " + data.planned_project.retail_units + " ล็อก · " + data.planned_project.scenario_basis;
     point = {lat,lon,province:data.province,resolution_km};
     $("traffic-panel").hidden = !data.traffic_note;
     $("traffic-info").textContent = data.traffic_note || "";
@@ -481,6 +485,11 @@ async function init() {
     if (hadPoint) analyze(false, true);
     else if ($("coords").value.trim()) analyze();
     else if (hadMap || $("province").value) overview();
+  };
+  $("jd-base").onclick = () => {
+    if (!result?.planned_project) return;
+    fields.demand.value = result.planned_project.demand_scenarios.base;
+    preview();
   };
   $("load-province").onclick = overview;
   $("example").onclick = () => {
