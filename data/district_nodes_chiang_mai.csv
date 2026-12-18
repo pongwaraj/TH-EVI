@@ -24,3 +24,4 @@ cm_doi_lo,Doi Lo,Doi Lo district center and corridor junction,coverage_anchor,18
 cm_mae_chaem,Mae Chaem,Mae Chaem tourism and district center,tourism_town,18.4867,98.3664,4.0,0.76,Western mountain district center and Doi Inthanon-side tourism service town.
 cm_galyani_vadhana,Galyani Vadhana,Galyani Vadhana mountain coverage node,coverage_anchor,18.3316,98.2866,3.7,0.68,Remote highland district west of Chom Thong and Samoeng with sparse charger alternatives.
 cm_omkoi,Omkoi,Omkoi district center,coverage_anchor,17.8014,98.3654,4.0,0.66,Remote southern border district with long travel distance to Hot and Chom Thong corridors.
+cm_san_sai_mae_faek_mai_market,San Sai,Mae Faek Mai / Chedi Mae Krua community,coverage_anchor,18.978114,98.981520,3.2,0.6,"Local community coverage proxy centered on user-provided JD Plaza coordinate, adjacent to Chedi Mae Krua market. Not the district office or a district boundary."

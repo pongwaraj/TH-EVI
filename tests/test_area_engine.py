@@ -8,6 +8,14 @@ from th_evi import area_engine as engine
 from th_evi.competition import competitor_evidence, dc_competition_pressure, dc_support_anchors
 
 
+def test_mae_faek_mai_market_has_urban_screening_coverage():
+    result = engine.analyze_area_cell(18.978114, 98.981520, "Chiang Mai", 2026, "base", "urban", 0.5)
+    assert result["eligibility_status"] == "screening_only"
+    assert result["demand_score"] > 0
+    assert result["forecast_available"] is False
+    assert result["net_sessions_per_day"] is None
+
+
 def competitor(**kwargs):
     return {"station_id": "dc", "lat": 18.005, "lon": 99.005, "max_kw": 120,
             "guns": 2, "connector_summary": "2 CCS2 DC heads", **kwargs}

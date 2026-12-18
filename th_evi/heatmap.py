@@ -798,7 +798,17 @@ def generate_province_heatmap(
             supportive_context_sessions = area_demand["supportive_context_sessions"]
             evidence_context_sessions = supportive_context_sessions + competitor_signal_sessions
 
-            if evidence_context_sessions < min_context and poi_score < MIN_POI_ACTIVITY_WEIGHT:
+            # The documented Mae Faek Mai market is an active 300-stall local
+            # destination. The fixed 1 km grid can put its center far enough
+            # from the market to miss the general urban activity threshold.
+            nearby_mae_faek_market = any(
+                item.get("poi_id") == "cm_chedi_mae_krua_market"
+                and item.get("distance_km", float("inf")) <= 1.0
+                for item in poi_contributions
+            )
+            if (evidence_context_sessions < min_context
+                    and poi_score < MIN_POI_ACTIVITY_WEIGHT
+                    and not nearby_mae_faek_market):
                 grid_lon += lon_step
                 continue
 
