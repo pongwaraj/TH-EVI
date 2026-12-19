@@ -128,9 +128,9 @@ window.HeatCells = (() => {
       + ' กม. ' + String(c.km).replace(/[^0-9+]/g, "") + ' ปี ' + Number(c.year_be)
       + '<br>รถทั้งสองทิศทาง ' + format(c.total_aadt) + ' คัน/วัน'
       + '<br>รถยนต์นั่ง ' + format(c.passenger_aadt) + ' คัน/วัน'
-      + '<br>สมมติว่าเข้าถึงร้านได้ ' + format(c.direction_share * 100) + '% หรือ '
+      + '<br>สมมติว่าเข้าถึงจุดพักได้ ' + format(c.direction_share * 100) + '% หรือ '
       + format(c.passenger_aadt * c.direction_share) + ' คัน/วัน'
-      + '<br>ตัวเลขจากจุดนับบนเส้นทาง ยังไม่ใช่ยอดรถเข้าร้าน</div>';
+      + '<br>ตัวเลขจากจุดนับบนเส้นทาง ยังไม่ใช่ยอดรถเข้าจุดพัก</div>';
   }
 
   return {corridorInfo, prepare, style, minimum, lowBand, describeScale, layer, contains};
