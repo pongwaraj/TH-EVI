@@ -6,6 +6,7 @@ from .location import LocationDemandModel
 
 # Explicit links avoid assigning highway traffic to unrelated nearby venues.
 STOP_COUNTERS = {
+    "mae_kachan_hot_spring": ("เชียงราย", 2568, 118, 201, "53+200"),
     "phufahsai_cafe_mae_chedi_mai": ("เชียงราย", 2568, 118, 201, "53+200"),
 }
 STOP_RADIUS_KM = 0.75
