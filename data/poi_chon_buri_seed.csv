@@ -18,3 +18,8 @@ bangsaen_burapha_hospital,โรงพยาบาลมหาวิทยาล
 bangsaen_nongmon_market,ตลาดหนองมน,local_market,13.281283,100.936208,OpenStreetMap node 2696414016,medium,Public marketplace reference.,https://www.openstreetmap.org/node/2696414016,,,,,,true
 bangsaen_suan_wonnapha,หาดวอนนภา,recreation,13.270267,100.922679,OpenStreetMap way 338453011,medium,Coastal park context; not measured charging activity.,https://www.openstreetmap.org/way/338453011,,,,,,true
 bangsaen_lotus_near_buu,Lotus's Go Fresh บางแสน,retail,13.296063,100.919423,OpenStreetMap node 8512651733,medium,Local retail context.,https://www.openstreetmap.org/node/8512651733,,,,,,true
+bangsaen_aquarium,Bangsaen Aquarium,tourism_museum,13.28491,100.92476,OpenStreetMap / Mapcarta,medium,"Aquarium and marine science campus overlap with university. Public tourism context, not observed site visitors.",https://www.openstreetmap.org/node/12136124470,,,,,,true
+bangsaen_laemtong,Laemtong Bangsaen,shopping_mall,13.28707,100.92659,OpenStreetMap / Mapcarta,medium,Mall reference polygon centroid. Not actual entrance or footfall.,https://www.openstreetmap.org/way/263956807,,,,,,true
+bangsaen_beach,หาดบางแสน,recreation,13.28955,100.90961,OpenStreetMap / Mapcarta,medium,"Single representative beach coordinate. Seasonal tourism context, not local measured demand.",https://www.openstreetmap.org/way/32877657,,,,,,true
+bangsaen_laem_thaen,แหลมแท่น,recreation,13.3024,100.89766,OpenStreetMap / Mapcarta,medium,"Representative cape coordinate, not car park entrance.",https://mapcarta.com/15556998,,,,,,true
+bangsaen_sam_muk,เขาสามมุข,tourism,13.31624,100.90313,OpenStreetMap / Mapcarta,medium,"Regional tourism context, not site traffic.",https://mapcarta.com/15559024,,,,,,true
