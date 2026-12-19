@@ -200,7 +200,14 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   .template-grid { grid-template-columns: 1fr; }
   .report-modal-actions { grid-template-columns: 1fr; }
 }
-#survey-editor { width:min(360px,94vw); border:0; border-radius:16px; padding:22px; color:var(--ink) }
+#survey-editor { width:min(460px,94vw); border:0; border-radius:16px; padding:22px; color:var(--ink) }
+#survey-result { display:block; width:100%; padding:10px; font:inherit; border:1px solid var(--line); border-radius:10px; resize:vertical }
+.survey-note { white-space:pre-wrap; overflow-wrap:anywhere; max-height:160px; overflow:auto; margin:6px 0 }
+.point-link .survey-note { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+.team-filters { margin:10px 0; font-size:13px }
+.team-filters label { min-width:0 }
+.team-filters select { padding:6px; margin-top:4px }
+#reset-team { float:right }
 #survey-editor::backdrop { background:#102b4477 }
 #survey-form { display:grid; gap:14px }
 #survey-form p:empty { display:none }
@@ -425,15 +432,22 @@ button:disabled { opacity:.5; cursor:default }
   <section class="section list-card">
     <h2>จุดที่ทีมติดตาม <span id="team-count"></span></h2>
     <label class="check-row"><input id="show-team" type="checkbox" checked> แสดงหมุดทีมในจังหวัดที่เลือก</label>
+    <div class="control-grid team-filters">
+      <label>ผู้รับผิดชอบ<select id="filter-owner"></select></label>
+      <label>สถานะสำรวจ<select id="filter-status"><option value="">ทุกสถานะ</option></select></label>
+    </div>
+    <button class="plain-action" id="reset-team" type="button">ล้างตัวกรอง</button>
     <p id="team-state" role="status"></p>
     <button class="plain-action" id="refresh-team" type="button">โหลดรายการทีมใหม่</button>
     <div id="team-shortlist" class="list"></div>
   </section>
-  <dialog id="survey-editor">
+  <dialog id="survey-editor" aria-labelledby="survey-title">
     <form id="survey-form">
       <strong id="survey-title"></strong>
+      <label>ชื่อจุดที่ติดตาม<input id="survey-name" required maxlength="160" pattern=".*\S.*"></label>
       <label>ผู้รับผิดชอบ<input id="survey-owner" maxlength="120" placeholder="ยังไม่มอบหมาย"></label>
       <label>สถานะสำรวจ<select id="survey-status"></select></label>
+      <label>ผลการสำรวจ<textarea id="survey-result" rows="5" maxlength="4000" placeholder="สิ่งที่พบหน้างานและเรื่องที่ต้องติดตามต่อ"></textarea></label>
       <p role="alert" id="survey-error"></p>
       <div class="shortlist-actions">
         <button class="btn btn-ghost" type="button" id="survey-cancel">ยกเลิก</button>

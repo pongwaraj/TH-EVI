@@ -149,23 +149,45 @@ $("clear-shortlist").onclick = () => {
   renderShortlist();
 };
 
+function filterTeamPoints() {
+  const owner = $("filter-owner");
+  const selected = owner.value;
+  const names = new Set(teamShortlist.map(item => item.assigned_to).filter(Boolean));
+  if (selected.startsWith("owner:")) names.add(selected.slice(6));
+  owner.replaceChildren(new Option("ทุกคน", ""), new Option("ยังไม่มอบหมาย", "none"));
+  for (const name of [...names].sort((a,b) => a.localeCompare(b,"th"))) {
+    owner.add(new Option(name, "owner:" + name));
+  }
+  owner.value = selected;
+  const status = $("filter-status").value;
+  $("reset-team").hidden = !selected && !status;
+  return teamShortlist.filter(item =>
+    (!status || item.status === status) &&
+    (!selected || selected === (item.assigned_to ? "owner:" + item.assigned_to : "none"))
+  );
+}
+
 function renderTeamShortlist() {
   const root = $("team-shortlist");
   root.replaceChildren();
   teamPins.clearLayers();
-  $("team-count").textContent = "(" + teamShortlist.length + ")";
-  for (const item of teamShortlist) {
+  const visible = filterTeamPoints();
+  $("team-count").textContent = "(" + visible.length + " จาก " + teamShortlist.length + ")";
+  if (!visible.length && teamShortlist.length) root.append(teamElement("p", "ไม่พบจุดที่ตรงกับตัวกรอง"));
+  for (const item of visible) {
     const [state, color] = surveyStates[item.status] || surveyStates.shortlisted;
     const coords = item.lat.toFixed(5) + ", " + item.lon.toFixed(5);
     const summary = state + " · " + (item.assigned_to || "ยังไม่มอบหมาย");
     const popup = teamElement("div", "");
-    const edit = teamElement("button", "มอบหมาย / อัปเดตสถานะ", "plain-action");
+    const edit = teamElement("button", "แก้ไขจุดและผลสำรวจ", "plain-action");
     edit.onclick = () => editSurvey(item);
     const date = new Date(item.created_at +
       (/(Z|[+-]\d\d:\d\d)$/.test(item.created_at) ? "" : "Z"));
     const by = "บันทึกโดย " + (item.created_by || "ทีม") + " · " + date.toLocaleDateString("th-TH");
     popup.append(teamElement("strong", item.name), teamElement("div", coords),
-      teamElement("div", summary), teamElement("div", by), teamElement("div", item.zone || ""), edit);
+      teamElement("div", summary), teamElement("div", by), teamElement("div", item.zone || ""));
+    if (item.survey_result) popup.append(teamElement("div", item.survey_result, "survey-note"));
+    popup.append(edit);
     const icon = L.divIcon({className:"team-marker", iconSize:[24,24], iconAnchor:[12,28],
       popupAnchor:[0,-28], html:'<div class="team-pin" style="--pin:' + color + '"></div>'});
     const marker = L.marker([item.lat, item.lon], {icon, title: item.name + " · " + summary})
@@ -177,6 +199,7 @@ function renderTeamShortlist() {
       marker.openPopup();
     });
     row.firstChild.append(teamElement("span", coords), teamElement("span", by));
+    if (item.survey_result) row.firstChild.append(teamElement("span", item.survey_result, "survey-note"));
     const assign = teamElement("button", "แก้ไข", "plain-action");
     assign.onclick = edit.onclick;
     row.append(assign);
@@ -190,6 +213,7 @@ async function loadTeamShortlist() {
   const request = ++teamRequest;
   if (province !== teamProvince) {
     teamProvince = province;
+    $("filter-owner").value = $("filter-status").value = "";
     teamShortlist = [];
     renderTeamShortlist();
     $("team-state").textContent = "กำลังโหลดจุดของทีม…";
@@ -209,26 +233,42 @@ async function loadTeamShortlist() {
   }
 }
 
+const surveyFields = {name:"survey-name", assigned_to:"survey-owner", status:"survey-status", survey_result:"survey-result"};
+let originalSurvey;
 function editSurvey(item) {
   $("survey-form").dataset.id = item.id;
-  $("survey-title").textContent = item.name;
-  $("survey-owner").value = item.assigned_to || "";
-  $("survey-status").value = item.status;
+  $("survey-title").textContent = "แก้ไขจุดที่ติดตาม · " + item.province;
+  originalSurvey = item;
+  for (const [key,id] of Object.entries(surveyFields)) $(id).value = item[key] || "";
   $("survey-error").textContent = "";
   $("survey-editor").showModal();
 }
 
-for (const [key,[label]] of Object.entries(surveyStates)) $("survey-status").add(new Option(label,key));
+for (const [key,[label]] of Object.entries(surveyStates)) {
+  $("survey-status").add(new Option(label,key));
+  $("filter-status").add(new Option(label,key));
+}
+$("filter-owner").onchange = $("filter-status").onchange = renderTeamShortlist;
+$("reset-team").onclick = () => {
+  $("filter-owner").value = $("filter-status").value = "";
+  renderTeamShortlist();
+};
 $("survey-cancel").onclick = () => $("survey-editor").close();
 $("survey-form").onsubmit = async event => {
   event.preventDefault();
   const dialog = $("survey-editor");
+  const changes = {};
+  for (const [key,id] of Object.entries(surveyFields)) {
+    const value = $(id).value.trim();
+    if (value !== (originalSurvey[key] || "")) changes[key] = value;
+  }
+  if (!Object.keys(changes).length) return dialog.close();
   $("survey-save").disabled = true;
   $("survey-cancel").disabled = true;
   try {
     const response = await fetch("/api/planning-shortlist/" + $("survey-form").dataset.id, {
       method:"PATCH", headers:{"Content-Type":"application/json"},
-      body: JSON.stringify({assigned_to:$("survey-owner").value.trim(), status:$("survey-status").value})
+      body: JSON.stringify(changes)
     });
     if (!response.ok) throw new Error();
     dialog.close();

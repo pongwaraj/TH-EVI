@@ -36,11 +36,29 @@ def test_concurrent_sharing_and_survey(team_db):
     )
 
 
+def test_survey_edits_preserve_other_fields_and_screening_notes(team_db):
+    request = point()
+    request.note = "Heat Map evidence"
+    site = api.create_planning_shortlist_entry(request)["site"]
+    api.update_team_survey(site["id"], api.SurveyUpdate(name="  จุด A ", survey_result="พบทางเข้า\nนัดตรวจไฟ"))
+    api.update_team_survey(site["id"], api.SurveyUpdate(assigned_to="Aom", status="surveyed"))
+    saved, = api.list_planning_shortlist()["sites"]
+    assert saved["name"] == "จุด A"
+    assert saved["survey_result"] == "พบทางเข้า\nนัดตรวจไฟ"
+    assert saved["notes"] == request.note
+    assert saved["planning_key"] == site["planning_key"]
+    cleared = api.update_team_survey(site["id"], api.SurveyUpdate(survey_result=""))["site"]
+    assert cleared["survey_result"] is None and cleared["assigned_to"] == "Aom"
+    with pytest.raises(ValueError):
+        api.SurveyUpdate(name="   ")
+
+
 def test_old_database_keeps_sites_and_protects_analysis(team_db):
     engine = team_db.kw["bind"]
     with db.session_scope() as session:
         session.add(db.CandidateSite(name="Original", lat=18, lon=99))
     with engine.begin() as connection:
+        connection.exec_driver_sql("ALTER TABLE candidate_sites DROP COLUMN survey_result")
         connection.exec_driver_sql("ALTER TABLE candidate_sites DROP COLUMN assigned_to")
     db._apply_sqlite_reference_column_patches(engine)
     with pytest.raises(HTTPException) as failure:

@@ -297,8 +297,11 @@ class ClickAnalysisRequest(BaseModel):
 
 
 class SurveyUpdate(BaseModel):
-    assigned_to: str = Field(max_length=120)
-    status: Literal["shortlisted", "surveying", "surveyed", "rejected"]
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: str | None = Field(None, min_length=1, max_length=160)
+    survey_result: str | None = Field(None, max_length=4000)
+    assigned_to: str | None = Field(None, max_length=120)
+    status: Literal["shortlisted", "surveying", "surveyed", "rejected"] | None = None
 
 
 class PlanningShortlistRequest(BaseModel):
@@ -388,6 +391,7 @@ def _serialize_planning_site(site: CandidateSite) -> dict[str, Any]:
         "notes": site.notes,
         "created_by": site.created_by,
         "assigned_to": site.assigned_to,
+        "survey_result": site.survey_result,
         "source": site.source,
         "status": site.status,
         "planning_key": site.planning_key,
@@ -1633,8 +1637,14 @@ def update_team_survey(site_id: int, req: SurveyUpdate):
         ).first()
         if not site:
             raise HTTPException(404, "ไม่พบจุดที่ทีมติดตาม")
-        site.assigned_to = req.assigned_to.strip() or None
-        site.status = req.status
+        if req.name is not None:
+            site.name = req.name
+        if req.survey_result is not None:
+            site.survey_result = req.survey_result or None
+        if req.assigned_to is not None:
+            site.assigned_to = req.assigned_to or None
+        if req.status is not None:
+            site.status = req.status
         return {"site": _serialize_planning_site(site)}
 
 
