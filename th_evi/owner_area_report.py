@@ -161,6 +161,8 @@ def _fmt_int(value: float | int | None) -> str:
 
 def _thai_location_type(value: Any) -> str:
     mapping = {
+        "city_center": "ใจกลางเมือง",
+        "suburban": "เขตชานเมือง",
         "destination": "จุดหมายเชิงพาณิชย์",
         "highway": "ทำเลแนวเส้นทางหลัก",
         "urban": "ทำเลเขตเมือง",
@@ -173,8 +175,9 @@ def _thai_location_type(value: Any) -> str:
 
 def _thai_eligibility(value: Any) -> str:
     mapping = {
-        "eligible": "เหมาะสำหรับพิจารณาต่อ",
-        "low_relevance": "ศักยภาพยังไม่เด่น",
+        "eligible": "ผ่านเกณฑ์คัดกรอง",
+        "low_relevance": "ควรสำรวจการเข้าถึง",
+        "rejected": "ไม่ผ่านเกณฑ์ทำเล",
         "ineligible": "ยังไม่เหมาะสำหรับการลงทุน",
     }
     text = str(value or "").strip()
@@ -184,7 +187,11 @@ def _thai_eligibility(value: Any) -> str:
 def _thai_eligibility_reason(value: Any) -> str:
     mapping = {
         "Point is close enough to urban access anchors to run a demand estimate.":
-            "จุดวิเคราะห์อยู่ใกล้แหล่งกิจกรรมและทางเข้าถึงเพียงพอสำหรับประเมินดีมานด์",
+            "บริเวณนี้มีเส้นทางเข้าถึงและแหล่งกิจกรรมใกล้เคียงที่ใช้ประเมินความต้องการชาร์จได้",
+        "Point falls inside an OSM water polygon.": "พิกัดอยู่ในเขตแหล่งน้ำตามแผนที่ ควรตรวจตำแหน่งติดตั้งอีกครั้ง",
+        "Point falls inside an OSM building footprint.": "พิกัดอยู่ในแนวอาคารตามแผนที่ ควรตรวจตำแหน่งช่องจอดจริง",
+        "Nearby city activity exists, but direct access signal is still weak at this point.": "มีแหล่งกิจกรรมใกล้เคียง ควรตรวจเส้นทางเข้าออกจากถนนถึงจุดชาร์จ",
+        "Road access looks plausible, but the point is still outside a strong urban demand cluster.": "ทำเลอยู่ห่างจากย่านที่มีการเดินทางหนาแน่น ควรสำรวจปริมาณรถที่แวะจอด",
         "No nearby urban access anchor, corridor, or verified competitor.":
             "ไม่พบแหล่งกิจกรรม แนวเส้นทาง หรือคู่แข่งที่ยืนยันพิกัดได้ใกล้จุดวิเคราะห์",
     }
@@ -839,10 +846,91 @@ def _render_heatmap_snapshot(req: OwnerAreaReportRequest, file_stem: str) -> Pat
     return out_path
 
 
+_POI_TYPES = {
+    "airport": "สนามบิน", "bus_station": "สถานีขนส่ง", "railway_station": "สถานีรถไฟ",
+    "train_station": "สถานีรถไฟ", "transport": "จุดต่อรถ", "taxi_rank": "จุดจอดแท็กซี่",
+    "border_crossing": "ด่านชายแดน", "transport_corridor": "เส้นทางหลัก",
+    "shopping_mall": "ศูนย์การค้า", "community_mall": "ศูนย์การค้าชุมชน",
+    "lifestyle": "แหล่งพักผ่อนและจับจ่าย", "supermarket": "ซูเปอร์มาร์เก็ต",
+    "hospital": "โรงพยาบาล", "university": "มหาวิทยาลัย", "hotel": "โรงแรม",
+    "tourism": "แหล่งท่องเที่ยว", "tourism_museum": "พิพิธภัณฑ์", "recreation": "แหล่งพักผ่อน",
+    "event_space": "สถานที่จัดงาน", "gas_station": "ปั๊มน้ำมัน", "highway_service_area": "จุดพักรถ",
+    "restaurant_cafe": "ร้านอาหารและคาเฟ่", "retail": "ร้านค้าปลีก", "local_market": "ตลาดชุมชน",
+    "market_tourism": "ตลาดท่องเที่ยว", "office": "สำนักงาน", "education": "สถานศึกษา",
+    "school": "โรงเรียน", "target_site": "จุดที่ประเมิน", "city_center": "ใจกลางเมือง",
+    "district_center": "ศูนย์กลางอำเภอ", "neighborhood_center": "ศูนย์กลางชุมชน",
+    "neighborhood_recreation": "ที่พักผ่อนในชุมชน", "hotel_condo": "โรงแรมและคอนโด",
+    "apartment": "อพาร์ตเมนต์", "condo": "คอนโด", "residential": "ที่พักอาศัย",
+    "housing_estate": "หมู่บ้านจัดสรร",
+}
+
+
+def _owner_summary(req, site_name, first, last):
+    served = _fmt_num(first["served_sessions_per_day"])
+    lines = [
+        f"ปี {req.start_year} คาดว่าสถานีที่ {site_name} จะให้บริการชาร์จเฉลี่ย {served} ครั้งต่อวัน "
+        f"คิดเป็นพลังงาน {_fmt_num(first['daily_kwh'])} kWh ต่อวัน"
+    ]
+    if first["eligibility_status"] in {"rejected", "ineligible"}:
+        lines.insert(0, _thai_eligibility_reason(first["eligibility_reason"]))
+    else:
+        poi = _top_name(first["top_pois"], "")
+        competitor = _top_name(first["top_competitors"], "")
+        if first["competitor_penalty_sessions"] > 0:
+            lines.append(f"จากความต้องการชาร์จ {_fmt_num(first['gross_area_demand_sessions'])} ครั้งต่อวัน "
+                         f"คาดว่าผู้ใช้รถจะเลือกสถานีอื่น {_fmt_num(first['competitor_penalty_sessions'])} ครั้งต่อวัน "
+                         f"เหลือความต้องการสุทธิที่ทำเลนี้ {_fmt_num(first['net_sessions_per_day'])} ครั้งต่อวัน")
+        if poi and poi != site_name:
+            lines.append(f"จุดหมายสำคัญใกล้ทำเลนี้คือ {poi}")
+        if competitor and first["competitor_penalty_sessions"] > 0:
+            lines.append(f"คู่แข่งหลักในบริเวณนี้คือ {competitor}")
+        if req.end_year != req.start_year:
+            lines.append(f"ปี {req.end_year} คาดว่าสถานีจะให้บริการเฉลี่ย {_fmt_num(last['served_sessions_per_day'])} ครั้งต่อวัน")
+        limited = first if first.get("capacity_limited") else last
+        if limited.get("capacity_limited"):
+            lines.append(f"ในปี {limited['year']} ความต้องการสุทธิอยู่ที่ {_fmt_num(limited['net_sessions_per_day'])} ครั้งต่อวัน "
+                         "สูงกว่าที่สถานีรองรับได้ จึงควรทบทวนกำลังไฟและจำนวนช่องชาร์จ")
+    if req.note:
+        lines.append(req.note.strip())
+    return "\n".join(lines)
+
+
+def _owner_metrics(req, first):
+    rows = [
+        ("ความต้องการก่อนหักคู่แข่ง", _fmt_num(first["gross_area_demand_sessions"]), "จำนวนครั้งที่คาดว่าจะมีผู้แวะชาร์จต่อวัน หากไม่มีสถานีอื่นในบริเวณใกล้เคียง"),
+        ("ส่วนที่สถานีอื่นรับไป", _fmt_num(first["competitor_penalty_sessions"]), "จำนวนครั้งต่อวันที่คาดว่าผู้ใช้รถจะเลือกชาร์จที่สถานีอื่น"),
+        ("ความต้องการสุทธิ", _fmt_num(first["net_sessions_per_day"]), "จำนวนครั้งต่อวันที่เหลือสำหรับทำเลนี้ หลังคำนึงถึงการแข่งขันและการเข้าถึงพื้นที่"),
+        ("การใช้บริการที่คาดไว้", _fmt_num(first["served_sessions_per_day"]), "จำนวนครั้งต่อวันที่สถานีรองรับได้ตามกำลังไฟ จำนวนช่องชาร์จ และเวลาที่เปิดให้บริการ"),
+        ("พลังงานที่จ่ายต่อวัน", _fmt_num(first["daily_kwh"]), f"หน่วยเป็น kWh คำนวณจากการชาร์จเฉลี่ย {_fmt_num(req.avg_kwh_per_session)} kWh ต่อครั้ง"),
+        ("ลักษณะทำเล", _thai_location_type(first["location_type"]), "ประเภทพื้นที่โดยรอบจุดที่เสนอ"),
+        ("ผลคัดกรองทำเล", _thai_eligibility(first["eligibility_status"]), _thai_eligibility_reason(first["eligibility_reason"])),
+        ("ปริมาณรถผ่าน", _fmt_int(first["aadt_used"]), "จำนวนรถที่ผ่านเส้นทางอ้างอิงเฉลี่ยต่อวันตลอดปี (คัน/วัน)"),
+        ("ความเชื่อมั่นของข้อมูล", _thai_confidence(first["confidence"]), "ประเมินจากข้อมูลสถานที่สำคัญ ย่านกิจกรรม และสถานีชาร์จใกล้เคียง"),
+    ]
+    if req.metric_label and req.metric_value is not None:
+        label = {"Demand": "คะแนนความต้องการ", "Net opportunity": "คะแนนหลังหักผลการแข่งขัน"}.get(req.metric_label, req.metric_label)
+        rows.append(("คะแนนบนแผนที่", _fmt_num(req.metric_value), label))
+    return rows
+
+
+def _owner_details(req, site_name):
+    spec = _report_station_spec(req)
+    mode = {"urban": "เมืองและเส้นทางหลัก", "district": "รายอำเภอ", "province": "ทั้งจังหวัด"}.get(req.mode, req.mode)
+    scenario = {"base": "กรณีฐาน", "low": "กรณีเติบโตต่ำ", "high": "กรณีเติบโตสูง"}.get(req.scenario, req.scenario)
+    return [
+        ("ทำเลที่เสนอ", site_name), ("จังหวัด", req.province),
+        ("พิกัด", f"{req.lat:.6f}, {req.lon:.6f}"),
+        ("ช่วงประมาณการ", f"{req.start_year}–{req.end_year} ({scenario})"),
+        ("ขอบเขตแผนที่", mode),
+        ("พลังงานเฉลี่ยต่อครั้ง", f"{_fmt_num(req.avg_kwh_per_session)} kWh"),
+        ("ขนาดสถานีที่ประเมิน", req.recommended_spec or f"กำลังไฟรวม {spec.total_site_kw:g} kW จำนวน {spec.guns} หัวชาร์จ"),
+    ]
+
+
 def _add_title_block(doc: Document, req: OwnerAreaReportRequest, site_name: str) -> None:
     p = doc.add_paragraph()
     p.paragraph_format.space_after = Pt(2)
-    run = p.add_run("รายงานวิเคราะห์พื้นที่สำหรับเจ้าของสถานที่")
+    run = p.add_run("วิเคราะห์ทำเลสถานีชาร์จรถยนต์ไฟฟ้า")
     run.font.name = "Calibri"
     run.font.size = Pt(22)
     run.font.bold = True
@@ -850,7 +938,7 @@ def _add_title_block(doc: Document, req: OwnerAreaReportRequest, site_name: str)
 
     p = doc.add_paragraph()
     p.paragraph_format.space_after = Pt(10)
-    run = p.add_run(f"{site_name} | สรุปศักยภาพพื้นที่จาก Heat Map และการวิเคราะห์รายจุด")
+    run = p.add_run(f"{site_name} | ประมาณการจำนวนครั้งที่เข้าชาร์จและพลังงานที่ใช้")
     run.font.name = "Calibri"
     run.font.size = Pt(13)
     run.font.color.rgb = MUTED
@@ -859,15 +947,7 @@ def _add_title_block(doc: Document, req: OwnerAreaReportRequest, site_name: str)
     meta.alignment = WD_TABLE_ALIGNMENT.LEFT
     meta.style = "Table Grid"
     _set_table_widths(meta, [1.8, 4.8])
-    rows = [
-        ("พื้นที่อ้างอิง", site_name),
-        ("จังหวัด", req.province),
-        ("พิกัด", f"{req.lat:.6f}, {req.lon:.6f}"),
-        ("รูปแบบเอกสาร", "รายงานวิเคราะห์พื้นที่สำหรับเจ้าของสถานที่"),
-        ("โหมดแผนที่", req.mode),
-        ("สมมติฐานพลังงาน", f"{_fmt_num(req.avg_kwh_per_session)} kWh/คัน"),
-        ("สเปกอ้างอิง", req.recommended_spec or "ใช้คำแนะนำจากระบบ"),
-    ]
+    rows = _owner_details(req, site_name)
     for idx, (label, value) in enumerate(rows):
         left = meta.cell(idx, 0)
         right = meta.cell(idx, 1)
@@ -897,20 +977,7 @@ def _add_executive_summary(
     cell = box.cell(0, 0)
     _set_cell_border(cell, color="C9D6E3", size="10")
     _set_cell_shading(cell, "F4F7FA")
-    focus_metric = _focus_metric_text(req)
-    note_text = _user_note_text(req)
-    text = (
-        f"{site_name} อยู่ในบริเวณที่ระบบประเมินว่าเป็น{_thai_location_type(first_year['location_type'])} "
-        f"และจัดอยู่ในกลุ่ม{_thai_eligibility(first_year['eligibility_status'])} "
-        f"โดยในปี {req.start_year} พื้นที่รอบจุดมีดีมานด์ก่อนหักคู่แข่งประมาณ {_fmt_num(first_year['gross_area_demand_sessions'])} คัน/วัน "
-        f"เมื่อพิจารณาแรงดึงจากสถานีคู่แข่งแล้ว คาดว่าจะยังเหลือดีมานด์สุทธิที่พื้นที่นี้รองรับได้ประมาณ "
-        f"{_fmt_num(first_year['net_sessions_per_day'])} คัน/วัน โดยสเปกสถานีที่ระบุให้บริการได้ประมาณ "
-        f"{_fmt_num(first_year['served_sessions_per_day'])} คัน/วัน หรือประมาณ {_fmt_num(first_year['daily_kwh'])} kWh/วัน."
-        f"{focus_metric} แรงหนุนสำคัญของทำเลนี้มาจาก {_top_name(first_year['top_pois'], 'จุดหมายสำคัญในพื้นที่')} "
-        f"และกิจกรรมทางเศรษฐกิจรอบข้าง ขณะที่แรงกดดันหลักมาจาก {_top_name(first_year['top_competitors'], 'สถานีชาร์จใกล้เคียง')}."
-        f" หากแนวโน้มการใช้งานเติบโตตามสมมติฐานปัจจุบัน ดีมานด์สุทธิในปี {req.end_year} จะขยับไปอยู่ที่ประมาณ "
-        f"{_fmt_num(final_year['net_sessions_per_day'])} คัน/วัน{note_text}"
-    )
+    text = _owner_summary(req, site_name, first_year, final_year)
     p = cell.paragraphs[0]
     run = p.add_run(text)
     run.font.color.rgb = INK
@@ -920,13 +987,13 @@ def _add_executive_summary(
 def _add_snapshot_table(doc: Document, req: OwnerAreaReportRequest, site_name: str, first_year: dict[str, Any]) -> None:
     p = doc.add_paragraph()
     p.style = doc.styles["Heading 1"]
-    p.add_run("สรุปตัวเลขสำคัญของพื้นที่")
+    p.add_run("ข้อมูลทำเลและประมาณการปีแรก")
 
     table = doc.add_table(rows=1, cols=3)
     table.style = "Table Grid"
     table.alignment = WD_TABLE_ALIGNMENT.LEFT
     _set_table_widths(table, [2.6, 1.3, 3.2])
-    headers = ["รายการ", "ค่า", "คำอธิบาย"]
+    headers = ["รายการ", "ผลประเมิน", "คำอธิบาย"]
     for idx, label in enumerate(headers):
         cell = table.cell(0, idx)
         cell.text = label
@@ -935,17 +1002,7 @@ def _add_snapshot_table(doc: Document, req: OwnerAreaReportRequest, site_name: s
         cell.paragraphs[0].runs[0].font.bold = True
         cell.paragraphs[0].runs[0].font.color.rgb = INK
 
-    rows = [
-        ("ดีมานด์ก่อนหักคู่แข่ง", _fmt_num(first_year["gross_area_demand_sessions"]), "จำนวนคัน/วันที่จุดมีโอกาสรองรับได้ก่อนหักคู่แข่ง"),
-        ("แรงกดจากคู่แข่งที่ยืนยันพิกัด", _fmt_num(first_year["competitor_penalty_sessions"]), "จำนวนคัน/วันที่หักจากสถานีคู่แข่งซึ่งมีพิกัดในฐานข้อมูล"),
-        ("ดีมานด์สุทธิในพื้นที่", _fmt_num(first_year["net_sessions_per_day"]), "ดีมานด์ก่อนหักคู่แข่ง ลบแรงกดจากคู่แข่ง"),
-        ("สถานีให้บริการได้", _fmt_num(first_year["served_sessions_per_day"]), "จำนวนคัน/วันที่สเปคตู้และช่องจอดรองรับได้จริงโดยประมาณ"),
-        ("พลังงานต่อวัน", _fmt_num(first_year["daily_kwh"]), f"คำนวณที่ {_fmt_num(req.avg_kwh_per_session)} kWh/คัน และไม่เกินความสามารถของสถานี"),
-        ("ลักษณะทำเล", _thai_location_type(first_year["location_type"]), "ภาพรวมของพื้นที่ที่ระบบอ่านได้"),
-        ("ผลประเมินเบื้องต้น", _thai_eligibility(first_year["eligibility_status"]), _thai_eligibility_reason(first_year["eligibility_reason"])),
-        ("AADT ที่ใช้", _fmt_int(first_year["aadt_used"]), "ตัวช่วยสะท้อนทราฟฟิกเบื้องต้น"),
-        ("ระดับความเชื่อมั่น", _thai_confidence(first_year["confidence"]), "อิงความแน่นของ POI, competitor และบริบทพื้นที่"),
-    ]
+    rows = _owner_metrics(req, first_year)
     for row_idx, row in enumerate(rows, start=1):
         cells = table.add_row().cells
         for col_idx, value in enumerate(row):
@@ -983,7 +1040,7 @@ def _add_rank_table(
     if not rows:
         cells = table.add_row().cells
         cells[0].text = "-"
-        cells[1].text = "ไม่มีข้อมูลเพียงพอ"
+        cells[1].text = "ไม่มีรายการในข้อมูลที่ใช้ประเมิน"
         for cell in cells:
             _set_cell_border(cell)
         return
@@ -998,6 +1055,8 @@ def _add_rank_table(
                     text = _fmt_num(value)
                 else:
                     text = str(value)
+            elif key == "category":
+                text = _POI_TYPES.get(value, value or "-")
             elif key == "confidence":
                 text = _thai_confidence(value)
             else:
@@ -1032,13 +1091,13 @@ def _support_area_rows(first_year: dict[str, Any]) -> list[dict[str, Any]]:
 def _add_forecast_table(doc: Document, rows: list[dict[str, Any]]) -> None:
     p = doc.add_paragraph()
     p.style = doc.styles["Heading 1"]
-    p.add_run("แนวโน้มดีมานด์สุทธิ 10 ปี")
+    p.add_run(f"แนวโน้มการใช้บริการปี {rows[0]['year']}–{rows[-1]['year']}")
 
     table = doc.add_table(rows=1, cols=6)
     table.style = "Table Grid"
     table.alignment = WD_TABLE_ALIGNMENT.LEFT
     _set_table_widths(table, [0.75, 1.05, 1.1, 1.05, 1.15, 1.15])
-    headers = ["ปี", "ก่อนหัก", "คู่แข่ง", "สุทธิพื้นที่", "สถานีรับได้", "kWh/วัน"]
+    headers = ["ปี", "ก่อนหักคู่แข่ง", "ส่วนของคู่แข่ง", "สุทธิ", "ให้บริการได้", "kWh/วัน"]
     for idx, label in enumerate(headers):
         cell = table.cell(0, idx)
         cell.text = label
@@ -1066,30 +1125,42 @@ def _add_forecast_table(doc: Document, rows: list[dict[str, Any]]) -> None:
                 _set_cell_shading(cell, "F9FBFD")
 
     note = doc.add_paragraph()
-    run = note.add_run("สุทธิพื้นที่ = ดีมานด์หลังหักคู่แข่ง | สถานีรับได้ = จำนวนที่จำกัดด้วยกำลังไฟ ความพร้อมใช้งาน และจำนวนช่องจอด")
+    run = note.add_run("จำนวนครั้งเฉลี่ยต่อวันนับทุกครั้งที่เข้าชาร์จ รถคันเดิมอาจเข้าชาร์จได้หลายครั้ง ปริมาณพลังงานคำนวณจากจำนวนครั้งที่สถานีให้บริการได้")
     run.font.size = Pt(9.5)
     run.font.color.rgb = MUTED
+
+
+def _survey_checks(warnings):
+    translations = {
+        "No coordinate-verified competitor within radius; penalty may be understated.":
+            "ยังไม่มีพิกัดสถานีอื่นที่ยืนยันได้ในรัศมีศึกษา ควรตรวจสถานีใกล้เคียงเพื่อป้องกันการประเมินจำนวนผู้ใช้สูงเกินจริง",
+        "Station demand calibration has no out-of-sample validation; treat demand as screening only.":
+            "ใช้ตัวเลขนี้คัดกรองทำเลเบื้องต้น แบบจำลองยังไม่ผ่านการทดสอบกับข้อมูลชุดอิสระ ควรเทียบกับยอดชาร์จจริงของสถานีใกล้เคียงก่อนตัดสินใจ",
+    }
+    translations.update({
+        "No POI seed file found for this province.": "สำรวจจุดหมายสำคัญเพิ่มเติม เนื่องจากยังไม่มีข้อมูลสถานที่ในจังหวัดนี้",
+        "No hot-zone seed file found for this province.": "ตรวจย่านที่มีผู้เดินทางหนาแน่นเพิ่มเติม เนื่องจากข้อมูลจังหวัดยังไม่ครอบคลุม",
+        "No business-area seed file found for this province.": "ตรวจย่านการค้าเพิ่มเติม เนื่องจากยังไม่มีข้อมูลย่านธุรกิจของจังหวัดนี้",
+        "No district-node seed file found for this province.": "ตรวจจุดศูนย์กลางการเดินทางของอำเภอเพิ่มเติม เนื่องจากข้อมูลจังหวัดยังไม่ครอบคลุม",
+        "No strong POI within radius; demand relies mostly on base area model.": "ประมาณการอิงลักษณะพื้นที่เป็นหลัก ควรสำรวจจุดที่ผู้ใช้รถแวะจอดใกล้ทำเล",
+    })
+    for raw in dict.fromkeys(warnings):
+        missing = re.fullmatch(r"(\d+) competitor rows skipped because coordinates are missing\.", raw)
+        if missing:
+            yield f"สถานีอีก {missing[1]} แห่งยังไม่มีพิกัด จึงไม่ได้รวมในการประเมินการแข่งขัน"
+        elif raw.startswith("Water-layer lookup unavailable"):
+            yield "ตรวจแนวแหล่งน้ำที่หน้างาน เนื่องจากแผนที่ยังยืนยันขอบเขตไม่ได้"
+        elif raw.startswith("Building-layer lookup unavailable"):
+            yield "ตรวจแนวอาคารและพื้นที่จอดรถที่หน้างาน เนื่องจากแผนที่ยังยืนยันขอบเขตไม่ได้"
+        else:
+            yield translations.get(raw, _thai_eligibility_reason(raw))
 
 
 def _add_warnings(doc: Document, warnings: list[str]) -> None:
     if not warnings:
         return
-    p = doc.add_paragraph()
-    p.style = doc.styles["Heading 1"]
-    p.add_run("ข้อควรระวังในการตีความ")
-
-    translations = {
-        "No coordinate-verified competitor within radius; penalty may be understated.":
-            "ยังไม่มีคู่แข่งที่ยืนยันพิกัดได้ภายในรัศมีแบบจำลอง แรงหักจากคู่แข่งอาจต่ำกว่าความเป็นจริง",
-        "Water-layer lookup unavailable: TimeoutError.":
-            "ไม่สามารถตรวจสอบชั้นข้อมูลน้ำได้ภายในเวลาที่กำหนด ควรตรวจสอบความเสี่ยงน้ำและภูมิประเทศเพิ่มเติมก่อนลงทุน",
-        "Building-layer lookup unavailable: TimeoutError.":
-            "ไม่สามารถตรวจสอบชั้นข้อมูลอาคารได้ภายในเวลาที่กำหนด ควรตรวจสอบกิจกรรมเชิงพาณิชย์และสิ่งปลูกสร้างจริงหน้างานเพิ่มเติม",
-        "Station demand calibration has no out-of-sample validation; treat demand as screening only.":
-            "โมเดลดีมานด์สถานียังไม่มีข้อมูลยืนยันนอกชุดที่ใช้ปรับเทียบเพียงพอ จึงควรใช้ตัวเลขนี้เป็นการคัดกรองเบื้องต้นและยืนยันด้วยข้อมูลหน้างานก่อนลงทุน",
-    }
-    for warning in warnings[:6]:
-        warning = translations.get(str(warning), str(warning))
+    doc.add_heading("ประเด็นที่ควรตรวจสอบหน้างาน", level=1)
+    for warning in _survey_checks(warnings):
         para = doc.add_paragraph(style=None)
         para.paragraph_format.left_indent = Inches(0.2)
         run = para.add_run(f"- {warning}")
@@ -1102,8 +1173,8 @@ def _add_generation_note(doc: Document, generated_at: str) -> None:
     para = doc.add_paragraph()
     para.alignment = WD_ALIGN_PARAGRAPH.LEFT
     run = para.add_run(
-        "เอกสารฉบับนี้สร้างจากข้อมูล Heat Map และ Click Analysis ของระบบ TH-EVI เพื่อใช้เป็นข้อมูลตั้งต้นในการพิจารณาพื้นที่ "
-        "ไม่ใช่เอกสารยืนยันผลตอบแทนการลงทุนขั้นสุดท้าย"
+        "ประมาณการจากข้อมูลพื้นที่และสถานีใกล้เคียงของ TH-EVI "
+        "ใช้ประกอบการคัดเลือกทำเลและวางแผนสำรวจพื้นที่"
     )
     run.font.size = Pt(9.3)
     run.font.color.rgb = MUTED
@@ -1122,7 +1193,7 @@ def _add_map_snapshot(doc: Document, map_path: Path) -> None:
     doc.add_picture(str(map_path), width=Inches(6.45))
     caption = doc.add_paragraph()
     caption.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = caption.add_run("ภาพสรุปพื้นที่จากข้อมูล TH-EVI | แดง = จุดวิเคราะห์ | น้ำเงิน = POI | ม่วง = คู่แข่ง | ส้ม = Hot zone | ฟ้า = Business area")
+    run = caption.add_run("สีแดงแสดงทำเลที่เสนอ สีน้ำเงินแสดงสถานที่สำคัญ สีม่วงแสดงสถานีอื่น สีส้มแสดงย่านกิจกรรม และสีฟ้าแสดงย่านธุรกิจ")
     run.font.size = Pt(9.2)
     run.font.color.rgb = MUTED
 
@@ -1130,12 +1201,12 @@ def _add_map_snapshot(doc: Document, map_path: Path) -> None:
 def _add_heatmap_snapshot(doc: Document, image_path: Path) -> None:
     p = doc.add_paragraph()
     p.style = doc.styles["Heading 1"]
-    p.add_run("ภาพ Heat Map รอบจุดที่เลือก")
+    p.add_run("แผนที่เปรียบเทียบศักยภาพทำเล")
 
     doc.add_picture(str(image_path), width=Inches(6.45))
     caption = doc.add_paragraph()
     caption.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = caption.add_run("ภาพ Heat Map รอบจุดที่เลือก | วงสีแดง = จุดวิเคราะห์ | สีเข้ม = พื้นที่ที่มีความเข้มสูงกว่า")
+    run = caption.add_run("วงสีแดงแสดงทำเลที่เสนอ สีเข้มแสดงบริเวณที่มีคะแนนสูงกว่า")
     run.font.size = Pt(9.2)
     run.font.color.rgb = MUTED
 
@@ -1469,6 +1540,7 @@ def _build_pdf_styles():
         ),
         "heading": ParagraphStyle(
             "THHeading",
+            keepWithNext=True,
             parent=sample["Heading1"],
             fontName=bold_font_name,
             fontSize=13,
@@ -1580,26 +1652,20 @@ def _build_pdf_story(
     styles = _build_pdf_styles()
     story: list[Any] = []
     title_lookup = {
-        "owner-area-analysis": "รายงานวิเคราะห์พื้นที่สำหรับเจ้าของสถานที่",
+        "owner-area-analysis": "วิเคราะห์ทำเลสถานีชาร์จรถยนต์ไฟฟ้า",
         "owner-gp-opportunity": "รายงานวิเคราะห์พื้นที่และโอกาสรับรายได้ GP",
         "investor-case": "รายงานวิเคราะห์พื้นที่ในมุมนักลงทุน",
     }
     subtitle_lookup = {
-        "owner-area-analysis": f"{site_name} | สรุปศักยภาพพื้นที่จาก Heat Map และการวิเคราะห์รายจุด",
+        "owner-area-analysis": f"{site_name} | ประมาณการจำนวนครั้งที่เข้าชาร์จและพลังงานที่ใช้",
         "owner-gp-opportunity": f"{site_name} | แนวทางสร้างรายได้ GP สำหรับเจ้าของพื้นที่",
         "investor-case": f"{site_name} | ประเมินศักยภาพในมุมนักลงทุน",
     }
     story.append(_pdf_paragraph(title_lookup.get(req.report_type, title_lookup["owner-area-analysis"]), styles["title"]))
     story.append(_pdf_paragraph(subtitle_lookup.get(req.report_type, subtitle_lookup["owner-area-analysis"]), styles["subtitle"]))
 
-    meta_rows = [
-        [_pdf_paragraph("พื้นที่อ้างอิง", styles["cell_bold"]), _pdf_paragraph(site_name, styles["cell"])],
-        [_pdf_paragraph("จังหวัด", styles["cell_bold"]), _pdf_paragraph(req.province, styles["cell"])],
-        [_pdf_paragraph("พิกัด", styles["cell_bold"]), _pdf_paragraph(f"{req.lat:.6f}, {req.lon:.6f}", styles["cell"])],
-        [_pdf_paragraph("โหมดแผนที่", styles["cell_bold"]), _pdf_paragraph(req.mode, styles["cell"])],
-        [_pdf_paragraph("ช่วงพยากรณ์", styles["cell_bold"]), _pdf_paragraph(f"{req.start_year}-{req.end_year}", styles["cell"])],
-        [_pdf_paragraph("ข้อเสนอสถานี", styles["cell_bold"]), _pdf_paragraph(req.recommended_spec or "ใช้คำแนะนำจากระบบ", styles["cell"])],
-    ]
+    meta_rows = [[_pdf_paragraph(label, styles["cell_bold"]), _pdf_paragraph(value, styles["cell"])]
+                 for label, value in _owner_details(req, site_name)]
     if req.report_type == "owner-gp-opportunity":
         meta_rows.append([_pdf_paragraph("GP เจ้าของพื้นที่", styles["cell_bold"]), _pdf_paragraph(f"{_fmt_num(req.owner_gp_per_kwh, 2)} บาท/kWh", styles["cell"])])
     if req.report_type == "investor-case":
@@ -1630,29 +1696,15 @@ def _build_pdf_story(
             f"โครงการให้กระแสเงินสดจากการดำเนินงานปีแรกประมาณ {_fmt_int(investor_rows[0]['annual_investor_cf'])} บาท/ปี และ {_fmt_payback_timing(payback)}."
         )
     else:
-        summary_text = (
-            f"{site_name} อยู่ในบริเวณที่ระบบประเมินว่าเป็น{_thai_location_type(first_year['location_type'])} และจัดอยู่ในกลุ่ม{_thai_eligibility(first_year['eligibility_status'])} "
-            f"โดยในปี {req.start_year} ระบบประเมินดีมานด์ก่อนหักคู่แข่งไว้ที่ {_fmt_num(first_year['gross_area_demand_sessions'])} คัน/วัน "
-            f"ก่อนหักแรงแข่งขันของคู่แข่ง {_fmt_num(first_year['competitor_penalty_sessions'])} คัน/วัน เหลือดีมานด์สุทธิประมาณ "
-            f"{_fmt_num(first_year['net_sessions_per_day'])} คัน/วัน โดยสเปกสถานีที่ระบุให้บริการได้ประมาณ "
-            f"{_fmt_num(first_year['served_sessions_per_day'])} คัน/วัน หรือประมาณ {_fmt_num(first_year['daily_kwh'])} kWh/วัน."
-            f"{focus_metric}{note_text}"
-        )
+        summary_text = _owner_summary(req, site_name, first_year, final_year)
     story.append(_pdf_paragraph("สรุปสำหรับผู้บริหาร", styles["heading"]))
     story.append(_pdf_box(summary_text, styles))
     story.append(Spacer(1, 0.12 * inch))
 
-    story.append(_pdf_paragraph("สรุปตัวเลขสำคัญของพื้นที่", styles["heading"]))
-    snapshot_rows = [
-        [_pdf_paragraph("รายการ", styles["cell_bold"]), _pdf_paragraph("ค่า", styles["cell_bold"]), _pdf_paragraph("คำอธิบาย", styles["cell_bold"])],
-        [_pdf_paragraph("ดีมานด์ก่อนหักคู่แข่ง", styles["cell"]), _pdf_paragraph(_fmt_num(first_year["gross_area_demand_sessions"]), styles["cell"]), _pdf_paragraph("จำนวน session/วัน ที่จุดมีโอกาสรองรับได้ก่อนหักคู่แข่ง", styles["cell"])],
-        [_pdf_paragraph("แรงกดจากคู่แข่งที่ยืนยันพิกัด", styles["cell"]), _pdf_paragraph(_fmt_num(first_year["competitor_penalty_sessions"]), styles["cell"]), _pdf_paragraph("จำนวน session/วัน ที่หักจากสถานีคู่แข่งซึ่งมีพิกัดในฐานข้อมูล", styles["cell"])],
-        [_pdf_paragraph("ดีมานด์สุทธิในพื้นที่", styles["cell"]), _pdf_paragraph(_fmt_num(first_year["net_sessions_per_day"]), styles["cell"]), _pdf_paragraph("ดีมานด์ก่อนหักคู่แข่ง ลบแรงกดจากคู่แข่ง", styles["cell"])],
-        [_pdf_paragraph("สถานีให้บริการได้", styles["cell"]), _pdf_paragraph(_fmt_num(first_year["served_sessions_per_day"]), styles["cell"]), _pdf_paragraph("จำกัดด้วยกำลังไฟ ความพร้อมใช้งาน และจำนวนช่องจอด", styles["cell"])],
-        [_pdf_paragraph("พลังงานต่อวัน", styles["cell"]), _pdf_paragraph(_fmt_num(first_year["daily_kwh"]), styles["cell"]), _pdf_paragraph(f"คำนวณที่ {_fmt_num(req.avg_kwh_per_session)} kWh/คัน และไม่เกินความสามารถของสถานี", styles["cell"])],
-        [_pdf_paragraph("ลักษณะทำเล", styles["cell"]), _pdf_paragraph(_thai_location_type(first_year["location_type"]), styles["cell"]), _pdf_paragraph("ภาพรวมของพื้นที่ที่ระบบอ่านได้", styles["cell"])],
-        [_pdf_paragraph("ผลประเมินเบื้องต้น", styles["cell"]), _pdf_paragraph(_thai_eligibility(first_year["eligibility_status"]), styles["cell"]), _pdf_paragraph(str(first_year["eligibility_reason"]), styles["cell"])],
-    ]
+    story.append(_pdf_paragraph("ข้อมูลทำเลและประมาณการปีแรก", styles["heading"]))
+    snapshot_rows = [[_pdf_paragraph(label, styles["cell_bold"]) for label in ("รายการ", "ผลประเมิน", "คำอธิบาย")]]
+    snapshot_rows.extend([_pdf_paragraph(value, styles["cell"]) for value in row]
+                         for row in _owner_metrics(req, first_year))
     story.append(_pdf_table(snapshot_rows, [2.6, 1.3, 3.2]))
     story.append(Spacer(1, 0.12 * inch))
 
@@ -1660,14 +1712,18 @@ def _build_pdf_story(
         story.append(_pdf_paragraph(title, styles["heading"]))
         table_rows = [[_pdf_paragraph(label, styles["cell_bold"]) for _, label in columns]]
         if not rows:
-            table_rows.append([_pdf_paragraph("-", styles["cell"]), _pdf_paragraph("ไม่มีข้อมูลเพียงพอ", styles["cell"])] + [_pdf_paragraph("", styles["cell"]) for _ in range(len(columns) - 2)])
+            table_rows.append([_pdf_paragraph("-", styles["cell"]), _pdf_paragraph("ไม่มีรายการในข้อมูลที่ใช้ประเมิน", styles["cell"])] + [_pdf_paragraph("", styles["cell"]) for _ in range(len(columns) - 2)])
         else:
             for index, item in enumerate(rows, start=1):
                 payload = {"rank": str(index), **item}
                 line = []
                 for key, _ in columns:
                     value = payload.get(key)
-                    if isinstance(value, float):
+                    if key == "category":
+                        text = _POI_TYPES.get(value, value or "-")
+                    elif key == "confidence":
+                        text = _thai_confidence(value)
+                    elif isinstance(value, float):
                         text = _fmt_num(value)
                     else:
                         text = str(value if value not in (None, "") else "-")
@@ -1677,29 +1733,29 @@ def _build_pdf_story(
         story.append(Spacer(1, 0.12 * inch))
 
     rank_rows(
-        "POI สำคัญที่หนุนพื้นที่",
+        "สถานที่ที่ดึงดูดผู้ใช้รถในบริเวณใกล้เคียง",
         first_year["top_pois"],
-        [("rank", "#"), ("name", "ชื่อ POI"), ("category", "ประเภท"), ("distance_km", "ระยะ กม."), ("sessions", "แรงหนุน")],
+        [("rank", "#"), ("name", "สถานที่"), ("category", "ประเภท"), ("distance_km", "ระยะ กม."), ("sessions", "ผลต่อความต้องการ (ครั้ง/วัน)")],
     )
     rank_rows(
         "คู่แข่งหลักในพื้นที่",
         first_year["top_competitors"],
-        [("rank", "#"), ("name", "ชื่อสถานี"), ("network", "เครือข่าย"), ("distance_km", "ระยะ กม."), ("sessions", "แรงกด")],
+        [("rank", "#"), ("name", "ชื่อสถานี"), ("network", "เครือข่าย"), ("distance_km", "ระยะ กม."), ("sessions", "ผลจากการแข่งขัน (ครั้ง/วัน)")],
     )
     if req.report_type == "owner-area-analysis":
         rank_rows(
-            "โซน/พื้นที่ธุรกิจที่ช่วยหนุน",
+            "ย่านการค้าและแหล่งกิจกรรมใกล้เคียง",
             _support_area_rows(first_year),
-            [("rank", "#"), ("name", "ชื่อพื้นที่"), ("confidence", "Confidence"), ("distance_km", "ระยะ กม."), ("impact_score", "Score")],
+            [("rank", "#"), ("name", "ชื่อพื้นที่"), ("confidence", "ความเชื่อมั่น"), ("distance_km", "ระยะ กม."), ("impact_score", "คะแนน")],
         )
 
     story.append(_pdf_paragraph("ภาพสรุปพื้นที่", styles["heading"]))
     story.append(RLImage(str(map_path), width=6.2 * inch, height=3.85 * inch))
-    story.append(_pdf_paragraph("ภาพสรุปพื้นที่อัตโนมัติจากข้อมูล TH-EVI", styles["small"]))
+    story.append(_pdf_paragraph("สีแดงแสดงทำเลที่เสนอ สีน้ำเงินแสดงสถานที่สำคัญ และสีม่วงแสดงสถานีอื่น", styles["small"]))
     story.append(Spacer(1, 0.10 * inch))
-    story.append(_pdf_paragraph("ภาพ Heat Map รอบจุดที่เลือก", styles["heading"]))
+    story.append(_pdf_paragraph("แผนที่เปรียบเทียบศักยภาพทำเล", styles["heading"]))
     story.append(RLImage(str(heatmap_path), width=6.2 * inch, height=3.85 * inch))
-    story.append(_pdf_paragraph("ภาพ Heat Map รอบจุดที่เลือกจากระบบ TH-EVI", styles["small"]))
+    story.append(_pdf_paragraph("วงสีแดงแสดงทำเลที่เสนอ สีเข้มแสดงบริเวณที่มีคะแนนสูงกว่า", styles["small"]))
     story.append(Spacer(1, 0.12 * inch))
 
     if req.report_type == "owner-gp-opportunity":
@@ -1734,8 +1790,8 @@ def _build_pdf_story(
         story.append(_pdf_table(rows, [0.9, 1.0, 1.0, 1.4, 1.2, 1.2, 1.3, 1.4]))
         story.append(_pdf_paragraph(f"เงินลงทุนตั้งต้น {_fmt_int(req.project_capex_ex_vat)} บาท | {_fmt_payback_timing(payback)}", styles["small"]))
     else:
-        story.append(_pdf_paragraph("แนวโน้มดีมานด์สุทธิ 10 ปี", styles["heading"]))
-        rows = [[_pdf_paragraph(label, styles["cell_bold"]) for label in ["ปี", "ก่อนหัก", "คู่แข่ง", "สุทธิพื้นที่", "สถานีรับได้", "kWh/วัน"]]]
+        story.append(_pdf_paragraph(f"แนวโน้มการใช้บริการปี {req.start_year}–{req.end_year}", styles["heading"]))
+        rows = [[_pdf_paragraph(label, styles["cell_bold"]) for label in ["ปี", "ก่อนหักคู่แข่ง", "ส่วนของคู่แข่ง", "สุทธิ", "ให้บริการได้", "kWh/วัน"]]]
         for row in projection_rows:
             rows.append([
                 _pdf_paragraph(str(row["year"]), styles["cell"]),
@@ -1746,16 +1802,16 @@ def _build_pdf_story(
                 _pdf_paragraph(_fmt_num(row["daily_kwh"]), styles["cell"]),
             ])
         story.append(_pdf_table(rows, [0.75, 1.05, 1.1, 1.05, 1.15, 1.15]))
-        story.append(_pdf_paragraph("สุทธิพื้นที่ = ดีมานด์หลังหักคู่แข่ง | สถานีรับได้ = จำนวนที่จำกัดด้วยกำลังไฟ ความพร้อมใช้งาน และจำนวนช่องจอด", styles["small"]))
+        story.append(_pdf_paragraph("จำนวนครั้งเฉลี่ยต่อวันนับทุกครั้งที่เข้าชาร์จ รถคันเดิมอาจเข้าชาร์จได้หลายครั้ง ปริมาณพลังงานคำนวณจากจำนวนครั้งที่สถานีให้บริการได้", styles["small"]))
 
     warnings = first_year.get("warnings") or []
     if warnings:
         story.append(Spacer(1, 0.12 * inch))
-        story.append(_pdf_paragraph("ข้อควรระวังในการตีความ", styles["heading"]))
-        for warning in warnings[:6]:
+        story.append(_pdf_paragraph("ประเด็นที่ควรตรวจสอบหน้างาน", styles["heading"]))
+        for warning in _survey_checks(warnings):
             story.append(_pdf_paragraph(f"- {warning}", styles["small"]))
     story.append(Spacer(1, 0.14 * inch))
-    story.append(_pdf_paragraph("เอกสารฉบับนี้สร้างจากข้อมูล Heat Map และ Click Analysis ของระบบ TH-EVI เพื่อใช้เป็นข้อมูลตั้งต้นในการพิจารณาพื้นที่ ไม่ใช่เอกสารยืนยันผลตอบแทนการลงทุนขั้นสุดท้าย", styles["small"]))
+    story.append(_pdf_paragraph("ประมาณการจากข้อมูลพื้นที่และสถานีใกล้เคียงของ TH-EVI ใช้ประกอบการคัดเลือกทำเลและวางแผนสำรวจพื้นที่", styles["small"]))
     story.append(_pdf_paragraph(f"จัดทำเมื่อ {datetime.now().strftime('%d/%m/%Y %H:%M')}", styles["small"]))
     return story
 
@@ -1889,14 +1945,14 @@ def create_owner_area_analysis_report(req: OwnerAreaReportRequest) -> Path:
         _add_snapshot_table(doc, req, site_name, first_year)
         _add_rank_table(
             doc,
-            "POI สำคัญที่หนุนพื้นที่",
+            "สถานที่ที่ดึงดูดผู้ใช้รถในบริเวณใกล้เคียง",
             first_year["top_pois"],
             [
                 ("rank", "#"),
-                ("name", "ชื่อ POI"),
+                ("name", "สถานที่"),
                 ("category", "ประเภท"),
                 ("distance_km", "ระยะ กม."),
-                ("sessions", "แรงหนุน"),
+                ("sessions", "ผลต่อความต้องการ (ครั้ง/วัน)"),
             ],
         )
         _add_rank_table(
@@ -1908,7 +1964,7 @@ def create_owner_area_analysis_report(req: OwnerAreaReportRequest) -> Path:
                 ("name", "ชื่อสถานี"),
                 ("network", "เครือข่าย"),
                 ("distance_km", "ระยะ กม."),
-                ("sessions", "แรงกด"),
+                ("sessions", "ผลจากการแข่งขัน (ครั้ง/วัน)"),
             ],
         )
         _add_map_snapshot(doc, map_path)
@@ -1920,14 +1976,14 @@ def create_owner_area_analysis_report(req: OwnerAreaReportRequest) -> Path:
         _add_snapshot_table(doc, req, site_name, first_year)
         _add_rank_table(
             doc,
-            "POI สำคัญที่หนุนพื้นที่",
+            "สถานที่ที่ดึงดูดผู้ใช้รถในบริเวณใกล้เคียง",
             first_year["top_pois"],
             [
                 ("rank", "#"),
-                ("name", "ชื่อ POI"),
+                ("name", "สถานที่"),
                 ("category", "ประเภท"),
                 ("distance_km", "ระยะ กม."),
-                ("sessions", "แรงหนุน"),
+                ("sessions", "ผลต่อความต้องการ (ครั้ง/วัน)"),
             ],
         )
         _add_rank_table(
@@ -1939,7 +1995,7 @@ def create_owner_area_analysis_report(req: OwnerAreaReportRequest) -> Path:
                 ("name", "ชื่อสถานี"),
                 ("network", "เครือข่าย"),
                 ("distance_km", "ระยะ กม."),
-                ("sessions", "แรงกด"),
+                ("sessions", "ผลจากการแข่งขัน (ครั้ง/วัน)"),
             ],
         )
         _add_map_snapshot(doc, map_path)
@@ -1951,14 +2007,14 @@ def create_owner_area_analysis_report(req: OwnerAreaReportRequest) -> Path:
         _add_snapshot_table(doc, req, site_name, first_year)
         _add_rank_table(
             doc,
-            "POI สำคัญที่หนุนพื้นที่",
+            "สถานที่ที่ดึงดูดผู้ใช้รถในบริเวณใกล้เคียง",
             first_year["top_pois"],
             [
                 ("rank", "#"),
-                ("name", "ชื่อ POI"),
+                ("name", "สถานที่"),
                 ("category", "ประเภท"),
                 ("distance_km", "ระยะ กม."),
-                ("sessions", "แรงหนุน"),
+                ("sessions", "ผลต่อความต้องการ (ครั้ง/วัน)"),
             ],
         )
         _add_rank_table(
@@ -1970,19 +2026,19 @@ def create_owner_area_analysis_report(req: OwnerAreaReportRequest) -> Path:
                 ("name", "ชื่อสถานี"),
                 ("network", "เครือข่าย"),
                 ("distance_km", "ระยะ กม."),
-                ("sessions", "แรงกด"),
+                ("sessions", "ผลจากการแข่งขัน (ครั้ง/วัน)"),
             ],
         )
         _add_rank_table(
             doc,
-            "โซน/พื้นที่ธุรกิจที่ช่วยหนุน",
+            "ย่านการค้าและแหล่งกิจกรรมใกล้เคียง",
             _support_area_rows(first_year),
             [
                 ("rank", "#"),
                 ("name", "ชื่อพื้นที่"),
-                ("confidence", "Confidence"),
+                ("confidence", "ความเชื่อมั่น"),
                 ("distance_km", "ระยะ กม."),
-                ("impact_score", "Score"),
+                ("impact_score", "คะแนน"),
             ],
         )
         _add_map_snapshot(doc, map_path)

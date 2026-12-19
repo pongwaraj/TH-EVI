@@ -469,7 +469,7 @@ button:disabled { opacity:.5; cursor:default }
       <div class="template-grid">
         <button type="button" class="template-card" data-template-card="owner-area-analysis">
           <strong>Owner Area Analysis</strong>
-          <span>เน้น gross/net demand, POI, competitors และแนวโน้มพื้นที่</span>
+          <span>ประเมินจำนวนครั้งที่จะแวะชาร์จ ผลของสถานีใกล้เคียง และแนวโน้มรายปี</span>
         </button>
         <button type="button" class="template-card" data-template-card="owner-gp-opportunity">
           <strong>Owner GP Opportunity</strong>
@@ -868,7 +868,7 @@ async function downloadOwnerAreaAnalysis(point, format = "docx", templateOverrid
     metric_label: metricLabel(),
     metric_value: pointMetricValue(point),
     owner_gp_per_kwh: options.ownerGp,
-    note: [options.note, evidenceText(point).replace(/<br>/g, " | ")].filter(Boolean).join(" | ")
+    note: (templateOverride || options.template) === "owner-area-analysis" ? options.note : [options.note, evidenceText(point).replace(/<br>/g, " | ")].filter(Boolean).join(" | ")
   };
   try {
     saveReportOptions();
