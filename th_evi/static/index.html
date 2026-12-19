@@ -1486,17 +1486,6 @@ function heatmapPopupActionButtons(lat, lon, includeCandidate = true) {
   );
 }
 
-function corridorInfo(c) {
-  if (!c) return "";
-  return '<div style="margin:6px 0;color:#125578">จุดพักระหว่างเมือง · ทล. ' + Number(c.route)
-    + ' กม. ' + String(c.km).replace(/[^0-9+]/g, "") + ' ปี ' + Number(c.year_be)
-    + '<br>รถทั้งสองทิศทาง ' + fmt(c.total_aadt) + ' คัน/วัน'
-    + '<br>รถยนต์นั่ง ' + fmt(c.passenger_aadt) + ' คัน/วัน'
-    + '<br>สมมติว่าเข้าถึงร้านได้ ' + fmt(c.direction_share * 100) + '% หรือ '
-    + fmt(c.passenger_aadt * c.direction_share) + ' คัน/วัน'
-    + '<br>ตัวเลขจากจุดนับบนเส้นทาง ยังไม่ใช่ยอดรถเข้าร้าน</div>';
-}
-
 function showAreaDemandPopup(lat, lon, summary) {
   if (estimateMarker) estimateMarker.remove();
   estimateMarker = L.marker([lat, lon]).addTo(map);
@@ -1522,7 +1511,7 @@ function showAreaDemandPopup(lat, lon, summary) {
     '<tr><td style="padding:4px">' + t("cellLabel") + ':</td><td style="text-align:right">' + cellLabel + '</td></tr>' +
     '</table>' +
     '<div class="muted" style="margin-bottom:8px">' + (summary.eligibility_status === "outside_support" ? 'พิกัดนี้อยู่นอกพื้นที่ที่มีข้อมูลรองรับ ยังไม่สามารถสรุปได้ว่าไม่มีดีมานด์' : summary.score_semantics === "normalized_screening_share_percent" ? 'หน่วย: สัดส่วนคะแนนในพื้นที่คัดกรอง (%) ฐานคำนวณ 1 กม. ไม่ใช่คัน/วันหรือยอดขายของสถานี' : t("scoreNotForecast")) + '</div>' +
-    corridorInfo(summary.corridor) +
+    HeatCells.corridorInfo(summary.corridor) +
     (summary.competition_unknown_count ? '<div class="muted">คู่แข่งบางแห่งยังไม่ยืนยันประเภท กำลัง หรือจำนวนหัวชาร์จ แรงแข่งขันอาจสูงกว่าที่แสดง</div>' : '') +
     heatmapPopupActionButtons(lat, lon, true) +
     '</div>';
@@ -1742,7 +1731,7 @@ async function quickEstimate(lat, lon, heatPoint = null) {
       '<tr style="background:#f0f0f0"><td style="padding:4px">Avg Power:</td><td style="text-align:right"><b style="color:#f46d43">' + power + ' kW</b></td></tr>' +
       '<tr><td style="padding:4px">Year:</td><td style="text-align:right">' + year + '</td></tr>' +
       '<tr style="background:#f0f0f0"><td style="padding:4px">Location Type:</td><td style="text-align:right"><small>' + (data.location_type || "Mixed") + '</small></td></tr>' +
-      (data.corridor ? '<tr><td colspan="2">' + corridorInfo(data.corridor) + '</td></tr>' :
+      (data.corridor ? '<tr><td colspan="2">' + HeatCells.corridorInfo(data.corridor) + '</td></tr>' :
         '<tr><td style="padding:4px">AADT:</td><td style="text-align:right"><small>' + fmt(data.aadt_used) + '</small></td></tr>') +
       '<tr style="background:#f0f0f0"><td style="padding:4px">Fleet EV share:</td><td style="text-align:right"><small>' + fmt(data.fleet_ev_share_pct) + '%</small></td></tr>' +
       '<tr><td style="padding:4px">Charge probability:</td><td style="text-align:right"><small>' + fmt(data.charge_probability_pct) + '%</small></td></tr>' +

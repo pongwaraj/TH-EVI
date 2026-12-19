@@ -703,6 +703,9 @@ function syncProvinceSearch() {
 }
 
 function recommendationForPoint(point) {
+  if (point.corridor) {
+    return {label: "จุดพักระหว่างเมือง", note: "คะแนนใช้เปรียบเทียบทำเล ควรตรวจทางเข้าและทิศทางรถก่อนประเมินจำนวนรถชาร์จ"};
+  }
   if (point.forecast_available === false) {
     return { label: "พื้นที่คัดกรอง", spec: "ยังไม่ระบุขนาดสถานี", note: "คะแนนพื้นที่ไม่ใช่จำนวนรถที่จะมาชาร์จ" };
   }
@@ -932,14 +935,15 @@ function popupHtml(point) {
     <div>
       <div data-site-forecast></div>
       <h3>${recommendation.label}</h3>
-      ${point.forecast_available === false ? '' : `<div><b>แนะนำ:</b> ${recommendation.spec}</div>`}
+      ${point.corridor || point.forecast_available === false ? '' : `<div><b>แนะนำ:</b> ${recommendation.spec}</div>`}
       <table>
         <tr><td>พิกัด</td><td style="text-align:right">${Number(point.lat).toFixed(4)}, ${Number(point.lon).toFixed(4)}</td></tr>
         <tr><td>${metricLabel(metric)}</td><td style="text-align:right"><b>${fmt(pointMetricValue(point, metric))}</b></td></tr>
         <tr><td>Demand score</td><td style="text-align:right">${fmt(point.demand_score)}</td></tr>
         <tr><td>Competition</td><td style="text-align:right">${fmt(point.competition_score)}</td></tr>
-        ${point.forecast_available === false ? `<tr><td colspan="2">หน่วย: ${point.score_semantics === "allocated_connector_kwh_not_site_forecast" ? "พลังงานพื้นที่ (kWh/วัน) ไม่ใช่ยอดขายสถานี" : "สัดส่วนคะแนนในพื้นที่คัดกรอง (%)"}</td></tr>` : `<tr><td>kWh/day</td><td style="text-align:right">${fmt(point.daily_kwh)}</td></tr>`}
+        ${point.corridor ? '' : point.forecast_available === false ? `<tr><td colspan="2">หน่วย: ${point.score_semantics === "allocated_connector_kwh_not_site_forecast" ? "พลังงานพื้นที่ (kWh/วัน) ไม่ใช่ยอดขายสถานี" : "สัดส่วนคะแนนในพื้นที่คัดกรอง (%)"}</td></tr>` : `<tr><td>kWh/day</td><td style="text-align:right">${fmt(point.daily_kwh)}</td></tr>`}
       </table>
+      ${HeatCells.corridorInfo(point.corridor)}
       <div class="note">${recommendation.note}</div>
       ${point.forecast_available === false ? '<div class="note">ฐานคำนวณเชิงพื้นที่ 1 กม.</div>' : ''}
       ${point.competition_unknown_count ? '<div class="note">คู่แข่งบางแห่งยังไม่ยืนยันประเภท กำลัง หรือจำนวนหัวชาร์จ แรงแข่งขันอาจสูงกว่าที่แสดง</div>' : ''}

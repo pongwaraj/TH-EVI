@@ -121,5 +121,17 @@ window.HeatCells = (() => {
       ? L.polygon(point.land_polygons, {...options, smoothFactor:0, fillRule:"evenodd"})
       : L.rectangle(bounds, options);
   }
-  return {prepare, style, minimum, lowBand, describeScale, layer, contains};
+  function corridorInfo(c) {
+    const format = value => Number(value).toLocaleString("th-TH");
+    if (!c) return "";
+    return '<div style="margin:6px 0;color:#125578">จุดพักระหว่างเมือง · ทล. ' + Number(c.route)
+      + ' กม. ' + String(c.km).replace(/[^0-9+]/g, "") + ' ปี ' + Number(c.year_be)
+      + '<br>รถทั้งสองทิศทาง ' + format(c.total_aadt) + ' คัน/วัน'
+      + '<br>รถยนต์นั่ง ' + format(c.passenger_aadt) + ' คัน/วัน'
+      + '<br>สมมติว่าเข้าถึงร้านได้ ' + format(c.direction_share * 100) + '% หรือ '
+      + format(c.passenger_aadt * c.direction_share) + ' คัน/วัน'
+      + '<br>ตัวเลขจากจุดนับบนเส้นทาง ยังไม่ใช่ยอดรถเข้าร้าน</div>';
+  }
+
+  return {corridorInfo, prepare, style, minimum, lowBand, describeScale, layer, contains};
 })();
