@@ -1855,18 +1855,23 @@ async function loadSavedSites() {
   candidateLayer.clearLayers();
   $("sites-body").innerHTML = data.sites.length ? "" : `<tr><td colspan="3" class="muted">${t("noSavedSites")}</td></tr>`;
   data.sites.forEach(site => {
+    const escaped = value => {
+      const span = document.createElement("span");
+      span.textContent = value || "";
+      return span.innerHTML;
+    };
     const latest = site.latest;
     const sessions = latest ? fmt(latest.sessions_per_day) : "-";
     const report = latest ? `<a href="/reports/${latest.run_id}" target="_blank">${t("open")}</a>` : "-";
     const tr = document.createElement("tr");
-    tr.innerHTML = `<td>${site.name}<div class="muted">${site.province || ""} ${site.zone || ""}</div></td><td>${sessions}</td><td>${report}</td>`;
+    tr.innerHTML = `<td>${escaped(site.name)}<div class="muted">${escaped(site.province)} ${escaped(site.zone)}</div></td><td>${sessions}</td><td>${report}</td>`;
     $("sites-body").appendChild(tr);
     L.circleMarker([site.lat, site.lon], {
       radius: 7,
       color: "#12395b",
       fillColor: "#36a2eb",
       fillOpacity: 0.75
-    }).bindPopup(`<b>${site.name}</b><br>${sessions} ${t("sessionsPerDay")}<br>${report}`).addTo(candidateLayer);
+    }).bindPopup(`<b>${escaped(site.name)}</b><br>${sessions} ${t("sessionsPerDay")}<br>${report}`).addTo(candidateLayer);
   });
 }
 

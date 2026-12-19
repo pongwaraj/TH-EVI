@@ -200,6 +200,20 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   .template-grid { grid-template-columns: 1fr; }
   .report-modal-actions { grid-template-columns: 1fr; }
 }
+#survey-editor { width:min(360px,94vw); border:0; border-radius:16px; padding:22px; color:var(--ink) }
+#survey-editor::backdrop { background:#102b4477 }
+#survey-form { display:grid; gap:14px }
+#survey-form p:empty { display:none }
+#survey-error { color:#982e24 }
+.plain-action,.point-link { border:0; background:none; color:#12569a; font-size:13px; padding:6px 0; text-align:left; cursor:pointer; width:auto }
+.point-link { flex:1; min-width:0; overflow-wrap:anywhere; color:var(--ink) }
+.point-row { display:flex; gap:10px; align-items:center; cursor:default }
+.point-row input { width:17px; height:17px; flex-shrink:0 }
+.shortlist-actions .btn { font-size:13px; padding:10px 5px }
+button:disabled { opacity:.5; cursor:default }
+#send-result,#team-state { margin-top:8px; color:var(--ink) }
+.team-pin { background:var(--pin); border:2px solid white; border-radius:50% 50% 50% 0; transform:rotate(-45deg); width:24px; height:24px; box-shadow:0 1px 5px #172e4899 }
+.team-pin::before { content:""; position:absolute; inset:6px; background:white; border-radius:50% }
 </style>
 </head>
 <body>
@@ -279,7 +293,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
         <small></small>
       </div>
       <label class="label" for="recorded-by">ชื่อผู้บันทึก</label>
-      <input id="recorded-by" type="text" placeholder="เช่น Aom / ฝ่ายขายเหนือ">
+      <input id="recorded-by" maxlength="120" type="text" placeholder="เช่น Aom / ฝ่ายขายเหนือ">
     </div>
     <div class="shortlist-actions">
       <button class="btn btn-primary" id="load-btn" type="button">โหลด Heat Map</button>
@@ -398,18 +412,35 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   </section>
 
   <section class="section list-card">
-    <h2>Shortlist</h2>
-    <p>รายการส่วนตัวในเครื่องนี้ เอาไว้คัดก่อนส่งเข้ารายการทีม</p>
+    <h2>Shortlist ส่วนตัว <span id="short-count"></span></h2>
+    <p>เก็บไว้ในเบราว์เซอร์นี้ได้ 20 จุด ส่งแล้วรายการส่วนตัวยังอยู่</p>
     <div id="shortlist" class="list"></div>
     <div class="shortlist-actions">
-      <button class="btn btn-ghost" id="clear-shortlist" type="button">ล้าง Shortlist</button>
+      <button class="btn btn-primary" id="send-selected" type="button">ส่งจุดที่เลือก</button>
+      <button class="btn btn-ghost" id="send-all" type="button">ส่งทั้งหมด</button>
     </div>
+    <p id="send-result" role="status"></p>
+    <button class="plain-action" id="clear-shortlist" type="button">ล้าง Shortlist ส่วนตัว</button>
   </section>
   <section class="section list-card">
-    <h2>รายการทีมที่บันทึกแล้ว</h2>
-    <p>ใช้เช็กว่ามีคนจองสำรวจพิกัดนี้ไว้แล้วหรือยัง</p>
+    <h2>จุดที่ทีมติดตาม <span id="team-count"></span></h2>
+    <label class="check-row"><input id="show-team" type="checkbox" checked> แสดงหมุดทีมในจังหวัดที่เลือก</label>
+    <p id="team-state" role="status"></p>
+    <button class="plain-action" id="refresh-team" type="button">โหลดรายการทีมใหม่</button>
     <div id="team-shortlist" class="list"></div>
   </section>
+  <dialog id="survey-editor">
+    <form id="survey-form">
+      <strong id="survey-title"></strong>
+      <label>ผู้รับผิดชอบ<input id="survey-owner" maxlength="120" placeholder="ยังไม่มอบหมาย"></label>
+      <label>สถานะสำรวจ<select id="survey-status"></select></label>
+      <p role="alert" id="survey-error"></p>
+      <div class="shortlist-actions">
+        <button class="btn btn-ghost" type="button" id="survey-cancel">ยกเลิก</button>
+        <button class="btn btn-primary" id="survey-save">บันทึก</button>
+      </div>
+    </form>
+  </dialog>
 </aside>
 
 <div id="map"></div>
@@ -590,7 +621,7 @@ const coordinateSearch = MapCoordinates.mount({
       const normalized = String(point.province || '').replace(/จังหวัด|Province/gi, '').trim().toLowerCase();
       const match = Object.entries(PROVINCE_API_VALUES).find(([th, en]) => [th.toLowerCase(), en.toLowerCase()].includes(normalized));
       if (!match) throw new Error('provinceUnavailable');
-      $("province").value = match[0]; $("province-search").value = match[0]; renderTeamShortlist();
+      $("province").value = match[0]; $("province-search").value = match[0]; loadTeamShortlist();
     }
     syncProvinceSearch();
     if (!coordinateHeatmapData()) await loadHeatmap();
@@ -646,7 +677,9 @@ function syncProvinceSearch() {
   const searchValue = $("province-search").value.trim().toLowerCase();
   const match = Array.from($("province").options).find(option => option.value.toLowerCase() === searchValue);
   if (match) {
+    const changed = $("province").value !== match.value;
     $("province").value = match.value;
+    if (changed) loadTeamShortlist();
     $("province-search").value = match.value;
   } else {
     $("province-search").value = $("province").value;
@@ -792,68 +825,6 @@ function saveRecorderName() {
   window.localStorage.setItem(RECORDER_NAME_KEY, recorderName());
 }
 
-function renderShortlist() {
-  const root = $("shortlist");
-  if (!shortlist.length) {
-    root.innerHTML = '<div class="list-item"><span>ยังไม่มีจุดที่บันทึกไว้</span></div>';
-    return;
-  }
-  root.innerHTML = shortlist.map((item, index) => `
-    <div class="list-item" data-index="${index}">
-      <strong>${item.province} | ${item.spec}</strong>
-      <span>${item.lat.toFixed(4)}, ${item.lon.toFixed(4)}</span>
-      <span>${item.label}${item.dailyKwh == null ? '' : ` | ${fmt(item.dailyKwh)} kWh/day`}</span>
-    </div>
-  `).join("");
-  root.querySelectorAll(".list-item").forEach(node => {
-    node.addEventListener("click", () => {
-      const item = shortlist[Number(node.dataset.index)];
-      map.setView([item.lat, item.lon], 15);
-    });
-  });
-}
-
-function renderTeamShortlist() {
-  const root = $("team-shortlist");
-  const province = $("province").value;
-  const rows = teamShortlist.filter(item => item.province === province);
-  if (!rows.length) {
-    root.innerHTML = '<div class="list-item"><span>ยังไม่มีรายการทีมในจังหวัดนี้</span></div>';
-    return;
-  }
-  root.innerHTML = rows.map(item => `
-    <div class="list-item" data-lat="${item.lat}" data-lon="${item.lon}">
-      <strong>${item.name}</strong>
-      <span>${item.created_by || "ไม่ระบุชื่อ"} | ${new Date(item.created_at).toLocaleString()}</span>
-      <span>${item.zone || "-"} | ${item.lat.toFixed(4)}, ${item.lon.toFixed(4)}</span>
-    </div>
-  `).join("");
-  root.querySelectorAll(".list-item").forEach(node => {
-    node.addEventListener("click", () => {
-      map.setView([Number(node.dataset.lat), Number(node.dataset.lon)], 15);
-    });
-  });
-}
-
-function addToShortlist(point) {
-  const recommendation = recommendationForPoint(point);
-  const key = `${point.lat}:${point.lon}:${recommendation.spec}`;
-  if (shortlist.some(item => item.key === key)) return;
-  shortlist.unshift({
-    key,
-    province: $("province").value,
-    lat: Number(point.lat),
-    lon: Number(point.lon),
-    label: recommendation.label,
-    spec: recommendation.spec,
-    dailyKwh: point.daily_kwh == null ? null : Number(point.daily_kwh)
-  });
-  shortlist = shortlist.slice(0, 20);
-  saveShortlist();
-  renderShortlist();
-  $("status").textContent = "บันทึกลง Shortlist แล้ว";
-}
-
 async function downloadOwnerAreaAnalysis(point, format = "docx", templateOverride = null) {
   const recommendation = recommendationForPoint(point);
   const options = reportOptions();
@@ -938,58 +909,6 @@ function openReportChooser(point) {
   $("report-modal-subtitle").textContent = `${reportSiteName(point)} | เลือกประเภทเอกสาร แล้วดาวน์โหลดเป็น Word หรือ PDF ได้ทันที`;
   $("report-modal-backdrop").classList.add("open");
   $("report-modal-backdrop").setAttribute("aria-hidden", "false");
-}
-
-async function loadTeamShortlist() {
-  const province = $("province").value;
-  try {
-    const resp = await fetch(`/api/planning-shortlist?province=${encodeURIComponent(province)}`);
-    if (!resp.ok) throw new Error(await resp.text());
-    const data = await resp.json();
-    teamShortlist = data.sites || [];
-    renderTeamShortlist();
-  } catch (err) {
-    $("status").textContent = `โหลดรายการทีมไม่สำเร็จ: ${err.message}`;
-    $("status").className = "status error";
-  }
-}
-
-async function saveTeamShortlistPoint(point) {
-  const who = recorderName();
-  if (!who) {
-    $("status").textContent = "กรุณาใส่ชื่อผู้บันทึกก่อน";
-    $("status").className = "status error";
-    $("recorded-by").focus();
-    return;
-  }
-  const recommendation = recommendationForPoint(point);
-  const payload = {
-    province: $("province").value,
-    lat: Number(point.lat),
-    lon: Number(point.lon),
-    recorded_by: who,
-    site_name: `${$("province").value} | ${recommendation.label}`,
-    recommendation_spec: recommendation.spec,
-    metric_label: metricLabel(),
-    metric_value: pointMetricValue(point),
-    daily_kwh: point.daily_kwh == null ? null : Number(point.daily_kwh),
-    note: evidenceText(point).replace(/<br>/g, " | ")
-  };
-  try {
-    const resp = await fetch("/api/planning-shortlist", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-    if (!resp.ok) throw new Error(await resp.text());
-    const data = await resp.json();
-    $("status").textContent = data.message || (data.saved ? "บันทึกรายการทีมแล้ว" : "จุดนี้มีคนบันทึกไว้แล้ว");
-    $("status").className = data.duplicate ? "status error" : "status";
-    await loadTeamShortlist();
-  } catch (err) {
-    $("status").textContent = `บันทึกรายการทีมไม่สำเร็จ: ${err.message}`;
-    $("status").className = "status error";
-  }
 }
 
 function popupHtml(point) {
@@ -1106,7 +1025,8 @@ function attachCell(point, data) {
     fillOpacity
   }).addTo(heatmapLayer);
   rectangle.on("click", (event) => {
-    const selected = { ...point, lat: event.latlng.lat, lon: event.latlng.lng };
+    const planningProvince = Object.keys(PROVINCE_API_VALUES).find(name => PROVINCE_API_VALUES[name] === data.province) || data.province;
+    const selected = { ...point, planningProvince, lat: event.latlng.lat, lon: event.latlng.lng };
     selectedPlanningPoint = selected;
     const content = document.createElement('div');
     content.innerHTML = popupHtml(selected);
@@ -1251,7 +1171,7 @@ $("province-search").addEventListener("input", () => {
   if (Object.hasOwn(PROVINCE_API_VALUES, $("province-search").value)) syncProvinceSearch();
 });
 $("province-search").addEventListener("blur", syncProvinceSearch);
-$("province").addEventListener("change", () => { $("province-search").value = $("province").value; renderTeamShortlist(); mapLayers.setProvince(apiProvinceValue()); checkProvinceCoverage(); });
+$("province").addEventListener("change", () => { $("province-search").value = $("province").value; loadTeamShortlist(); mapLayers.setProvince(apiProvinceValue()); checkProvinceCoverage(); });
 $("recorded-by").addEventListener("input", saveRecorderName);
 ["report-template","report-site-name","report-start-year","report-end-year","report-avg-kwh","report-price","report-owner-gp","report-electricity-cost","report-cpo-gp-rate","report-capex","report-annual-om","report-perception-factor","report-spec","report-note"].forEach(id => {
   $(id).addEventListener("input", saveReportOptions);
@@ -1279,12 +1199,9 @@ $("report-modal-pdf").addEventListener("click", async () => {
 document.querySelectorAll("[data-template-card]").forEach(node => {
   node.addEventListener("click", () => setReportChooserTemplate(node.dataset.templateCard));
 });
-$("clear-shortlist").addEventListener("click", () => {
-  shortlist = [];
-  saveShortlist();
-  renderShortlist();
-});
-
+</script>
+<script src="/static/team-shortlist.js"></script>
+<script>
 renderProvinceOptions();
 mapLayers.setProvince(apiProvinceValue());
 $("recorded-by").value = window.localStorage.getItem(RECORDER_NAME_KEY) || "";

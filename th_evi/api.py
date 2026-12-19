@@ -9,7 +9,7 @@ import logging
 import math
 import os
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -296,10 +296,16 @@ class ClickAnalysisRequest(BaseModel):
     resolution_km: float = Field(1.0, ge=0.25, le=5, allow_inf_nan=False)
 
 
+class SurveyUpdate(BaseModel):
+    assigned_to: str = Field(max_length=120)
+    status: Literal["shortlisted", "surveying", "surveyed", "rejected"]
+
+
 class PlanningShortlistRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, allow_inf_nan=False)
     province: str = Field(..., min_length=1, max_length=120)
-    lat: float
-    lon: float
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
     recorded_by: str = Field(..., min_length=1, max_length=120)
     site_name: str | None = Field(None, max_length=160)
     recommendation_spec: str | None = Field(None, max_length=120)
@@ -381,6 +387,7 @@ def _serialize_planning_site(site: CandidateSite) -> dict[str, Any]:
         "zone": site.zone,
         "notes": site.notes,
         "created_by": site.created_by,
+        "assigned_to": site.assigned_to,
         "source": site.source,
         "status": site.status,
         "planning_key": site.planning_key,
@@ -1602,55 +1609,83 @@ def list_planning_shortlist(province: str | None = None):
 
 @app.post("/api/planning-shortlist")
 def create_planning_shortlist_entry(req: PlanningShortlistRequest):
-    """Save one shared shortlist point and prevent duplicate team overlap on the same heatmap cell."""
-    key = _planning_key(req.province, req.lat, req.lon)
-    with session_scope() as session:
-        existing = (
-            session.query(CandidateSite)
-            .filter(CandidateSite.source == "planning_shortlist")
-            .filter(CandidateSite.active.is_(True))
-            .filter(CandidateSite.planning_key == key)
-            .first()
-        )
-        if existing:
-            return {
-                "saved": False,
-                "duplicate": True,
-                "message": f"จุดนี้ถูกบันทึกไว้แล้วโดย {existing.created_by or 'ทีมงาน'}",
-                "site": _serialize_planning_site(existing),
-            }
+    return save_planning_batch([req])["results"][0]
 
-        label = (req.site_name or "").strip() or f"Heat Map point {req.lat:.4f}, {req.lon:.4f}"
-        summary_bits: list[str] = []
-        if req.recommendation_spec:
-            summary_bits.append(f"Spec แนะนำ: {req.recommendation_spec}")
-        if req.metric_label and req.metric_value is not None:
-            summary_bits.append(f"{req.metric_label}: {req.metric_value:.1f}")
-        if req.daily_kwh is not None:
-            summary_bits.append(f"kWh/day: {req.daily_kwh:.1f}")
-        if req.note:
-            summary_bits.append(req.note.strip())
-        site = CandidateSite(
-            name=label,
-            lat=req.lat,
-            lon=req.lon,
-            province=req.province,
-            zone=req.recommendation_spec,
-            notes=" | ".join(bit for bit in summary_bits if bit),
-            created_by=req.recorded_by.strip(),
-            source="planning_shortlist",
-            status="shortlisted",
-            planning_key=key,
-            active=True,
-        )
-        session.add(site)
-        session.flush()
+
+@app.post("/api/planning-shortlist/batch")
+def save_planning_batch(points: list[PlanningShortlistRequest]):
+    if not 1 <= len(points) <= 20:
+        raise HTTPException(422, "ส่งได้ครั้งละ 1 ถึง 20 จุด")
+    with session_scope() as session:
+        # Serialize the duplicate check and insert across single and batch writers.
+        if session.get_bind().dialect.name == "sqlite":
+            session.execute(text("BEGIN IMMEDIATE"))
+        elif session.get_bind().dialect.name == "postgresql":
+            session.execute(text("SELECT pg_advisory_xact_lock(73102415)"))
+        return {"results": [_save_team_point(session, point) for point in points]}
+
+
+@app.patch("/api/planning-shortlist/{site_id}")
+def update_team_survey(site_id: int, req: SurveyUpdate):
+    with session_scope() as session:
+        site = session.query(CandidateSite).filter_by(
+            id=site_id, source="planning_shortlist", active=True
+        ).first()
+        if not site:
+            raise HTTPException(404, "ไม่พบจุดที่ทีมติดตาม")
+        site.assigned_to = req.assigned_to.strip() or None
+        site.status = req.status
+        return {"site": _serialize_planning_site(site)}
+
+
+def _save_team_point(session, req: PlanningShortlistRequest):
+    key = _planning_key(req.province, req.lat, req.lon)
+    existing = (
+        session.query(CandidateSite)
+        .filter(CandidateSite.source == "planning_shortlist")
+        .filter(CandidateSite.active.is_(True))
+        .filter(CandidateSite.planning_key == key)
+        .first()
+    )
+    if existing:
         return {
-            "saved": True,
-            "duplicate": False,
-            "message": "บันทึกรายการทีมแล้ว",
-            "site": _serialize_planning_site(site),
+            "saved": False,
+            "duplicate": True,
+            "message": f"จุดนี้ถูกบันทึกไว้แล้วโดย {existing.created_by or 'ทีมงาน'}",
+            "site": _serialize_planning_site(existing),
         }
+
+    label = (req.site_name or "").strip() or f"Heat Map point {req.lat:.4f}, {req.lon:.4f}"
+    summary_bits: list[str] = []
+    if req.recommendation_spec:
+        summary_bits.append(f"Spec แนะนำ: {req.recommendation_spec}")
+    if req.metric_label and req.metric_value is not None:
+        summary_bits.append(f"{req.metric_label}: {req.metric_value:.1f}")
+    if req.daily_kwh is not None:
+        summary_bits.append(f"kWh/day: {req.daily_kwh:.1f}")
+    if req.note:
+        summary_bits.append(req.note.strip())
+    site = CandidateSite(
+        name=label,
+        lat=req.lat,
+        lon=req.lon,
+        province=req.province,
+        zone=req.recommendation_spec,
+        notes=" | ".join(bit for bit in summary_bits if bit),
+        created_by=req.recorded_by.strip(),
+        source="planning_shortlist",
+        status="shortlisted",
+        planning_key=key,
+        active=True,
+    )
+    session.add(site)
+    session.flush()
+    return {
+        "saved": True,
+        "duplicate": False,
+        "message": "บันทึกรายการทีมแล้ว",
+        "site": _serialize_planning_site(site),
+    }
 
 
 @app.get("/api/sites")

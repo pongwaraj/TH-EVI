@@ -44,6 +44,7 @@ class CandidateSite(Base):
     created_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     source: Mapped[str] = mapped_column(String(40), default="analysis", nullable=False)
     status: Mapped[str] = mapped_column(String(40), default="saved", nullable=False)
+    assigned_to: Mapped[str | None] = mapped_column(String(120), nullable=True)
     planning_key: Mapped[str | None] = mapped_column(String(120), nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
@@ -577,6 +578,7 @@ SQLITE_REFERENCE_COLUMN_PATCHES: dict[str, list[tuple[str, str]]] = {
         ("created_by", "VARCHAR(120)"),
         ("source", "VARCHAR(40) NOT NULL DEFAULT 'analysis'"),
         ("status", "VARCHAR(40) NOT NULL DEFAULT 'saved'"),
+        ("assigned_to", "VARCHAR(120)"),
         ("planning_key", "VARCHAR(120)"),
         ("active", "BOOLEAN NOT NULL DEFAULT 1"),
     ],
