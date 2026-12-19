@@ -16,6 +16,7 @@
 <script src="/static/site-forecast.js"></script>
 <link rel="stylesheet" href="/static/map-layers.css">
 <script src="/static/map-layers.js"></script>
+<script src="/static/reference-export.js"></script>
 <link rel="stylesheet" href="/static/owner-proposal.css">
 <script defer src="/static/owner-proposal.js"></script>
 <script defer src="/static/proposal-heatmap.js"></script>
@@ -561,6 +562,7 @@ const districtLayer = L.layerGroup().addTo(map);
 const competitorLayer = L.layerGroup().addTo(map);
 const poiLayer = L.layerGroup();
 const mapLayers = THEVIMapLayers.mount({ map, heatLayers: [heatmapLayer, districtLayer], poiLayer, competitorLayer });
+ReferenceExport.mount(map, () => apiProvinceValue());
 let latestHeatmapData = null;
 let selectedPlanningPoint = null;
 THEVISiteForecast.mountSettings(document.getElementById('site-forecast-settings'));

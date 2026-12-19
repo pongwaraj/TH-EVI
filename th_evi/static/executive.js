@@ -8,6 +8,7 @@ const tiles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", 
   attribution:"© OpenStreetMap contributors", crossOrigin:"anonymous", noWrap:true
 }).addTo(map);
 const heat = L.featureGroup().addTo(map);
+ReferenceExport.mount(map, () => $("province").value);
 const pin = L.circleMarker(map.getCenter(), {radius:8, fillColor:"#167cc1", color:"white",
   weight:3, fillOpacity:1, interactive:false});
 let point, result, projection, cached, analysisId = 0, previewId = 0, timer, busy = false, reportZoom = 14;
@@ -531,6 +532,7 @@ async function init() {
   document.addEventListener("keydown",e => { if (pick && e.key==="Escape") previewAccess(); });
   $("survey").ontoggle = () => {if (!$("survey").open && pick) previewAccess();};
   map.on("click",e => {
+  if (ReferenceExport.isSelecting(map)) return;
     if (pick) return setAccessPin({lat:e.latlng.lat,lon:e.latlng.lng});
     if ($("load-province").disabled) return;
     invalidate(true);

@@ -525,6 +525,7 @@ def _load_db_pois_for_province(province: str) -> list[dict[str, Any]]:
             "demand_role": row.demand_role,
             "radius_km": row.radius_km,
             "weight": row.weight,
+            "source_url": row.source_url,
             "verification_status": row.verification_status,
             "confidence": row.confidence,
             "notes": row.notes,

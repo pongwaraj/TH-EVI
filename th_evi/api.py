@@ -59,6 +59,7 @@ from . import spatial as spatial_module
 from .reference_sync import serialize_release, sync_province_reference
 from .report import generate_location_report
 from .executive import router as executive_router
+from .reference_export import router as reference_export_router
 from .owner_proposal import router as owner_proposal_router
 from .owner_area_report import (
     OwnerAreaReportRequest as OwnerAreaReportDocRequest,
@@ -76,6 +77,7 @@ STATIC_DIR.mkdir(exist_ok=True)
 app = FastAPI(title="TH-EVI", version="0.2.0")
 app.include_router(owner_proposal_router)
 app.include_router(executive_router)
+app.include_router(reference_export_router)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 logger = logging.getLogger(__name__)
 
