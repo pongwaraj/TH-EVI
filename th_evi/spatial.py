@@ -1963,16 +1963,23 @@ def analyze_click_location(
         business_area_contributions,
         district_contributions,
     )
-    location_result = LocationDemandModel(province=province).estimate(
-        lat,
-        lon,
-        year,
-        location_type=location_type,
-    )
+    from .intercity import CORRIDOR_CAPTURE, estimate_stop, stop_traffic
+    traffic = stop_traffic(province, poi_contributions)
+    model = LocationDemandModel(province=province)
+    if traffic:
+        location_type = "highway"
+        location_result = estimate_stop(model, lat, lon, year, traffic)
+        if surface["status"] == "low_relevance":
+            surface = dict(surface, surface_type="intercity_stop",
+                           reason="Roadside stop. Confirm driveway access and travel direction.")
+    else:
+        location_result = model.estimate(lat, lon, year, location_type=location_type)
     validation_summary = station_calibration_summary()
 
     demand_share = 1.0
-    if surface["status"] == "low_relevance":
+    if traffic:
+        demand_share = CORRIDOR_CAPTURE
+    elif surface["status"] == "low_relevance":
         demand_share = LOW_RELEVANCE_DEMAND_SHARE
     area_demand = compose_area_demand(
         base_sessions_per_day=location_result["charging_sessions_per_day"],
@@ -1997,6 +2004,13 @@ def analyze_click_location(
             area_demand["gross_area_demand_sessions"],
             LOW_RELEVANCE_MAX_SESSIONS + area_demand["spatial_boost_sessions"],
         )
+    if traffic:
+        # The cafe supports the stop assumption. Its visitors can be the same
+        # travellers, so do not add them a second time as local repeat demand.
+        area_demand["spatial_boost_sessions"] = max(
+            0.0, area_demand["spatial_boost_sessions"] - area_demand["base_sessions"])
+        area_demand["gross_area_demand_sessions"] = (
+            area_demand["base_sessions"] + area_demand["spatial_boost_sessions"])
     positive_demand = area_demand["gross_area_demand_sessions"]
     effective_competitor_penalty = min(
         competitor_penalty,
@@ -2051,6 +2065,7 @@ def analyze_click_location(
         "scenario": scenario,
         "mode": mode,
         "location_type": location_type,
+        **({"corridor": location_result["corridor"]} if traffic else {}),
         "aadt_used": location_result["aadt_used"],
         "aadt_source": location_result.get("aadt_source", "unknown"),
         "fleet_ev_share_pct": location_result["fleet_ev_share_pct"],

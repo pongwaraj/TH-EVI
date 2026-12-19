@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
@@ -75,6 +76,7 @@ STATIC_DIR = HERE / "static"
 STATIC_DIR.mkdir(exist_ok=True)
 
 app = FastAPI(title="TH-EVI", version="0.2.0")
+app.add_middleware(GZipMiddleware, minimum_size=100_000, compresslevel=4)
 app.include_router(owner_proposal_router)
 app.include_router(executive_router)
 app.include_router(reference_export_router)

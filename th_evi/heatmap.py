@@ -6,6 +6,7 @@ from functools import lru_cache
 from math import cos, exp, radians
 from typing import Any, Literal
 
+from .intercity import CORRIDOR_CAPTURE, estimate_stop, stop_traffic
 from .location import LocationDemandModel
 from .validation import station_calibration_summary
 from .spatial import (
@@ -39,7 +40,7 @@ MIN_SCREENING_WEIGHT = 1.0
 MIN_POI_ACTIVITY_WEIGHT = 5.0
 HEATMAP_PADDING_KM = 2.0
 HEATMAP_MAX_COMPETITOR_SIGNAL_SHARE = 0.55
-HEATMAP_CORRIDOR_CAPTURE_FACTOR = 0.20
+HEATMAP_CORRIDOR_CAPTURE_FACTOR = CORRIDOR_CAPTURE
 HEATMAP_URBAN_CAPTURE_FACTORS = {
     "city_center": 0.80,
     "destination": 0.80,
@@ -346,18 +347,23 @@ def _suppress_isolated_heat_points(
     lon_limit = lon_step * ISOLATED_CELL_NEIGHBOR_FACTOR
     filtered: list[dict[str, Any]] = []
 
-    for idx, point in enumerate(points):
-        has_neighbor = False
-        for other_idx, other in enumerate(points):
-            if idx == other_idx:
-                continue
-            lat_gap = abs(point["lat"] - other["lat"])
-            lon_gap = abs(point["lon"] - other["lon"])
-            if lat_gap <= lat_limit and lon_gap <= lon_limit:
-                has_neighbor = True
-                break
+    # Bin candidates so fine grids need only nine local buckets per cell.
+    buckets = {}
+    def bucket(p):
+        return int(p["lat"] // lat_limit), int(p["lon"] // lon_limit)
 
-        if has_neighbor:
+    for idx, point in enumerate(points):
+        buckets.setdefault(bucket(point), []).append(idx)
+    for idx, point in enumerate(points):
+        y, x = bucket(point)
+        has_neighbor = any(
+            idx != other
+            and abs(point["lat"] - points[other]["lat"]) <= lat_limit
+            and abs(point["lon"] - points[other]["lon"]) <= lon_limit
+            for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+            for other in buckets.get((y + dy, x + dx), ())
+        )
+        if has_neighbor or point.get("corridor"):
             filtered.append(point)
             continue
 
@@ -719,7 +725,8 @@ def generate_province_heatmap(
 
     demand = LocationDemandModel(province=province)
     points = []
-    if use_lake:
+    sparse_grid = use_lake or province.strip().lower() in {"chiang rai", "เชียงราย"}
+    if sparse_grid:
         # Conservative bounds for _heatmap_supports_candidate. Pad for
         # rounded distances and a sample moved inside a clipped shoreline cell.
         windows = []
@@ -738,16 +745,16 @@ def generate_province_heatmap(
                 windows.append((y, x, margin / 110, margin / 100))
     grid_lat = bounds["lat_min"]
     while grid_lat <= bounds["lat_max"] + 1e-9:
-        if use_lake:
+        if sparse_grid:
             spans = [(x-dx, x+dx) for y, x, dy, dx in windows if abs(grid_lat-y) <= dy]
         grid_lon = bounds["lon_min"]
         while grid_lon <= bounds["lon_max"] + 1e-9:
             lat, lon = grid_lat, grid_lon
             land_polygons = None
+            if sparse_grid and not any(w <= lon <= e for w, e in spans):
+                grid_lon += lon_step
+                continue
             if use_lake:
-                if not any(w <= lon <= e for w, e in spans):
-                    grid_lon += lon_step
-                    continue
                 clipped = land_cell(lat, lon, lat_step / 2, lon_step / 2)
                 if clipped is None:
                     grid_lon += lon_step
@@ -776,7 +783,12 @@ def generate_province_heatmap(
                 business_area_contributions,
                 district_contributions,
             )
-            estimate = demand.estimate(lat, lon, year, location_type=location_type)
+            traffic = stop_traffic(province, poi_contributions)
+            if traffic:
+                location_type = "highway"
+                estimate = estimate_stop(demand, lat, lon, year, traffic)
+            else:
+                estimate = demand.estimate(lat, lon, year, location_type=location_type)
 
             area_demand = compose_area_demand(
                 base_sessions_per_day=estimate["charging_sessions_per_day"],
@@ -808,7 +820,7 @@ def generate_province_heatmap(
             )
             if (evidence_context_sessions < min_context
                     and poi_score < MIN_POI_ACTIVITY_WEIGHT
-                    and not nearby_san_sai_poi):
+                    and not nearby_san_sai_poi and not traffic):
                 grid_lon += lon_step
                 continue
 
@@ -824,7 +836,9 @@ def generate_province_heatmap(
                 continue
 
             model_sessions = area_demand["base_sessions"]
-            if location_type == "highway":
+            if traffic:
+                model_sessions *= CORRIDOR_CAPTURE
+            elif location_type == "highway":
                 model_sessions *= _highway_support_multiplier(
                     top_pois=poi_contributions,
                     top_business_areas=business_area_contributions,
@@ -889,6 +903,7 @@ def generate_province_heatmap(
                 **({"land_polygons": land_polygons} if land_polygons else {}),
                 "lat": round(lat, 6),
                 "lon": round(lon, 6),
+                **({"corridor": estimate["corridor"]} if traffic else {}),
                 "location_type": location_type,
                 "aadt_used": estimate["aadt_used"],
                 "aadt_source": estimate.get("aadt_source", "unknown"),

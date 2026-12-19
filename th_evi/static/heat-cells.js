@@ -10,6 +10,7 @@ window.HeatCells = (() => {
   const HEATMAP_MIN_VISIBLE_INTENSITY = 0.30;
   // Display only. Keep the original palette and cutoffs above 30%.
   function minimum(data, point) {
+    if (point?.corridor) return Number.EPSILON;
     if (point?.san_sai_tambon) return 0.10;
     return ["phayao", "พะเยา"].includes(String(data?.province).trim().toLowerCase())
       ? 0.10 : HEATMAP_MIN_VISIBLE_INTENSITY;
@@ -18,6 +19,11 @@ window.HeatCells = (() => {
   function describeScale(data) {
     const note = document.getElementById("province-scale");
     if (!note) return;
+    if (data?.points?.some(p => p.corridor)) {
+      note.hidden = false;
+      note.textContent = "สีฟ้าอ่อนแสดงจุดพักระหว่างเมืองที่มีคะแนนต่ำกว่า 30% ของค่าสูงสุดในจังหวัด คลิกเพื่อดูข้อมูลจราจร";
+      return;
+    }
     if (data?.points?.some(p => p.san_sai_tambon)) {
       note.hidden = false;
       note.textContent = "สันทราย · สีฟ้าอ่อนแสดงความเข้ม 10% ถึงต่ำกว่า 30% ของค่าสูงสุดในจังหวัด ใช้คัดกรองพื้นที่";
