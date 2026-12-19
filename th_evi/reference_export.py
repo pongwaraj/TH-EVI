@@ -2,6 +2,7 @@
 import csv
 import io
 import math
+import os
 from datetime import datetime, timezone
 from urllib.parse import urlencode
 
@@ -9,7 +10,10 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 
 from . import spatial
+from .db import get_session_factory, POIReference, ChargerCompetitor
+from sqlalchemy import select
 from .competition import competitor_evidence
+from .openmap_reference import search as search_openmap
 
 router = APIRouter()
 COLUMNS = ['ประเภทข้อมูล','ชื่อสถานที่','หมวดหมู่','ละติจูด','ลองจิจูด','ที่อยู่','ตำบล','อำเภอ','จังหวัด',
@@ -35,12 +39,42 @@ def export_reference(province: str = Query(..., min_length=1, max_length=120),
         raise HTTPException(422, 'กรุณาเลือกกรอบพื้นที่ที่ถูกต้อง')
     if not spatial._slug_for_province(province):
         raise HTTPException(422, 'ไม่พบจังหวัดที่เลือก')
+    # Never present a database outage as an empty selection. The map's
+    # loaders can intentionally fall back to seed files on errors.
+    if any(os.environ.get(k) for k in ("TH_EVI_DB_URL", "DATABASE_URL", "POSTGRES_URL")):
+        try:
+            with get_session_factory()() as session:
+                session.execute(select(POIReference.id).limit(1)).first()
+                session.execute(select(ChargerCompetitor.id).limit(1)).first()
+        except Exception as exc:
+            raise HTTPException(503, 'ฐานข้อมูล POI และสถานีชาร์จขัดข้อง กรุณาลองใหม่') from exc
     stamp = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')
     out=io.StringIO(newline='')
     writer=csv.writer(out,lineterminator='\r\n')
     writer.writerow(COLUMNS)
-    for kind, rows in [('POI', spatial.load_pois_for_province(province)),
-                       ('สถานีชาร์จ', spatial.load_competitors_for_province(province))]:
+    # Fetch fresh rows for each export. Map caches may contain an old snapshot.
+    poi_loader = getattr(spatial.load_pois_for_province, "__wrapped__", spatial.load_pois_for_province)
+    competitor_loader = getattr(spatial.load_competitors_for_province, "__wrapped__", spatial.load_competitors_for_province)
+    poi_rows, station_rows = poi_loader(province), competitor_loader(province)
+    public_rows, public_status = search_openmap(south, north, west, east)
+    counts = {"POI": 0, "สถานีชาร์จ": 0}
+    # Keep distinct names or entrances. Suppress matching named records within
+    # 35 metres so that the same mapped place is not routinely exported twice.
+    known = [(str(r.get('name') or '').casefold().strip(), r) for r in [*poi_rows, *station_rows]]
+    public_pois, public_stations = [], []
+    for row in public_rows:
+        duplicate = False
+        for name, other in known:
+            try:
+                if name == str(row['name']).casefold().strip() and spatial.km_between(row['lat'],row['lon'],float(other['lat']),float(other['lon'])) <= .035:
+                    duplicate = True
+                    break
+            except (KeyError, TypeError, ValueError):
+                continue
+        if not duplicate:
+            (public_stations if row.pop('is_charger') else public_pois).append(row)
+    for kind, rows in [('POI', [*poi_rows, *public_pois]),
+                       ('สถานีชาร์จ', [*station_rows, *public_stations])]:
         for row in rows:
             try: lat,lon=float(row['lat']),float(row['lon'])
             except (KeyError, TypeError, ValueError): continue
@@ -50,13 +84,16 @@ def export_reference(province: str = Query(..., min_length=1, max_length=120),
             maps='https://www.google.com/maps/search/?'+urlencode({'api':1,'query':f'{lat:.6f},{lon:.6f}'})
             fields=[kind, row.get('name'), row.get('category'), f'{lat:.6f}', f'{lon:.6f}',
                     row.get('address') or row.get('formatted_address'), row.get('subdistrict') or row.get('tambon'),
-                    row.get('district'), province, row.get('operator'), row.get('network'),
+                    row.get('district'), row.get('province') or ('' if row.get('_public') else province), row.get('operator'), row.get('network'),
                     row.get('connector_summary') or evidence.get('charging_type'), evidence.get('guns'),
                     row.get('ccs2'), evidence.get('max_kw'), evidence.get('total_site_kw'),
                     row.get('opening_hours') or row.get('open_hours'), row.get('access_scope'),
                     row.get('verification_status'), row.get('confidence'), row.get('reviewed_on'),
                     row.get('source_url'), maps, row.get('poi_id') or row.get('station_id'), stamp]
             writer.writerow([safe(x) for x in fields])
+            counts[kind] += 1
     return Response(('\ufeff'+out.getvalue()).encode('utf-8'),media_type='text/csv; charset=utf-8',
                     headers={'Content-Disposition':'attachment; filename="TH-EVI-area-reference.csv"',
-                             'Cache-Control':'no-store'})
+                             'Cache-Control':'no-store', 'X-POI-Count':str(counts['POI']),
+                             'X-Station-Count':str(counts['สถานีชาร์จ']), 'X-OpenMap-Status':public_status,
+                             'X-OpenMap-Count':str(len(public_pois)+len(public_stations))})

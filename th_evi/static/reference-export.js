@@ -34,10 +34,13 @@
         try {
           const q=new URLSearchParams({province,south:bounds.getSouth(),north:bounds.getNorth(),west:bounds.getWest(),east:bounds.getEast()});
           const response=await fetch('/api/reference-export.csv?'+q);
-          if(!response.ok)throw Error('ไม่สามารถดาวน์โหลดได้ กรุณาลองใหม่');
+          if(!response.ok){const detail=await response.json().catch(()=>({}));throw Error(detail.detail||'ไม่สามารถดาวน์โหลดได้ กรุณาลองใหม่');}
           const blob=await response.blob(), url=URL.createObjectURL(blob), a=document.createElement('a');
           a.href=url;a.download='TH-EVI-area-reference.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-          status.textContent='ดาวน์โหลดแล้ว · ที่อยู่ที่ไม่มีข้อมูลจะเว้นว่าง';
+          const pois=Number(response.headers.get('X-POI-Count')), stations=Number(response.headers.get('X-Station-Count'));
+          const publicStatus=response.headers.get('X-OpenMap-Status'), publicCount=Number(response.headers.get('X-OpenMap-Count'));
+          let note=publicStatus==='ok' ? ` · OSM เพิ่ม ${publicCount} จุด (ข้อมูลแผนที่อาจไม่ครบ)` : publicStatus==='too_large' ? ' · กรอบใหญ่เกินค้นหา OSM ให้ซูมและเลือกพื้นที่เล็กลง' : ' · OSM ขัดข้อง ไฟล์มีเฉพาะข้อมูล TH-EVI';
+          status.textContent=`ดาวน์โหลดแล้ว · POI ${pois} จุด · สถานี ${stations} แห่ง` + (!pois||!stations ? ' · ไม่พบข้อมูลบางประเภทในกรอบ' : '') + note + ' · ที่อยู่ที่ไม่มีข้อมูลเว้นว่าง';
         } catch(err){status.textContent=err.message||'ไม่สามารถดาวน์โหลดได้';}
         finally{button.disabled=false;}
       });
