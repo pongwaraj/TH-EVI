@@ -23,7 +23,7 @@ def sources():
             json.loads((DATA / "tourism_calendar.json").read_text(encoding="utf8")))
 
 
-def day_types(year, options):
+def day_types(year, options, *, monthly=False):
     holidays = set(sources()[2][str(year)])
     festivals = set(options["festival_dates"])
     days = 365 + isleap(year)
@@ -33,22 +33,37 @@ def day_types(year, options):
         key = day.strftime("%m-%d")
         group = ("festival" if key in festivals else
                  "holiday" if day.weekday() >= 5 or key in holidays else "weekday")
-        counts[group] += 1
+        counts[(day.month, group) if monthly else group] += 1
     weights = dict(weekday=1., holiday=options["holiday_weight"], festival=options["festival_weight"])
+    if monthly:
+        months = options["month_weights"]
+        if not all(0 <= v <= 100 for v in months) or not any(months):
+            raise ValueError("Monthly weights must be 0–100 and not all zero")
+        raw = {(m, g): months[m-1] * weights[g] for m, g in counts}
+        total = sum(v * counts[k] for k, v in raw.items())
+        return {k: dict(days=counts[k], factor=v*days/total) for k, v in raw.items()}
     denominator = sum(counts[k]*v for k, v in weights.items())
     return {k: dict(days=counts[k], factor=v*days/denominator) for k, v in weights.items() if counts[k]}
 
 
-def arrival(km, options):
+def leg_state(km, options):
     # Charge en route to 80% when the next leg would breach the 15% reserve.
     # Arriving exactly at reserve does not trigger an extra pre-arrival stop.
     remaining = options["start_soc"] - km * options["kwh_per_km"] / options["battery_kwh"]
-    if remaining < .15:
+    stops = 0
+    if remaining < .15 - 1e-12:
         from math import ceil
-        remaining += .65 * ceil((.15 - remaining) / .65)
+        increment = options.get("stop_soc", .8) - .15
+        stops = ceil((.15 - remaining - 1e-12) / increment)
+        remaining += increment * stops
+    remaining = max(.15, remaining)
     # Below 55% SOC, increase propensity linearly to 100% at reserve.
     floor = options["charge_probability"]
-    return remaining, floor + (1-floor) * max(0., min(1., (.55-remaining)/.40))
+    return remaining, floor + (1-floor) * max(0., min(1., (.55-remaining)/.40)), stops
+
+
+def arrival(km, options):
+    return leg_state(km, options)[:2]
 
 
 def travel(province, lat, lon, options, year=2026):
@@ -63,13 +78,13 @@ def travel(province, lat, lon, options, year=2026):
         km = routes[name] if coop else 1.25 * distance_km(lat, lon, float(item["lat"]), float(item["lon"]))
         cars = int(item["cars"])
         share, source = site_fleet(year, name)
-        soc, charge = arrival(km, options)
+        soc, charge, stops = leg_state(km, options)
         # Inverse distance gravity proxy, replaceable by observed origin shares.
         weight = (options["origin_weights"].get(name, 0) if options["origin_weights"]
                   else cars / max(50., km)**2)
         if weight:
             records.append(dict(province=name, weight=weight, km=km, bev_share=share, fleet_source=source,
-                                arrival_soc=soc, probability=charge))
+                                arrival_soc=soc, probability=charge, enroute_stops=stops))
     total = sum(r["weight"] for r in records)
     if not total:
         raise ValueError("No valid out-of-province origins")
@@ -93,6 +108,6 @@ def travel(province, lat, lon, options, year=2026):
     else:
         access = .5
     return dict(fleet_year=year, traveller_bev_share=fleet, arrival_soc=ev_mean("arrival_soc"),
-                charge_rate=ev_mean("probability"), distance_km_mean=ev_mean("km"),
+                enroute_stops=ev_mean("enroute_stops"), charge_rate=ev_mean("probability"), distance_km_mean=ev_mean("km"),
                 origins=records, mapped_route=coop, entrance=mode, extra_km=detour,
                 accessible_fraction=access)

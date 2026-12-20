@@ -11,7 +11,8 @@ from pathlib import Path
 from .competition import distance_km
 from .site_fleet import site_province as canonical_province_name
 from .poi_policy import poi_rule
-from .visitor_travel import day_types, travel, sources
+from .visitor_travel import day_types, sources
+from .visitor_scenarios import journey_mix, group_daily
 from datetime import datetime
 from math import isfinite
 
@@ -91,8 +92,9 @@ def apply_mix(result, values, options):
     for day in options["festival_dates"]:
         if datetime.strptime("2000-" + day, "%Y-%m-%d").strftime("%m-%d") != day:
             raise ValueError("invalid date")
-    mix.update(travel(province, values["lat"], values["lon"], options, values["year"]))
-    periods = day_types(values["year"], options)
+    mix.update(journey_mix(province, values, options))
+    monthly = bool(options.get("month_weights"))
+    periods = day_types(values["year"], options, monthly=monthly)
     days = sum(p["days"] for p in periods.values())
     a = result["assumptions"]
     a["tourism"] = mix
@@ -147,8 +149,12 @@ def apply_mix(result, values, options):
                        unserved_charging_visits_per_day=max(0., demand-served))
         if not observed:
             row["unserved_charging_visits_per_day"] = max(0., demand - served)
+        limited = any(v["potential"] > capacity for v in daily.values())
+        if monthly:
+            row["months"] = group_daily(daily, 0)
+            daily = group_daily(daily, 1)
         row.update(tourism_delta=served - before, tourist_visits=tourist_served,
                    day_types=daily, potential_charging_visits_per_day=demand,
                    estimated_charging_visits_per_day=served, site_served_connector_kwh_per_day=served*kwh,
-                   capacity_limited=any(v["potential"] > capacity for v in daily.values()))
+                   capacity_limited=limited)
     return result

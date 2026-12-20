@@ -167,7 +167,24 @@ class SiteTransferScenarioInput(BaseModel):
     market_multiplier: float = Field(..., ge=0, le=3, allow_inf_nan=False)
 
 
+class TripProfile(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    weight: float = Field(gt=0, le=100)
+    battery_kwh: float = Field(ge=10, le=250)
+    start_soc: float = Field(ge=.15, le=1)
+    stop_soc: float = Field(ge=.3, le=1)
+    kwh_per_km: float = Field(ge=.05, le=.6)
+
+
 class VisitorOptions(BaseModel):
+    trip_profiles: list[TripProfile] = Field(default_factory=list, max_length=8)
+    month_weights: list[float] | None = Field(None, min_length=12, max_length=12)
+    model_return: bool = False
+    next_stop_km: float = Field(150, gt=0, le=2000)
+    return_capture: float = Field(.5, ge=0, le=1)
+    day_dwell_minutes: float = Field(60, ge=0, le=1440)
+    overnight_share: float = Field(.3, ge=0, le=1)
+    hotel_substitution: float = Field(.5, ge=0, le=1)
     model_config = ConfigDict(extra="forbid")
     area_share: float | None = Field(None, ge=0, le=1)
     origin_weights: dict[str, float] = Field(default_factory=dict, max_length=77)
