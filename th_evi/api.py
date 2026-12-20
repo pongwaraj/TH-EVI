@@ -169,7 +169,18 @@ class SiteTransferScenarioInput(BaseModel):
 
 class VisitorOptions(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    area_share: float = Field(.10, ge=0, le=1)
+    area_share: float | None = Field(None, ge=0, le=1)
+    origin_weights: dict[str, float] = Field(default_factory=dict, max_length=77)
+    battery_kwh: float = Field(60, ge=10, le=250)
+    start_soc: float = Field(.9, ge=.15, le=1)
+    kwh_per_km: float = Field(.18, ge=.05, le=.6)
+    access_mode: Literal["auto", "both", "one", "detour", "closed"] = "auto"
+    detour_km: float = Field(1, ge=0, le=100)
+    detour_scale_km: float = Field(3, gt=0, le=100)
+    overlap: float = Field(1, ge=0, le=1)
+    holiday_weight: float = Field(1.5, ge=.1, le=10)
+    festival_weight: float = Field(3, ge=.1, le=20)
+    festival_dates: list[str] = Field(default=["01-01", "01-02", "04-13", "04-14", "04-15", "12-31"], max_length=60)
     car_share: float = Field(.70, ge=0, le=1)
     occupancy: float = Field(2.5, ge=1, le=12)
     charge_probability: float = Field(.20, ge=0, le=1)

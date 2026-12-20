@@ -1,13 +1,17 @@
 (function (root) {
   'use strict';
   const storageKey = 'th-evi.site-visit-assumptions.v1';
-  const defaults = { areaShare: 10, carShare: 70, occupancy: 2.5, touristCharge: 20, enabled: true, power: 120, cabinets: 1, bays: 2, hours: 24,
+  const defaults = { areaShare: '', accessMode: 'auto', detour: 1, overlap: 100,
+    originWeights: '', startSoc: 90, battery: 60, efficiency: 18, holiday: 1.5,
+    festival: 3, festivalDates: '01-01,01-02,04-13,04-14,04-15,12-31', carShare: 70, occupancy: 2.5, touristCharge: 20, enabled: true, power: 120, cabinets: 1, bays: 2, hours: 24,
     availability: 97, activeKw: 60, overhead: 5, sessionKwh: 30, acPower: 7, acMinutes: 60, acCars: "", radius: 3,
     outside: 1, access: 1, openShare: 100, publicAccess: true };
   let settings = { ...defaults }, active = null;
   const cache = new Map();
   try { settings = { ...defaults, ...JSON.parse(localStorage.getItem(storageKey) || '{}') }; } catch (_) {}
 
+  if (!settings.tourVersion && Number(settings.areaShare) === 10) settings.areaShare = '';
+  settings.tourVersion = 2;
   if (!settings.sessionKwh) settings.sessionKwh = 30;
 
   function input(name, label, type, attributes = '') {
@@ -37,12 +41,22 @@
       <details><summary>นักท่องเที่ยวเฉลี่ยตลอดปี</summary>
         <div class="sf-detail">เฉพาะวงเส้นประสีเขียวของแหล่งท่องเที่ยว ใช้ยอดทั้งปีรวมวันหยุดและเทศกาล ไม่บวกจำนวนรถซ้ำกับ AADT</div>
         <div class="sf-grid">
-          ${input('areaShare','ส่วนแบ่งผู้เยี่ยมเยือนจังหวัดต่อแหล่ง (%)','number','min="0" max="100" step="1"')}
+          ${input('areaShare','ส่วนแบ่งต่อแหล่ง (%)','number','placeholder="อัตโนมัติ" min="0" max="100" step="1"')}
           ${input('carShare','เดินทางด้วยรถยนต์ (%)','number','min="0" max="100" step="1"')}
           ${input('occupancy','จำนวนคนต่อรถ','number','min="1" max="12" step="0.1"')}
-          ${input('touristCharge','โอกาสชาร์จของรถ EV นักท่องเที่ยว (%)','number','min="0" max="100" step="1"')}
+          ${input('touristCharge','โอกาสชาร์จขั้นต่ำ (%)','number','min="0" max="100" step="1"')}
+          ${input('battery','แบตเตอรี่ (kWh)','number','min="10" max="250"')}
+          ${input('startSoc','แบตฯ เมื่อออกเดินทาง (%)','number','min="15" max="100"')}
+          ${input('efficiency','kWh ต่อ 100 กม.','number','min="5" max="60"')}
+          ${input('overlap','รถท่องเที่ยวใน AADT (%)','number','min="0" max="100"')}
+          <label>ทางเข้าสถานี<select data-sf="accessMode"><option value="auto">ตามข้อมูลเส้นทาง</option><option value="both">เข้าได้สองฝั่ง</option><option value="one">ฝั่งเดียว</option><option value="detour">ระบุระยะอ้อม</option><option value="closed">รถท่องเที่ยวเข้าไม่ได้</option></select></label>
+          ${input('detour','ระยะอ้อมรวม (กม.)','number','min="0" max="100" step="0.1"')}
+          ${input('holiday','ตัวคูณวันหยุด','number','min="0.1" max="10" step="0.1"')}
+          ${input('festival','ตัวคูณเทศกาล','number','min="0.1" max="20" step="0.1"')}
         </div>
-        <div class="sf-detail">ค่าจำลองสำหรับโมเดลจราจร ลดน้ำหนักตามระยะทางและเลือกเพียงแหล่งเดียวเมื่อวงซ้อนกัน</div>
+        ${input('festivalDates','วันเทศกาล (เดือน-วัน คั่นด้วยจุลภาค)','text','')}
+        ${input('originWeights','น้ำหนักต้นทาง (ว่าง = จำลองตามทะเบียนรถและระยะทาง)','text','placeholder="เชียงใหม่:60,เชียงราย:40"')}
+        <div class="sf-detail">ค่าทดสอบใช้กับทุกหมุดจนกว่าจะเปลี่ยน เลือกแหล่งเดียวเมื่อวงซ้อนกัน ส่วนแบ่งเริ่มต้น 30% สำหรับกว๊านพะเยา 10% สำหรับแหล่งทั่วไป 5% สำหรับตลาดและพิพิธภัณฑ์ ปรับไม่ให้รวมเกิน 100% ในโหมดอัตโนมัติ</div>
       </details>
       <details><summary>คำนวณ AC แยกจาก DC</summary>
         <div class="sf-grid">
@@ -101,9 +115,22 @@
     const power = number('power', 1, 960), cabinets = number('cabinets', 1, 10, true);
     const activeKw = number('activeKw', 1, 960);
     if (activeKw > power) throw new Error('กำลังชาร์จเฉลี่ยต่อคันต้องไม่เกินกำลังต่อตู้');
+    const origins = {};
+    if (settings.originWeights.trim()) {
+      for (const part of settings.originWeights.split(',')) {
+        const pair = part.split(':').map(v => v.trim());
+        if (pair.length !== 2 || !pair[0] || !(Number(pair[1]) > 0) || !Number.isFinite(+pair[1])) throw new Error('ระบุจังหวัดต้นทางและน้ำหนัก เช่น เชียงใหม่:60,เชียงราย:40');
+        origins[pair[0]] = Number(pair[1]);
+      }
+    }
     const hours = number('hours', 1, 24);
     return { allow_traffic_scenario: true, province: context.province, lat: context.lat, lon: context.lon, year: context.year,
-      tourism: {area_share: number('areaShare', 0, 100)/100, car_share: number('carShare', 0, 100)/100,
+      tourism: {area_share: settings.areaShare === '' ? null : number('areaShare', 0, 100)/100,
+        origin_weights: origins, battery_kwh: number('battery',10,250), start_soc: number('startSoc',15,100)/100,
+        kwh_per_km: number('efficiency',5,60)/100, overlap: number('overlap',0,100)/100,
+        access_mode: settings.accessMode, detour_km: number('detour',0,100),
+        holiday_weight: number('holiday',0.1,10), festival_weight: number('festival',0.1,20),
+        festival_dates: settings.festivalDates.split(',').map(v=>v.trim()).filter(Boolean), car_share: number('carShare', 0, 100)/100,
         occupancy: number('occupancy', 1, 12), charge_probability: number('touristCharge', 0, 100)/100},
       station: { guns: number('bays', 1, 40, true), total_site_kw: power * cabinets,
         max_kw_per_gun: power, operating_hours: hours,
@@ -153,6 +180,8 @@
         result = await response.json();
         if (!response.ok) {
           const detail = typeof result.detail === 'string' ? result.detail : '';
+          if (/origin/i.test(detail)) throw new Error('ตรวจชื่อจังหวัดต้นทางและเลือกเฉพาะจังหวัดอื่น');
+          if (/time data|day is out|invalid date/i.test(detail)) throw new Error('ตรวจวันเทศกาลในรูปแบบ เดือน-วัน');
           if (/outside.*support/i.test(detail)) throw new Error('พิกัดนี้อยู่นอกพื้นที่ข้อมูลรองรับ จึงยังประเมินคัน/วันไม่ได้');
           if (/calendar year/i.test(detail)) throw new Error('ปีที่เลือกยังไม่มีข้อมูลสถานีอ้างอิงรองรับการประเมิน');
           if (/reference|profile|energy|province/i.test(detail)) throw new Error('จังหวัดนี้ยังไม่มีข้อมูลสถานีอ้างอิงเพียงพอสำหรับประเมินคัน/วัน');
@@ -191,6 +220,21 @@
       if (mix) {
         detail(`แหล่งท่องเที่ยว · ${mix.name} ห่าง ${mix.distance_km.toFixed(2)} กม. ในรัศมี ${mix.radius_km} กม.`);
         detail(`ผู้เยี่ยมเยือนทั้งจังหวัด ปี ${mix.year_be} เฉลี่ย ${Math.round(mix.annual_visitors/365).toLocaleString('th-TH')} คน/วัน รวมเทศกาล`);
+        const dayLabel = {weekday:'วันธรรมดา', holiday:'วันหยุด', festival:'เทศกาล'};
+        detail(Object.entries(row.day_types).map(([k,v]) => dayLabel[k]+' ('+v.days+' วัน) '+v.visits.toFixed(2)).join(' · ')+' คัน/วัน');
+        const notes = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = 'ดูต้นทาง แบตเตอรี่ และทางเข้า';
+        notes.append(summary);
+        const add = text => { const line = document.createElement('div'); line.className='sf-detail'; line.textContent=text; notes.append(line); };
+        add('ต้นทาง '+(Object.keys(mix.origin_weights).length ? 'ตามน้ำหนักที่ระบุ' : 'จำลองจากทะเบียน รย.1 ต.ค. 2569 และระยะทาง'));
+        add(mix.origins.slice(0,3).map(o=>o.province+' '+(o.weight*100).toFixed(1)+'%').join(' · '));
+        add(`BEV ${(100*mix.traveller_bev_share).toFixed(2)}% · ระยะเฉลี่ย ${mix.distance_km_mean.toFixed(0)} กม. (${mix.mapped_route?'OSRM':'ประมาณจากระยะตรง × 1.25'})`);
+        add(`SOC เมื่อถึง ${(mix.arrival_soc*100).toFixed(1)}% · โอกาสชาร์จจำลอง ${(mix.charge_rate*100).toFixed(1)}%`);
+        add((mix.extra_km!=null?'ระยะอ้อม '+mix.extra_km+' กม.':mix.entrance==='unverified'?'ยังไม่มีข้อมูลทางเข้า ใช้ฝั่งเดียว':'ตามทางเข้าที่เลือก')+' · เข้าถึง '+(100*mix.accessible_fraction).toFixed(1)+'%');
+        if (!mix.observed_reference) add('รถท่องเที่ยวที่หักจากฐาน AADT '+mix.overlap_cars.toFixed(1)+' คัน/วัน');
+        notes.ontoggle = () => onUpdate();
+        container.append(notes);
         if (mix.observed_reference) detail('ใช้ยอดจากสถานีอ้างอิงที่รวมผู้เดินทางแล้ว จึงไม่บวกยอดท่องเที่ยวซ้ำ');
         else {
           detail(`ส่วนแบ่งก่อนลดตามระยะ ${(100*mix.allocated_share).toFixed(1)}% · รถท่องเที่ยวฝั่งเข้าถึง ${mix.accessible_cars.toFixed(1)} คัน/วัน`);
