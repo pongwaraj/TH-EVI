@@ -124,6 +124,89 @@
       all.checked = !excluded.size;
       all.indeterminate = excluded.size > 0 && excluded.size < Object.keys(labels).length;
     }
+    const overnight = document.createElement('section');
+    overnight.className = 'phayao-stays';
+    overnight.hidden = true;
+    overnight.innerHTML = `
+      <label><input type="checkbox" data-map-layer="destination"> Destination Charging</label>
+      <div hidden class="stay-info">
+        <button type="button" class="map-layer-retry">ซูมรอบกว๊านพะเยา</button>
+        <div class="stay-ramp"></div>
+        <div>สีเข้ม = ที่พักและห้องพักหนาแน่น</div>
+        <div>ดัชนีค้างคืน · คลิกวิเคราะห์ยังใช้โมเดลรถ/วัน</div>
+        <label>เวลาจอดสมมติ <select aria-label="ชั่วโมงจอดค้างคืน">
+          <option value="6">6 ชม.</option><option value="8" selected>8 ชม.</option><option value="12">12 ชม.</option>
+        </select></label>
+        <div role="status"></div>
+      </div>
+      <a href="/api/phayao/hotel-leads.csv" download>ดาวน์โหลด Sales Lead ที่พักพะเยา</a>`;
+    const stayCheck = overnight.querySelector('input');
+    const stayInfo = overnight.querySelector('.stay-info');
+    const stayStatus = overnight.querySelector('[role=status]');
+    const hours = overnight.querySelector('select');
+    const resolution = document.getElementById('resolution') || document.getElementById('heatmap_resolution');
+    const stayCells = L.layerGroup();
+    let stayRequest;
+    function stopStays() {
+      stayRequest?.abort();
+      stayCells.clearLayers();
+      map.removeLayer(stayCells);
+      stayCheck.checked = false;
+      stayInfo.hidden = true;
+      rows.heat.input.disabled = false;
+      applyVisibility('heat');
+      updateLabels();
+    }
+    async function drawStays() {
+      if (!stayCheck.checked) return;
+      stayRequest?.abort();
+      const controller = new AbortController();
+      stayRequest = controller;
+      stayCells.clearLayers();
+      stayInfo.hidden = false;
+      rows.heat.input.disabled = true;
+      rows.heat.input.checked = false;
+      groups.heat.forEach(layer => map.removeLayer(layer));
+      stayStatus.textContent = t('loading');
+      const size = Number(resolution?.value || 0.5);
+      try {
+        const response = await fetch('/api/heatmap/phayao-destination?' +
+          new URLSearchParams({resolution_km:size, hours:hours.value}), {signal:controller.signal});
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        if (controller.signal.aborted) return;
+        let count = 0;
+        for (const cell of data.points) {
+          count += cell.hotels;
+          const fillColor = cell.intensity >= .65 ? '#064e65' : cell.intensity >= .3 ? '#008d91' : '#58d9c6';
+          const layer = HeatCells.layer(cell,cell.bounds,{color:'#075763', weight:0.7,
+            fillColor, fillOpacity:.64, bubblingMouseEvents:true});
+          const tip = document.createElement('div');
+          tip.style.whiteSpace = 'pre-line';
+          tip.textContent = 'ที่พัก ' + cell.hotels + ' แห่ง · คะแนน ' + cell.score +
+            '\nทราบจำนวนห้อง ' + cell.sites_with_rooms + ' แห่ง' +
+            (cell.sites_with_rooms ? ' รวม ' + cell.known_rooms + ' ห้อง\n' +
+              cell.room_hours + ' ห้อง-ชั่วโมง หากพักเต็ม ' + data.assumed_hours + ' ชม.' : '');
+          layer.bindTooltip(tip).addTo(stayCells);
+        }
+        stayCells.addTo(map);
+        stayStatus.textContent = count + ' ที่พัก · กริด ' + size*1000 + ' ม. · ชี้ช่องเพื่อดูรายละเอียด';
+      } catch (_) {
+        if (controller.signal.aborted) return;
+        stopStays();
+        stayInfo.hidden = false;
+        stayStatus.textContent = 'โหลดไม่สำเร็จ ลองเลือกอีกครั้ง';
+      }
+    }
+    const zoomLake = () => map.fitBounds([[19.14,99.85],[19.205,99.925]], {padding:[15,15]});
+    overnight.querySelector('button').onclick = zoomLake;
+    stayCheck.onchange = () => {
+      if (!stayCheck.checked) return stopStays();
+      if (!map.getBounds().intersects([[18.8,99.68],[19.74,100.63]]) || map.getZoom() < 9) zoomLake();
+      drawStays();
+    };
+    resolution?.addEventListener('change', drawStays);
+    hours.onchange = drawStays;
     function updateLabels() {
       toggle.hidden = !visible.pois || states.pois.status !== 'ready' || !Object.keys(labels).length;
       if (toggle.hidden) panel.hidden = true;
@@ -132,7 +215,7 @@
         ' · ' + (Object.keys(labels).length - excluded.size) + '/' + Object.keys(labels).length + (panel.hidden ? ' ▾' : ' ▴');
       title.textContent = t('title');
       Object.entries(rows).forEach(([key, row]) => {
-        row.name.textContent = t(key); row.input.checked = visible[key];
+        row.name.textContent = t(key); row.input.checked = visible[key] && !(key === 'heat' && stayCheck.checked);
         const state = states[key];
         row.count.textContent = !state || !visible[key] || state.status === 'idle' ? '' :
           state.status === 'ready' ? (state.count ? String(state.count) : t('empty')) :
@@ -158,6 +241,7 @@
         const count = document.createElement('span'); count.className = 'map-layer-count'; count.setAttribute('aria-live', 'polite');
         const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'map-layer-retry'; retry.hidden = true;
         label.append(input, swatch, name); row.append(label, count, retry); details.append(row);
+        if (key === 'heat') details.append(overnight);
         if (key === 'pois') details.append(toggle, panel);
         rows[key] = { input, name, count, retry };
         input.addEventListener('change', () => {
@@ -179,6 +263,16 @@
       const heading = document.createElement('h3'); heading.textContent = row.name || t(key); host.append(heading);
       function line(value) { const el = document.createElement('div'); el.textContent = value; host.append(el); }
       if (key === 'pois') line(labels[row.business_group]?.[language] || row.category || 'POI');
+      if (key === 'pois' && row.district) line(row.district);
+      if (key === 'pois' && row.shore_m != null) {
+        if (row.address) line(row.address);
+        if (row.phone) line('โทร ' + row.phone);
+        if (row.rooms) line(row.rooms + ' ห้อง');
+        line('ถึงขอบกว๊าน ' + row.shore_m.toLocaleString() + ' ม. (เส้นตรง)');
+        if (row.parking) line(row.parking);
+        if (row.ev_report) line(row.ev_report);
+        line(row.next_step);
+      }
       if (key === 'competitors') {
         if (row.network || row.operator) line(row.network || row.operator);
         const power = Number(row.max_kw);
@@ -258,6 +352,8 @@
     return {
       setProvince(value) {
         if (province !== value) {
+          if (stayCheck.checked || !stayInfo.hidden) stopStays();
+          overnight.hidden = !['phayao','พะเยา'].includes(String(value).trim().toLowerCase());
           province = value;
           excluded.clear();
           nearby.disabled = false;

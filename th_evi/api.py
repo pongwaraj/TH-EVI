@@ -60,8 +60,9 @@ from . import spatial as spatial_module
 from .reference_sync import serialize_release, sync_province_reference
 from .report import generate_location_report
 from .executive import router as executive_router
+from .phayao_destination import LEAD_FIELDS
 from .poi_groups import LABELS, business_group
-from .reference_export import router as reference_export_router
+from .reference_export import map_pois, router as reference_export_router
 from .owner_proposal import router as owner_proposal_router
 from .owner_area_report import (
     OwnerAreaReportRequest as OwnerAreaReportDocRequest,
@@ -1138,9 +1139,9 @@ def place_search(q: str = Query(..., min_length=2, max_length=160),
 
 @app.get("/api/pois")
 def list_map_pois(province: str = Query("Chiang Mai", min_length=1)):
-    """Read-only map POIs from the same merged reference inventory as the model."""
+    """Demand anchors plus display-only business listings."""
     points = []
-    for row in spatial_module.load_pois_for_province(province):
+    for row in map_pois(province):
         try:
             lat, lon = float(row["lat"]), float(row["lon"])
         except (KeyError, TypeError, ValueError):
@@ -1150,7 +1151,9 @@ def list_map_pois(province: str = Query("Chiang Mai", min_length=1)):
         points.append({
             "poi_id": row.get("poi_id"), "name": row.get("name") or row.get("poi_id") or "POI",
             "lat": lat, "lon": lon, "category": row.get("category"),
-            "business_group": business_group(row),
+            "business_group": business_group(row), "district": row.get("district"),
+            **({key: row.get(key) for key in (*LEAD_FIELDS, "address", "phone")}
+               if row.get("shore_m") is not None else {}),
             "verification_status": row.get("verification_status"),
             "source_url": row.get("source_url"),
         })

@@ -10,6 +10,8 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 
 from . import spatial
+from .phayao_water import on_water
+from .phayao_destination import ALIASES, LEAD_FIELDS, destination_surface, enrich, hotels
 from .poi_groups import LABELS, business_group
 from .db import get_session_factory, POIReference, ChargerCompetitor
 from sqlalchemy import select
@@ -20,7 +22,7 @@ router = APIRouter()
 COLUMNS = ['ประเภทข้อมูล','ชื่อสถานที่','หมวดหมู่','ละติจูด','ลองจิจูด','ที่อยู่','ตำบล','อำเภอ','จังหวัด',
            'ผู้ให้บริการ','เครือข่าย','ชนิดหัวชาร์จ','จำนวนหัวทั้งหมด','หัว CCS2','กำลังสูงสุด kW',
            'กำลังรวมสถานี kW','เวลาเปิดบริการ','สถานะการเข้าใช้','สถานะตรวจสอบ','ความเชื่อมั่น',
-           'วันที่ตรวจสอบ','แหล่งข้อมูล','ลิงก์ Google Maps','รหัสข้อมูล','เวลาส่งออก UTC','กลุ่มธุรกิจ','โทรศัพท์','เว็บไซต์']
+           'วันที่ตรวจสอบ','แหล่งข้อมูล','ลิงก์ Google Maps','รหัสข้อมูล','เวลาส่งออก UTC','กลุ่มธุรกิจ','โทรศัพท์','เว็บไซต์', *LEAD_FIELDS.values()]
 
 
 def safe(value):
@@ -32,12 +34,66 @@ def safe(value):
     return s
 
 
+def map_pois(province, *, fresh=False):
+    """Keep business prospects separate from weighted demand anchors."""
+    loader = spatial.load_pois_for_province
+    if fresh:
+        loader = getattr(loader, "__wrapped__", loader)
+    rows = loader(province)
+    if spatial._slug_for_province(province) != "phayao":
+        return rows
+
+    inventory = {r["poi_id"]: r for r in spatial._read_csv(
+        spatial.DATA_DIR / "poi_phayao_business.csv")}
+    result = []
+    for row in rows:
+        if str(row.get("osm_vector_id")) in ALIASES or row.get("poi_id") in {
+            "phayao_osm_node_13038312639", "phayao_osm_node_5405011830"}:
+            continue
+        extra = inventory.pop(row.get("poi_id"), {})
+        # Retain reviewed coordinates and DB fields over map-derived metadata.
+        merged = {**extra, **{k: v for k, v in row.items() if v not in (None, "")}}
+        if row.get("poi_id") == "tops_plaza_phayao":
+            merged["category"] = "shopping_mall"
+        result.append(merged)
+    result.extend(r for key, r in inventory.items() if key.startswith(("phayao_osm_", "phayao_stay_")))
+    return [enrich(r) for r in result]
+
+
+@router.get("/api/heatmap/phayao-destination")
+def overnight(resolution_km: float = 0.5, hours: int = Query(8, ge=1, le=24)):
+    if resolution_km not in (0.25, 0.5, 1.0):
+        raise HTTPException(422, "เลือกความละเอียด 250, 500 หรือ 1000 เมตร")
+    return destination_surface(map_pois("Phayao"), resolution_km, hours)
+
+
+@router.get("/api/phayao/hotel-leads.csv")
+def hotel_leads():
+    out = io.StringIO(newline="")
+    writer = csv.writer(out)
+    writer.writerow(["ชื่อที่พัก", "อำเภอ", "ที่อยู่", "ละติจูด", "ลองจิจูด", "โทรศัพท์", "เว็บไซต์",
+                     *LEAD_FIELDS.values(), "Google Maps", "แหล่งพิกัด", "รหัส POI", "สถานะข้อมูล",
+                     "ผู้รับผิดชอบ", "ผลสำรวจ", "วันที่ติดตาม", "จำนวนช่องที่ใช้ได้", "ชั่วโมงจอดจริง"])
+    for row in sorted(hotels(map_pois("Phayao", fresh=True)), key=lambda r: r["shore_m"]):
+        fields = [row.get(k) for k in ("name", "district", "address", "lat", "lon", "phone", "website", *LEAD_FIELDS)]
+        maps = "https://www.google.com/maps/search/?" + urlencode({"api":1, "query":f"{row['lat']},{row['lon']}"})
+        fields.extend([maps, row.get("source_url"), row["poi_id"], row.get("verification_status"), "", "", "", "", ""])
+        writer.writerow([safe(v) for v in fields])
+    return Response(out.getvalue().encode("utf-8-sig"), media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="TH-EVI-Phayao-Hotel-Leads.csv"',
+                             "Cache-Control": "no-store"})
+
+
 def split_public(public_rows, poi_rows, station_rows):
     # Keep distinct names or entrances. Suppress matching named records within
     # 35 metres so that the same mapped place is not routinely exported twice.
     known = [(str(r.get('name') or '').casefold().strip(), r) for r in [*poi_rows, *station_rows]]
+    mapped = {"OSM-vector-" + r["osm_vector_id"] for r in poi_rows if r.get("osm_vector_id")}
+    mapped.update({"OSM-vector-" + key for key, target in ALIASES.items() if "OSM-vector-" + target in mapped})
     public_pois, public_stations = [], []
     for row in public_rows:
+        if row.get("poi_id") in mapped or (mapped and on_water(row)):
+            continue
         duplicate = False
         for name, other in known:
             try:
@@ -60,7 +116,7 @@ def nearby_pois(province: str = Query(..., min_length=1, max_length=120),
     rows, status = search_openmap(south, north, west, east)
     if not rows:
         return {"pois": [], "status": status}
-    pois, _ = split_public(rows, spatial.load_pois_for_province(province),
+    pois, _ = split_public(rows, map_pois(province),
                            spatial.load_competitors_for_province(province))
     return {"pois": [dict(row, business_group=business_group(row)) for row in pois], "status": status}
 
@@ -91,9 +147,8 @@ def export_reference(province: str = Query(..., min_length=1, max_length=120),
     writer=csv.writer(out,lineterminator='\r\n')
     writer.writerow(COLUMNS)
     # Fetch fresh rows for each export. Map caches may contain an old snapshot.
-    poi_loader = getattr(spatial.load_pois_for_province, "__wrapped__", spatial.load_pois_for_province)
     competitor_loader = getattr(spatial.load_competitors_for_province, "__wrapped__", spatial.load_competitors_for_province)
-    poi_rows, station_rows = poi_loader(province), competitor_loader(province)
+    poi_rows, station_rows = map_pois(province, fresh=True), competitor_loader(province)
     public_rows, public_status = search_openmap(south, north, west, east)
     public_count = 0
     counts = {"POI": 0, "สถานีชาร์จ": 0}
@@ -120,7 +175,7 @@ def export_reference(province: str = Query(..., min_length=1, max_length=120),
                     row.get('verification_status'), row.get('confidence'), row.get('reviewed_on'),
                     row.get('source_url'), maps, row.get('poi_id') or row.get('station_id'), stamp,
                     LABELS[group]['th'] if group else '', row.get('phone') or row.get('contact:phone'),
-                    row.get('website') or row.get('contact:website')]
+                    row.get('website') or row.get('contact:website'), *[row.get(k) for k in LEAD_FIELDS]]
             writer.writerow([safe(x) for x in fields])
             counts[kind] += 1
     return Response(('\ufeff'+out.getvalue()).encode('utf-8'),media_type='text/csv; charset=utf-8',
