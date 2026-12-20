@@ -68,3 +68,16 @@ def test_only_attractions_and_no_stacking(monkeypatch):
     sites.append(dict(category="tourism", lat=19.171, lon=99.9))
     assert visitor_mix("Phayao", 19.17, 99.9, options) == first
     assert visitor_mix("Phayao", 19.2, 99.9, options) is None
+
+
+def test_published_lake_category(monkeypatch):
+    from th_evi import spatial
+    from th_evi.tourism import catchments
+    monkeypatch.setattr(spatial, "_has_published_database_release", lambda province: True)
+    monkeypatch.setattr(spatial, "_load_db_pois_for_province", lambda province: [
+        dict(poi_id="kwan_phayao_lakefront", category="recreation", lat=19.17, lon=99.9, name="Lake")])
+    spatial.load_pois_for_province.cache_clear()
+    try:
+        assert any(s["name"] == "Lake" for s in catchments("Phayao"))
+    finally:
+        spatial.load_pois_for_province.cache_clear()

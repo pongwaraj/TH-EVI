@@ -938,7 +938,14 @@ def load_pois_for_province(province: str) -> list[dict[str, Any]]:
     if slug == "lampang" and not csv_rows:
         csv_rows.extend(_read_csv(DATA_DIR / "poi_lampang_city_seed.csv"))
     db_rows = _load_db_pois_for_province(province)
-    return _filter_retired_reference_rows(slug, _merge_reference_rows(province, csv_rows, db_rows, "poi_id"), "poi_id")
+    rows = _filter_retired_reference_rows(slug, _merge_reference_rows(province, csv_rows, db_rows, "poi_id"), "poi_id")
+    # Published Phayao snapshots classified this attraction as recreation.
+    # Preserve published geometry, inactive flags and unrelated recreation POIs.
+    if slug == "phayao":
+        for row in rows:
+            if row.get("poi_id") == "kwan_phayao_lakefront" and row.get("category") == "recreation":
+                row["category"] = "tourism"
+    return rows
 
 
 def _filter_retired_reference_rows(slug: str, rows: list[dict[str, Any]], id_key: str) -> list[dict[str, Any]]:
