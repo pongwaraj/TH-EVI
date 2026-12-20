@@ -177,6 +177,8 @@ class TripProfile(BaseModel):
 
 
 class VisitorOptions(BaseModel):
+    area_mode: bool = False
+    poi_overlap: float = Field(1., ge=0, le=1)
     trip_profiles: list[TripProfile] = Field(default_factory=list, max_length=8)
     month_weights: list[float] | None = Field(None, min_length=12, max_length=12)
     model_return: bool = False
@@ -204,6 +206,8 @@ class VisitorOptions(BaseModel):
 
 
 class SiteDemandPreviewRequest(BaseModel):
+    rival_distance: Literal["straight", "outbound", "inbound", "balanced"] = "straight"
+    competitor_weights: dict[str, float] = Field(default_factory=dict, max_length=100)
     tourism: VisitorOptions = Field(default_factory=VisitorOptions)
     model_config = ConfigDict(extra="forbid")
 
@@ -943,9 +947,13 @@ def charging_site_preview(req: SiteDemandPreviewRequest):
         from .charging_profiles import profile_for_province
         fallback = values.pop("allow_traffic_scenario")
         tourism = values.pop("tourism")
+        weights = values.pop("competitor_weights")
+        mode = values.pop("rival_distance")
         if fallback and not (profile_for_province(req.province) or {}).get("site_demand_reference"):
-            result = traffic_preview(**values)
+            result = traffic_preview(**values, competitor_weights=weights, rival_distance=mode)
         else:
+            if weights or mode != "straight":
+                raise ValueError("Competitor scenarios require the traffic model")
             result = preview_site_demand(**values)
         if fallback:
             from .tourism import apply_mix
@@ -1662,7 +1670,8 @@ def province_heatmap(
             resolution_km=resolution_km,
             method=method,
         ))
-        return {**surface, "tourism_sites": catchments(province)}
+        from .visitor_area import map_sites
+        return {**surface, "tourism_sites": map_sites(province, catchments(province))}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

@@ -56,6 +56,11 @@ def catchments(province):
 
 def visitor_mix(province, lat, lon, options):
     sites = catchments(province)
+    rates = {"landmark": .30, "attraction": .10, "local": .05}
+    if options.get("area_mode") and sites:
+        from .visitor_area import area_mix
+        name = canonical_province_name(province)
+        return area_mix(name, sites, lat, lon, options, annual_counts()[name], rates)
     # One catchment per candidate. Overlapping destinations do not stack.
     best = None
     for site in sites:
@@ -69,7 +74,6 @@ def visitor_mix(province, lat, lon, options):
     visitors = annual_counts()[canonical_province_name(province)]
     # Cap allocations across sparse provincial inventories; not a POI headcount.
     # Explicit scenario overrides are site-specific. Default shares sum to <=1.
-    rates = {"landmark": .30, "attraction": .10, "local": .05}
     share = options["area_share"]
     if share is None:
         share = rates[site["tier"]] / max(1., sum(rates[s["tier"]] for s in sites))
