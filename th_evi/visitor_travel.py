@@ -8,6 +8,7 @@ from functools import lru_cache
 from math import exp
 from pathlib import Path
 
+from .site_fleet import site_fleet, site_province
 from .competition import distance_km
 from .phayao_traffic import coop_proxy
 
@@ -50,7 +51,8 @@ def arrival(km, options):
     return remaining, floor + (1-floor) * max(0., min(1., (.55-remaining)/.40))
 
 
-def travel(province, lat, lon, options):
+def travel(province, lat, lon, options, year=2026):
+    province = site_province(province)
     origins, routes, _ = sources()
     coop = province == "พะเยา" and bool(coop_proxy(lat, lon))
     records = []
@@ -60,13 +62,13 @@ def travel(province, lat, lon, options):
             continue
         km = routes[name] if coop else 1.25 * distance_km(lat, lon, float(item["lat"]), float(item["lon"]))
         cars = int(item["cars"])
-        share = int(item["bev"]) / cars
+        share, source = site_fleet(year, name)
         soc, charge = arrival(km, options)
         # Inverse distance gravity proxy, replaceable by observed origin shares.
         weight = (options["origin_weights"].get(name, 0) if options["origin_weights"]
                   else cars / max(50., km)**2)
         if weight:
-            records.append(dict(province=name, weight=weight, km=km, bev_share=share,
+            records.append(dict(province=name, weight=weight, km=km, bev_share=share, fleet_source=source,
                                 arrival_soc=soc, probability=charge))
     total = sum(r["weight"] for r in records)
     if not total:
@@ -76,7 +78,7 @@ def travel(province, lat, lon, options):
     records.sort(key=lambda r: -r["weight"])
     fleet = sum(r["weight"] * r["bev_share"] for r in records)
     def ev_mean(key):
-        return sum(r["weight"]*r["bev_share"]*r[key] for r in records) / fleet
+        return sum(r["weight"]*r["bev_share"]*r[key] for r in records) / fleet if fleet else 0.
     # Entrance/exit detour is additional driving distance for the opposite side.
     mode = options["access_mode"]
     detour = options["detour_km"] if mode == "detour" else None
@@ -90,7 +92,7 @@ def travel(province, lat, lon, options):
         access = .5 + .5 * exp(-detour / options["detour_scale_km"])
     else:
         access = .5
-    return dict(traveller_bev_share=fleet, arrival_soc=ev_mean("arrival_soc"),
+    return dict(fleet_year=year, traveller_bev_share=fleet, arrival_soc=ev_mean("arrival_soc"),
                 charge_rate=ev_mean("probability"), distance_km_mean=ev_mean("km"),
                 origins=records, mapped_route=coop, entrance=mode, extra_km=detour,
                 accessible_fraction=access)

@@ -2,7 +2,7 @@
 from dataclasses import replace
 from math import sqrt
 
-from .adoption import estimate_fleet_ev_share
+from .site_fleet import site_fleet
 from .competition import dc_competition_pressure
 from .location import LocationDemandModel
 from .phayao_traffic import coop_proxy
@@ -63,7 +63,7 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
             # A nearby side street must not inherit the cooperative's flow.
             flow, source = LocationDemandModel(province)._aadt_with_source(lat, lon, kind)
     direction = 1 if source.startswith("doh_passenger_direction") else .5
-    fleet = estimate_fleet_ev_share(year, province)
+    fleet, fleet_source = site_fleet(year, province)
     probability = LocationDemandModel.CHARGE_PROB.get(kind, .05)
     pool = flow * direction * fleet * probability
     rivals = load_competitors_for_province(province, include_nationwide_kml=False)
@@ -86,7 +86,7 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
                          capacity_limited=demand > capacity, choice_share=share))
     return dict(method="traffic_scenario", estimate_available=True, forecast_available=False,
                 assumptions=dict(average_session_kwh=kwh, flow=flow, source=source,
-                                 direction=direction, fleet_share=fleet, probability=probability,
+                                 direction=direction, fleet_share=fleet, fleet_source=fleet_source, probability=probability,
                                  pool=pool, competition=pressure["pressure"]),
                 missing_competitor_evidence=pressure["unknown_station_ids"], scenarios=rows)
 

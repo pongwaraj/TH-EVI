@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from .competition import distance_km
-from .constants import canonical_province_name
+from .site_fleet import site_province as canonical_province_name
 from .poi_policy import poi_rule
 from .visitor_travel import day_types, travel, sources
 from datetime import datetime
@@ -91,7 +91,7 @@ def apply_mix(result, values, options):
     for day in options["festival_dates"]:
         if datetime.strptime("2000-" + day, "%Y-%m-%d").strftime("%m-%d") != day:
             raise ValueError("invalid date")
-    mix.update(travel(province, values["lat"], values["lon"], options))
+    mix.update(travel(province, values["lat"], values["lon"], options, values["year"]))
     periods = day_types(values["year"], options)
     days = sum(p["days"] for p in periods.values())
     a = result["assumptions"]
@@ -109,7 +109,8 @@ def apply_mix(result, values, options):
         # Replace only the baseline contribution already inside the counted flow.
         overlap = min(a["flow"], cars * options["overlap"])
         local = (a["flow"] - overlap) * a["direction"] * a["fleet_share"] * a["probability"]
-        mix.update(overlap_cars=overlap, baseline_pool=a["pool"],
+        mix.update(overlap_cars=overlap, remaining_road_cars=a["flow"] - overlap,
+                   road_pool_after_overlap=local, baseline_pool=a["pool"],
                    pool_delta=local + visitor_pool - a["pool"])
         a["pool"] = local + visitor_pool
     for row, case in zip(result["scenarios"], values["scenarios"]):
@@ -144,6 +145,8 @@ def apply_mix(result, values, options):
             book.update(proposed_station_served=served*kwh, capacity_unserved=(demand-served)*kwh)
             row.update(charging_event_equivalents_per_day=served,
                        unserved_charging_visits_per_day=max(0., demand-served))
+        if not observed:
+            row["unserved_charging_visits_per_day"] = max(0., demand - served)
         row.update(tourism_delta=served - before, tourist_visits=tourist_served,
                    day_types=daily, potential_charging_visits_per_day=demand,
                    estimated_charging_visits_per_day=served, site_served_connector_kwh_per_day=served*kwh,
