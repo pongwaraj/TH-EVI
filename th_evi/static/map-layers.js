@@ -290,7 +290,7 @@
         if (row.access_scope === 'brand_access_unconfirmed') line(t('accessUnknown'));
         line(Number.isFinite(power) && power > 0 ? `${t('power')}: ${power} kW` : t('unknownPower'));
         const guns = Number(row.guns ?? row.capacity);
-        if (Number.isInteger(guns) && guns > 0) line(`${guns} ${t('bays')}`);
+        if (Number.isInteger(guns) && guns > 0) line(`${guns} ${t('bays')}` + (language==='th' ? ' · ตรวจจำนวนที่ใช้พร้อมกันได้อีกครั้ง' : ''));
         if (row.compatible_guns && row.compatible_guns < guns) line(`CCS2: ${row.compatible_guns}`);
         if (row.price_per_kwh) line(`${t('referencePrice')}: ${Number(row.price_per_kwh).toFixed(2)}`);
         if (row.opening_hours && row.opening_hours !== 'unknown') line(row.opening_hours);
@@ -306,6 +306,10 @@
       link(t('maps'), `https://www.google.com/maps/search/?api=1&query=${row.lat},${row.lon}`);
       link(t('street'), `https://www.google.com/maps?layer=c&cbll=${row.lat},${row.lon}&cbp=12,0,0,0,0`);
       try { const url = new URL(row.source_url); if (['https:', 'http:'].includes(url.protocol)) link(t('source'), url.href); } catch (_) {}
+      if (key === 'pois') {
+        if (row.phone && row.shore_m == null) line('โทร ' + row.phone);
+        root.salesActions?.(host, {...row, province, category:labels[row.business_group]?.[language] || row.category});
+      }
       return host;
     }
     function draw(key, data) {
@@ -336,7 +340,7 @@
         let data = !force && state.cache.get(requestedProvince);
         if (!data) {
           const endpoint = key === 'pois' ? 'pois' : 'chargers';
-          const response = await fetch(`/api/${endpoint}?province=${encodeURIComponent(requestedProvince)}`, { signal: controller.signal });
+          const response = await fetch(`/api/${endpoint}?province=${encodeURIComponent(requestedProvince)}&sales=true`, { signal: controller.signal });
           if (!response.ok) throw new Error('Reference layer unavailable');
           const result = await response.json(); data = key === 'pois' ? result.pois : result.stations;
           if (!Array.isArray(data)) throw new Error('Invalid reference layer');

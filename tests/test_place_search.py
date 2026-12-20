@@ -122,3 +122,19 @@ def test_reference_admin_invalidation_clears_search_cache(monkeypatch):
     assert search.aliases.cache_info().currsize == 1
     api._clear_reference_caches()
     assert search.aliases.cache_info().currsize == 0
+
+@pytest.mark.parametrize("query,venue,area,model", [
+    ("ตลาดสดแม่ทองคำ", "ตลาดสด", "เมืองและชุมชน", "ตลาดและชุมชน"),
+    ("Shell ท่าผา", "ปั๊มน้ำมัน", "ระหว่างจังหวัด", "รถเดินทางและลูกค้าในพื้นที่"),
+    ("ภูฟ้าใสคาเฟ่", "คาเฟ่และร้านอาหาร", "ระหว่างจังหวัด", "ลูกค้าร้านและรถแวะพัก"),
+    ("น้ำพุร้อนแม่ขะจาน", "จุดพักรถ", "ระหว่างจังหวัด", "รถแวะพักและนักท่องเที่ยว"),
+])
+def test_advisory_profile(csv_only, query, venue, area, model):
+    profile = search.search_places(query)["results"][0]["profile"]
+    assert (profile["venue"], profile["area"], profile["model"]) == (venue, area, model)
+    assert profile["reason"]
+
+
+def test_cafe_name_does_not_imply_highway():
+    profile = search.recommend({"id": "unknown", "name": "คาเฟ่"}, None)
+    assert profile["area"] == "ยังไม่ระบุ"

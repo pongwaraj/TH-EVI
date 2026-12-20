@@ -275,3 +275,12 @@ def test_online_market_options(tmp_path, monkeypatch, mode):
         assert len([n for n in doc.namelist() if n.startswith("word/media/")]) == 3
     pdf = create_owner_area_analysis_pdf(req).read_bytes()
     assert pdf.startswith(b"%PDF") and pdf.count(b"/Type /Page\n") == 2
+
+def test_phase61_market_control(monkeypatch):
+    from th_evi import spatial, executive_options
+    monkeypatch.setattr(spatial, "_post_json", lambda *args: {"elements": []})
+    req = OwnerAreaReportRequest("ตลาดสดแม่ทองคำ (แม่ต๋ำ)", "Phayao", 19.138918, 99.911340,
+        recommended_spec="120 kW | 2 หัวชาร์จ", option_mode="comparison", comparison_kw=60,
+        dwell_minutes=30, use_order_profile=True)
+    _, choices = executive_options.options(req)
+    assert {c["kw"]: round(c["daily_kwh"] * 30) for c in choices} == {60: 3081, 120: 3807}

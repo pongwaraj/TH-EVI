@@ -71,6 +71,8 @@ from .owner_area_report import (
 )
 from .spatial import analyze_click_location
 from .temporal import analyze_station
+from .sales_catalog import overlay
+from .sales import router as sales_router
 
 
 HERE = Path(__file__).resolve().parent
@@ -82,6 +84,7 @@ app.add_middleware(GZipMiddleware, minimum_size=100_000, compresslevel=4)
 app.include_router(owner_proposal_router)
 app.include_router(executive_router)
 app.include_router(reference_export_router)
+app.include_router(sales_router)
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 logger = logging.getLogger(__name__)
 
@@ -976,6 +979,13 @@ def charging_travel_preview(req: TravelSOCPreviewRequest):
     return {"province": req.province, "province_role": "context_label_only_no_fleet_scaling", **result}
 
 
+@app.post("/api/demand-segments")
+def demand_segments(req: ClickAnalysisRequest):
+    from .demand_segments import preview
+    from .place_search import canonical_province
+    return preview(click_analysis(req.model_copy(update={"province": canonical_province(req.province)})))
+
+
 @app.post("/api/click-analysis")
 def click_analysis(req: ClickAnalysisRequest):
     """Estimate a clicked map point using POI attraction and competitor penalty fields."""
@@ -1156,10 +1166,11 @@ def place_search(q: str = Query(..., min_length=2, max_length=160),
 
 
 @app.get("/api/pois")
-def list_map_pois(province: str = Query("Chiang Mai", min_length=1)):
+def list_map_pois(province: str = Query("Chiang Mai", min_length=1), sales: bool = False):
     """Demand anchors plus display-only business listings."""
     points = []
-    for row in map_pois(province):
+    rows = map_pois(province)
+    for row in (overlay(rows, province, "poi") if sales else rows):
         try:
             lat, lon = float(row["lat"]), float(row["lon"])
         except (KeyError, TypeError, ValueError):
@@ -1172,6 +1183,7 @@ def list_map_pois(province: str = Query("Chiang Mai", min_length=1)):
             "business_group": business_group(row), "district": row.get("district"),
             **({key: row.get(key) for key in (*LEAD_FIELDS, "address", "phone")}
                if row.get("shore_m") is not None else {}),
+            **({"phone": row["phone"]} if sales and row.get("phone") else {}),
             "verification_status": row.get("verification_status"),
             "source_url": row.get("source_url"),
         })
@@ -1179,12 +1191,14 @@ def list_map_pois(province: str = Query("Chiang Mai", min_length=1)):
 
 
 @app.get("/api/chargers")
-def list_chargers(province: str = Query("Chiang Mai", min_length=1)):
+def list_chargers(province: str = Query("Chiang Mai", min_length=1), sales: bool = False):
     """Return existing charger competitors for the selected province."""
     rows = spatial_module.load_competitors_for_province(province)
     from .area_engine import use_pilot
     from .competition import competitor_evidence
     pilot = use_pilot(province)
+    if sales:
+        rows = overlay(rows, province, "station")
     reviewed_lamphun = spatial_module._slug_for_province(province) == "lamphun"
     stations = []
     for row in rows:
@@ -1204,7 +1218,11 @@ def list_chargers(province: str = Query("Chiang Mai", min_length=1)):
             "verification_status": row.get("verification_status"),
             "confidence": row.get("confidence"),
         })
-        if pilot or reviewed_lamphun:
+        if sales and row.get("source_url"):
+            stations[-1]["source_url"] = row["source_url"]
+        if sales and row.get("network") == "PEA VOLTA" and "new" in row:
+            stations[-1]["charging_type"] = row["charging_type"]
+        elif pilot or reviewed_lamphun or (sales and spatial_module._slug_for_province(province)=="chiang_rai" and row.get("power_summary")):
             evidence = competitor_evidence(row)
             stations[-1].update({key: evidence[key] for key in (
                 "max_kw", "guns", "total_site_kw", "access_scope", "charging_type", "power_evidence", "direct_dc_eligible", "source_url",

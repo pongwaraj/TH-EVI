@@ -65,7 +65,7 @@
     }
   };
 
-  function mount({ container, map, bounds, getHeatmap, onNavigate, onPoint, onReport, getProvince = () => '' }) {
+  function mount({ container, map, bounds, getHeatmap, onNavigate, onPoint, onReport, showProfile, getProvince = () => '' }) {
     const doc = container.ownerDocument;
     const strings = () => COPY[doc.documentElement.lang === "en" ? "en" : "th"];
     container.classList.add("coordinate-search");
@@ -206,7 +206,15 @@
         links.append(link);
       }
       box.append(title, coordinates, links);
+      if (showProfile && point.profile) {
+        const info = doc.createElement("div");
+        const {venue, area, model, reason} = point.profile;
+        info.textContent = `${venue} · ${area}\nโมเดลที่แนะนำ — ${model}\n${reason}\nรายงานยังใช้สูตรเดิม`;
+        info.style.whiteSpace = "pre-line";
+        box.append(info);
+      }
       if (onReport) {
+        root.salesActions?.(box, point);
         const button = doc.createElement("button");
         button.type = "button";
         button.textContent = "สร้างรายงานจากหมุดนี้";

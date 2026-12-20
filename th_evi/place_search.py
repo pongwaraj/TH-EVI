@@ -11,6 +11,7 @@ from time import monotonic
 import unicodedata
 
 from . import spatial
+from .site_profile import recommend
 from .db import CandidateSite, ChargerCompetitor, POIReference, ReferenceDatasetRelease, get_session_factory
 
 
@@ -63,6 +64,12 @@ def csv_catalog() -> list[dict]:
             rows.extend(dict(row, kind='competitor', record_id=row.get('station_id'),
                              province=canonical_province(row.get('province', '')))
                         for row in csv.DictReader(source))
+    from .sales_catalog import catalog
+    inventory, stations = catalog()
+    for row in inventory:
+        if row["kind"] != "metadata":
+            rows.append(dict(row, kind="poi" if row["kind"] == "poi" else "competitor", record_id=row["ref"]))
+    rows.extend(dict(r, kind="competitor", record_id=r["station_id"]) for r in stations if r["new"])
     return rows
 
 
@@ -109,7 +116,11 @@ def reference_catalog() -> tuple[list[dict], bool]:
                                          (ChargerCompetitor, 'competitor', 'station_id')):
                     fields = [getattr(model, field) for field in
                               (key, 'province', 'district', 'name', 'lat', 'lon', 'active')]
-                    db_rows.extend(dict(zip(('record_id', 'province', 'district', 'name', 'lat', 'lon', 'active'), row),
+                    keys = ['record_id', 'province', 'district', 'name', 'lat', 'lon', 'active']
+                    if kind == 'poi':
+                        fields.append(model.category)
+                        keys.append('category')
+                    db_rows.extend(dict(zip(keys, row),
                                         kind=kind) for row in session.query(*fields).all())
         except Exception:
             logger.warning('Place search reference database unavailable; using CSV fallback')
@@ -161,6 +172,9 @@ def search_places(query: str, province: str = '', limit: int = 8) -> dict:
         result = {'id': f"{canonical}/{row['kind']}/{row['record_id']}", 'name': name,
                   'province': canonical, 'province_th': province_th, 'district': row.get('district') or '',
                   'lat': float(row['lat']), 'lon': float(row['lon']), 'kind': row['kind'], 'source': 'th_evi'}
+        if row.get('ref', '').startswith('north_'):
+            result.update(phone=row.get('phone',''), source_url=row.get('source_url',''), category=row.get('category',''))
+        result['profile'] = recommend(result, row.get('category'))
         ranked.append((score, name, result))
     ranked.sort(key=lambda item: (item[0], item[1], item[2]['id']))
     results, seen = [], set()

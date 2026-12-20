@@ -166,6 +166,9 @@ def export_reference(province: str = Query(..., min_length=1, max_length=120),
     public_rows, public_status = search_openmap(south, north, west, east)
     public_count = 0
     counts = {"POI": 0, "สถานีชาร์จ": 0}
+    from .sales_catalog import overlay
+    poi_rows = overlay(poi_rows, province, "poi")
+    station_rows = overlay(station_rows, province, "station")
     public_pois, public_stations = split_public(public_rows, poi_rows, station_rows)
     for kind, rows in [('POI', [*poi_rows, *public_pois]),
                        ('สถานีชาร์จ', [*station_rows, *public_stations])]:

@@ -63,6 +63,11 @@ function renderShortlist() {
     };
     check.disabled = remove.disabled = sendingPoints;
     row.prepend(check);
+    if (item.origin) {
+      const lead = teamElement("button","Lead","sales-mini");
+      lead.onclick = () => window.startLead(item.origin);
+      row.append(lead);
+    }
     row.append(remove);
     root.append(row);
   }
@@ -83,7 +88,7 @@ function planningSnapshot(point) {
 }
 
 function addToShortlist(point) {
-  const item = planningSnapshot(point);
+  const item = point.origin ? point : planningSnapshot(point);
   let message = "บันทึกลง Shortlist แล้ว";
   if (shortlist.some(entry => entry.key === item.key)) message = "จุดนี้อยู่ใน Shortlist แล้ว";
   else if (shortlist.length >= 20) message = "ครบ 20 จุดแล้ว กรุณาลบจุดที่ไม่ใช้ก่อนเพิ่มจุดใหม่";
@@ -209,6 +214,7 @@ function renderTeamShortlist() {
 }
 
 async function loadTeamShortlist() {
+  window.refreshSales?.();
   const province = $("province").value;
   const request = ++teamRequest;
   if (province !== teamProvince) {

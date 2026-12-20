@@ -11,11 +11,11 @@
 <script src="/static/heat-cells.js"></script>
 <script src="/static/traffic.js"></script>
 <script src="/static/heat-coverage.js"></script>
-<script src="/static/map-coordinates.js?v=51"></script>
+<script src="/static/map-coordinates.js?v=63"></script>
 <link rel="stylesheet" href="/static/site-forecast.css">
 <script src="/static/site-forecast.js"></script>
 <link rel="stylesheet" href="/static/map-layers.css">
-<script src="/static/map-layers.js"></script>
+<script src="/static/map-layers.js?v=63"></script>
 <script src="/static/reference-export.js"></script>
 <link rel="stylesheet" href="/static/owner-proposal.css">
 <script defer src="/static/owner-proposal.js"></script>
@@ -221,6 +221,17 @@ button:disabled { opacity:.5; cursor:default }
 #send-result,#team-state { margin-top:8px; color:var(--ink) }
 .team-pin { background:var(--pin); border:2px solid white; border-radius:50% 50% 50% 0; transform:rotate(-45deg); width:24px; height:24px; box-shadow:0 1px 5px #172e4899 }
 .team-pin::before { content:""; position:absolute; inset:6px; background:white; border-radius:50% }
+#sales-dialog {width:min(490px,94vw);max-height:90vh;overflow:auto;border:0;border-radius:16px;color:#143759;padding:22px}
+#sales-dialog::backdrop{background:#14375988}
+#sales-dialog form,#sales-panel{display:grid;gap:10px}
+#sales-dialog label{display:grid;gap:3px;font-size:13px}
+#sales-dialog textarea{width:100%;min-height:80px}
+#sales-panel button,#sales-dialog button,.sales-mini{cursor:pointer;border:1px solid #bdd1df;border-radius:8px;background:white;color:#174876;padding:8px;font-weight:600}
+#sales-panel .primary,#sales-dialog .primary,.sales-mini.primary{background:#08675e;color:white}
+#sales-list{max-height:265px;overflow:auto;display:grid;gap:4px}
+#sales-list button{text-align:left}
+#sales-panel [hidden]{display:none}
+#sales-history{white-space:pre-line;font-size:13px;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
@@ -306,9 +317,21 @@ button:disabled { opacity:.5; cursor:default }
       <button class="btn btn-primary" id="load-btn" type="button">โหลด Heat Map</button>
       <button class="btn btn-ghost" id="reset-btn" type="button">รีเซ็ตมุมมอง</button>
     </div>
+    <p id="score-guide" class="note">สีเข้มแสดงพื้นที่ที่ได้คะแนนสูงในแผนที่นี้ ใช้เปรียบเทียบภายในจังหวัดเดียวกันที่ความละเอียดเดียวกัน</p>
     <div id="status" class="status">พร้อมใช้งาน</div>
   </section>
 
+  <section id="sales-panel" class="section">
+    <h2>Lead ทีมขาย <span id="sales-count"></span></h2>
+    <div id="sales-auth"><input id="sales-key" type="password" placeholder="รหัสทีมขาย" autocomplete="off"><button id="sales-login" class="primary">เข้าใช้งาน Lead</button></div>
+    <div id="sales-tools" hidden>
+      <input id="sales-filter" placeholder="ค้นหาชื่อ อำเภอ หรือผู้รับผิดชอบ">
+      <select id="sales-stage"><option value="">ทุกสถานะการขาย</option></select>
+      <button id="sales-reload">โหลดใหม่</button> <button id="sales-export">ดาวน์โหลด CSV</button> <button id="sales-exit">ออก</button>
+      <div id="sales-list"></div>
+    </div>
+    <div role="status" id="sales-msg"></div>
+  </section>
   <section class="section"><div id="site-forecast-settings"></div></section>
 
   <section class="section">
@@ -498,6 +521,7 @@ button:disabled { opacity:.5; cursor:default }
       </div>
       <section id="pin-options" hidden>
         <div id="pin-model" class="note"></div>
+        <div id="pin-segments" class="note" role="status"></div>
         <label>รูปแบบรายงาน<select id="pin-mode"></select></label>
         <label>ขนาดตู้หลัก<select id="pin-spec"></select></label>
         <label id="pin-other" hidden>ขนาดที่นำมาเทียบ (kW)<select id="pin-compare"></select></label>
@@ -654,6 +678,7 @@ const coordinateSearch = MapCoordinates.mount({
   container: $("coordinate-search"), map, bounds: THAILAND_BOUNDS,
   getHeatmap: coordinateHeatmapData,
   onReport: reportFromPin,
+  showProfile: true,
   getProvince: apiProvinceValue,
   onNavigate: async point => {
     if (point.province || point.source === 'maptiler') {
@@ -972,7 +997,7 @@ function setReportChooserTemplate(template) {
   });
 }
 
-function reportFromPin(pin) {
+function cellAtPin(pin) {
   const data = coordinateHeatmapData();
   const location = [pin.lat, pin.lon];
   const cell = data?.points.find(row => {
@@ -981,6 +1006,12 @@ function reportFromPin(pin) {
     if (row.land_polygons) return HeatCells.contains(row.land_polygons, ...location);
     return style.fragments.some(bounds => L.latLngBounds(bounds).contains(location));
   });
+  return cell;
+}
+function reportFromPin(pin) {
+  const data = coordinateHeatmapData();
+  const location = [pin.lat,pin.lon];
+  const cell = cellAtPin(pin);
   if (!cell || cell.forecast_available === false) {
     alert("ยังประเมินหมุดนี้ไม่ได้ กรุณาตรวจจังหวัดและพื้นที่ครอบคลุมของ Heat Map");
     return;
@@ -990,10 +1021,37 @@ function reportFromPin(pin) {
   $("pin-mode").value = fresh ? "single" : "standard";
   $("pin-spec").value = fresh ? "120 kW | 2 หัวชาร์จ" : "auto";
   $("pin-compare").value = "60";
-  $("pin-model").textContent = (fresh ? "แนะนำรายงานตลาดสดตามชื่อสถานที่" : "แนะนำรายงานทั่วไป") +
+  const profile = pin.profile;
+  const summary = profile
+    ? `${profile.venue} · ${profile.area} · แนะนำโมเดล${profile.model} (${profile.reason}) · ใช้สูตรเดิมตามรูปแบบรายงานที่เลือก`
+    : (fresh ? "แนะนำรายงานตลาดสดตามชื่อสถานที่" : "แนะนำรายงานทั่วไป");
+  $("pin-model").textContent = summary +
     " · " + metricLabel() + " " + fmt(pointMetricValue(cell)) +
     (cell.daily_kwh != null && !cell.corridor ? " · พลังงานระดับพื้นที่ " + fmt(cell.daily_kwh) + " kWh/วัน" : "");
-  openReportChooser({...cell, lat: pin.lat, lon: pin.lon, pinName:name, pois:[name]});
+  const selected = {...cell, lat: pin.lat, lon: pin.lon, pinName:name, pois:[name]};
+  openReportChooser(selected);
+  showDemandSegments(selected, data.year);
+}
+
+async function showDemandSegments(point, year) {
+  const box = $("pin-segments");
+  box.textContent = "";
+  if ($("scope").value !== "urban") return;
+  box.textContent = "กำลังตรวจฐานความต้องการชาร์จ…";
+  try {
+    const response = await fetch("/api/demand-segments", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({lat:point.lat, lon:point.lon, province:apiProvinceValue(), year})
+    });
+    if (!response.ok) throw new Error();
+    const r = await response.json();
+    if (reportSelectionPoint !== point) return;
+    box.textContent = r
+      ? `ประมาณการทดลองปี ${r.year} ก่อนแบ่งให้คู่แข่ง (ครั้ง/วัน) จาก ${r.before} เป็น ${r.after} · ท้องถิ่น ${r.local} · ตั้งใจมาสถานที่ ${r.destination} · เดินทางผ่าน ${r.through} · สัดส่วนสมมติ ยังไม่ใช้ในใบเสนอราคา`
+      : "ยังไม่มีข้อมูลสำหรับแยกกลุ่มที่หมุดนี้";
+  } catch {
+    if (reportSelectionPoint === point) box.textContent = "โหลดประมาณการแยกกลุ่มไม่ได้";
+  }
 }
 
 for (const [dest, source] of [["pin-mode","option-mode"], ["pin-spec","report-spec"], ["pin-compare","compare-kw"]]) {
@@ -1204,6 +1262,7 @@ async function loadHeatmap() {
     HeatCells.describeScale(data);
     showTraffic(Boolean(data.metadata?.traffic));
     latestHeatmapData = data;
+    $("score-guide").textContent = (metricLabel().includes("%") ? "คะแนน % คือสัดส่วนในพื้นที่ที่คัดกรอง" : "Demand คือคะแนนความต้องการ ส่วน Net Opportunity คิดผลจากคู่แข่งแล้ว") + " · ใช้เทียบภายในจังหวัดและความละเอียดเดียวกัน คะแนนไม่ใช่จำนวนรถเข้าชาร์จ ห้ามเทียบข้ามจังหวัด";
     showPhayaoRoads(data.province, requestId).catch(console.warn);
     (data.points || []).forEach(point => attachCell(point, data));
     if (!heatmapLayer.getLayers().length) throw new Error("ไม่มีพื้นที่สีสำหรับตัวเลือกนี้ กรุณาลองเปลี่ยนมุมมองหรือความละเอียด");
@@ -1318,7 +1377,22 @@ document.querySelectorAll("[data-template-card]").forEach(node => {
   node.addEventListener("click", () => setReportChooserTemplate(node.dataset.templateCard));
 });
 </script>
-<script src="/static/team-shortlist.js"></script>
+<dialog id="sales-dialog"><form id="sales-form">
+    <h2 id="sales-title"></h2><small id="sales-location"></small>
+    <label>ชื่อกิจการ<input name="name" required maxlength="180"></label>
+    <div class="control-grid"><label>ประเภทธุรกิจ<input name="category" maxlength="120"></label><label>อำเภอ<input name="district" maxlength="120"></label></div>
+    <label>ที่อยู่<input name="address" maxlength="400"></label>
+    <div class="control-grid"><label>ผู้ติดต่อ<input name="contact" maxlength="140"></label><label>โทรศัพท์<input name="phone" maxlength="100"></label></div>
+    <label>ผู้รับผิดชอบ<input name="owner" required maxlength="120"></label>
+    <div class="control-grid"><label>สถานะการขาย<select name="stage"></select></label><label>ความสนใจ<select name="interest"><option>ยังไม่ระบุ</option><option>AC</option><option>DC</option><option>AC/DC</option></select></label></div>
+    <label>ติดตามครั้งถัดไป<input type="date" name="follow"></label>
+    <label>ผลการติดต่อ<textarea name="note" maxlength="2000"></textarea></label>
+    <details><summary>ประวัติการติดตาม</summary><div id="sales-history"></div></details>
+    <div id="sales-error" role="alert"></div>
+    <button class="primary" id="sales-save">บันทึก Lead</button><button type="button" id="sales-cancel">ยกเลิก</button>
+  </form></dialog>
+<script src="/static/team-shortlist.js?v=63"></script>
+<script src="/static/sales.js?v=63"></script>
 <script>
 renderProvinceOptions();
 mapLayers.setProvince(apiProvinceValue());
