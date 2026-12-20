@@ -138,6 +138,14 @@
       if (request.station.operating_hours < 24) container.querySelector('[data-sf-spec]').textContent += ` | สมมติลูกค้าอยู่ในเวลาเปิด ${Math.round(request.station.demand_in_open_hours_share * 100)}%`;
       container.querySelector('[data-sf-energy]').textContent = `${Math.round(row.site_served_connector_kwh_per_day).toLocaleString('th-TH')} kWh/วัน | เฉลี่ย ${result.assumptions.average_session_kwh} kWh/ครั้ง`;
       container.querySelector('[data-sf-limit]').textContent = row.capacity_limited ? 'จำนวนที่ให้บริการถูกจำกัดด้วยกำลังไฟและช่องจอด' : 'อ้างอิงการใช้งานสถานีจริงและแบบจำลองส่วนแบ่งลูกค้า';
+      const adjusted = window.THEVICalibration(result.calibration, request.station.total_site_kw);
+      if (adjusted) {
+        const comparison = document.createElement('div');
+        comparison.className = 'sf-detail';
+        comparison.dataset.calibrated = adjusted.sessions;
+        comparison.textContent = adjusted.text;
+        container.append(comparison);
+      }
       if (result.missing_competitor_evidence?.length) {
         const note = document.createElement('div'); note.className = 'sf-detail sf-warning';
         note.textContent = 'ข้อมูลคู่แข่งบางแห่งยังไม่ครบ ผลประเมินอาจเปลี่ยนได้'; container.append(note);

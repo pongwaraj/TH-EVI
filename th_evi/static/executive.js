@@ -147,7 +147,8 @@ function reviewReport() {
   $("review-customer").textContent = [meta.customer && "เสนอ " + meta.customer,
     meta.quotation && "ใบเสนอราคา " + meta.quotation, meta.contact && "ผู้ประสานงาน " + meta.contact]
     .filter(Boolean).join("  ·  ") || "รายงานทั่วไป ไม่ระบุผู้รับหรือเลขที่ใบเสนอราคา";
-  const basis = Number(input.demand) === result.net ? "ใช้ค่าประเมิน" : "ใช้เป้าหมายที่กำหนดเอง";
+  const basis = Number(input.demand) === calibratedPlan()?.sessions ? "ใช้ค่าปรับเทียบจาก 3 สถานี" :
+    Number(input.demand) === result.net ? "ใช้ค่าประเมิน" : "ใช้เป้าหมายที่กำหนดเอง";
   $("review-plan").textContent = [basis + " " + fmt(input.demand) + " คัน/วัน",
     "ยอดที่ใช้คำนวณปีแรก " + projection.rows[0][1] + " คัน/วัน",
     input.kw + " kW × " + input.cabinets + " ตู้ " + projection.bays + " ช่องจอด",
@@ -175,6 +176,7 @@ function resetPreview() {
 function invalidate(keepSurface=false) {
   analysisId++;
   point = result = null;
+  $("calibration").hidden = true;
   $("jd-project").hidden = true;
   clearAccess();
   $("traffic-panel").hidden = true;
@@ -212,7 +214,14 @@ function plan() {
   return values;
 }
 
+function calibratedPlan() {
+  return window.THEVICalibration(result?.calibration, Number(fields.kw.value) * Number(fields.cabinets.value));
+}
+
 function preview() {
+  const adjusted = calibratedPlan();
+  $("calibration").hidden = !adjusted;
+  $("calibration-note").textContent = adjusted?.text || "";
   clearTimeout(timer);
   resetPreview();
   if (!point) return;
@@ -547,6 +556,13 @@ async function init() {
     preview();
   };
   form.onsubmit = e => e.preventDefault();
+  $("use-calibration").onclick = () => {
+    const adjusted = calibratedPlan();
+    if (adjusted) {
+      fields.demand.value = adjusted.sessions;
+      preview();
+    }
+  };
   $("apply").onclick = () => projection && useSpec(projection.recommendation);
   $("reset").onclick = () => {
     if (!result) return;

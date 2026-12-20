@@ -329,6 +329,12 @@ def preview_site_demand(*, province, lat, lon, year, station, average_session_kw
         kernel_radius_km=kernel_radius_km, outside_option_weight=outside_option_weight,
         scenarios=scenarios,
     )
+    if canonical == "เชียงใหม่" and year == 2026 and station.operating_hours == 24:
+        from .demand_calibration import curve
+        from .spatial import analyze_click_location
+        point = analyze_click_location(lat, lon, "Chiang Mai", year=year, method="legacy")
+        if point["eligibility_status"] != "rejected":
+            result["calibration"] = curve("Chiang Mai", year, point["net_sessions_per_day"])
     result.update(province=canonical, lat=lat, lon=lon, year=year, heatmap_changed=False,
                   session_energy_basis=session_energy,
                   public_access_assumed=True, daily_demand_holdout=validation,

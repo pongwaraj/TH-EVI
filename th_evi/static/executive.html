@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="/static/map-layers.css">
 <script defer src="/static/map-layers.js"></script>
 <script defer src="/static/reference-export.js"></script>
+<script defer src="/static/demand-calibration.js"></script>
 <script defer src="/static/executive.js"></script>
 </head>
 <body>
@@ -102,6 +103,10 @@
           <label>กำลังต่อตู้ (kW)<input type="number" name="kw" min="10" max="1000" required></label>
           <label>จำนวนตู้ DC<input type="number" name="cabinets" min="1" max="12" required></label>
           <label>ช่องจอดต่อตู้<input type="number" name="bays_per_unit" min="1" max="12" required></label>
+        </div>
+        <div id="calibration" hidden>
+          <p id="calibration-note" aria-live="polite"></p>
+          <button type="button" class="link" id="use-calibration">ใช้ค่าปรับเทียบเป็นเป้าปีแรก</button>
         </div>
         <div id="spec">—</div>
         <details id="supply">

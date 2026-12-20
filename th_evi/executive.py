@@ -215,7 +215,8 @@ def analyze(loc: Location):
         jd = json.loads(source.read_text(encoding="utf8"))
         if spatial.km_between(loc.lat, loc.lon, jd["latitude"], jd["longitude"]) <= jd["match_radius_km"]:
             project = jd
-    return dict(planned_project=project, province=province, thai=THAI[province], year=year, net=net,
+    from .demand_calibration import curve
+    return dict(calibration=curve(province, year, net), planned_project=project, province=province, thai=THAI[province], year=year, net=net,
                 gross=result["gross_area_demand_sessions"], penalty=result["competitor_penalty_sessions"],
                 status=result["eligibility_status"], pois=sorted(pois, key=lambda p: p["distance_km"]),
                 screening=screening, traffic=traffic, traffic_note=traffic_note,
