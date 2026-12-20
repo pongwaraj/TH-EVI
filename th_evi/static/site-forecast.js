@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
   const storageKey = 'th-evi.site-visit-assumptions.v1';
-  const defaults = { enabled: true, power: 120, cabinets: 1, bays: 2, hours: 24,
+  const defaults = { areaShare: 10, carShare: 70, occupancy: 2.5, touristCharge: 20, enabled: true, power: 120, cabinets: 1, bays: 2, hours: 24,
     availability: 97, activeKw: 60, overhead: 5, sessionKwh: 30, acPower: 7, acMinutes: 60, acCars: "", radius: 3,
     outside: 1, access: 1, openShare: 100, publicAccess: true };
   let settings = { ...defaults }, active = null;
@@ -34,6 +34,16 @@
         ${input('outside','น้ำหนักทางเลือกอื่น (1 = มาตรฐาน)','number','min="0.1" max="100" step="0.1"')}
         ${input('openShare','สัดส่วนดีมานด์ในเวลาเปิด (%)','number','min="0" max="100" step="1"')}
       </div><label class="sf-toggle" style="margin-top:10px"><input data-sf="publicAccess" type="checkbox">เปิดให้บุคคลทั่วไปเข้าชาร์จ</label></details>
+      <details><summary>นักท่องเที่ยวเฉลี่ยตลอดปี</summary>
+        <div class="sf-detail">เฉพาะวงเส้นประสีเขียวของแหล่งท่องเที่ยว ใช้ยอดทั้งปีรวมวันหยุดและเทศกาล ไม่บวกจำนวนรถซ้ำกับ AADT</div>
+        <div class="sf-grid">
+          ${input('areaShare','ส่วนแบ่งผู้เยี่ยมเยือนจังหวัดต่อแหล่ง (%)','number','min="0" max="100" step="1"')}
+          ${input('carShare','เดินทางด้วยรถยนต์ (%)','number','min="0" max="100" step="1"')}
+          ${input('occupancy','จำนวนคนต่อรถ','number','min="1" max="12" step="0.1"')}
+          ${input('touristCharge','โอกาสชาร์จของรถ EV นักท่องเที่ยว (%)','number','min="0" max="100" step="1"')}
+        </div>
+        <div class="sf-detail">ค่าจำลองสำหรับโมเดลจราจร ลดน้ำหนักตามระยะทางและเลือกเพียงแหล่งเดียวเมื่อวงซ้อนกัน</div>
+      </details>
       <details><summary>คำนวณ AC แยกจาก DC</summary>
         <div class="sf-grid">
           ${input('acPower','กำลังรับจริง (kW)','number','min="0.1" max="43" step="0.1"')}
@@ -93,6 +103,8 @@
     if (activeKw > power) throw new Error('กำลังชาร์จเฉลี่ยต่อคันต้องไม่เกินกำลังต่อตู้');
     const hours = number('hours', 1, 24);
     return { allow_traffic_scenario: true, province: context.province, lat: context.lat, lon: context.lon, year: context.year,
+      tourism: {area_share: number('areaShare', 0, 100)/100, car_share: number('carShare', 0, 100)/100,
+        occupancy: number('occupancy', 1, 12), charge_probability: number('touristCharge', 0, 100)/100},
       station: { guns: number('bays', 1, 40, true), total_site_kw: power * cabinets,
         max_kw_per_gun: power, operating_hours: hours,
         availability: number('availability', 1, 100) / 100, mean_active_kw: activeKw,
@@ -155,7 +167,7 @@
       const visits = row.estimated_charging_visits_per_day;
       container.innerHTML = '<div>รถเข้าชาร์จโดยประมาณ</div><div class="sf-number"><strong data-sf-visits></strong><span>คัน/วัน</span></div><div class="sf-detail" data-sf-spec></div><div class="sf-detail" data-sf-energy></div><div class="sf-detail sf-warning" data-sf-limit></div><div class="sf-detail">ยังไม่ยืนยันความแม่นยำรายทำเล รถคันเดิมที่กลับมาชาร์จจะนับอีกครั้ง</div>';
       container.querySelector('[data-sf-visits]').textContent = visits > 0 && visits < 0.05
-        ? '< 0.1' : visits.toLocaleString('th-TH', {maximumFractionDigits: 1});
+        ? '< 0.1' : visits.toLocaleString('th-TH', {maximumFractionDigits: result.assumptions.tourism && result.method === 'traffic_scenario' ? 2 : 1});
       container.querySelector('[data-sf-spec]').textContent = `${request.station.max_kw_per_gun} kW × ${settings.cabinets} ตู้ | ${request.station.guns} ช่องจอด | ${request.station.operating_hours} ชม./วัน`;
       if (request.station.operating_hours < 24) container.querySelector('[data-sf-spec]').textContent += ` | สมมติลูกค้าอยู่ในเวลาเปิด ${Math.round(request.station.demand_in_open_hours_share * 100)}%`;
       container.querySelector('[data-sf-energy]').textContent = `${row.site_served_connector_kwh_per_day.toLocaleString('th-TH', {maximumFractionDigits: 1})} kWh/วัน | เฉลี่ย ${result.assumptions.average_session_kwh} kWh/ครั้ง`;
@@ -170,10 +182,20 @@
         const a = result.assumptions;
         const source = a.source === 'doh_2568_passenger_1301' ? 'รถยนต์นั่ง ทล.1 กม.836+967 ปี 2568'
           : a.source === 'location_type_default' ? 'ค่าจราจรสมมติตามประเภทพื้นที่' : 'จราจรอ้างอิงของแนวถนน';
-        container.querySelector('[data-sf-limit]').textContent = 'กรณีจำลองรถผ่านทางเท่านั้น ไม่รวมลูกค้าประจำ';
+        container.querySelector('[data-sf-limit]').textContent = 'กรณีจำลองจากจราจร ไม่รวมลูกค้าประจำนอกเส้นทาง';
         detail(`${source} ${a.flow.toLocaleString('th-TH')} คัน/วัน · ฝั่งเข้าถึง ${a.direction*100}%`);
         detail(`สัดส่วนรถไฟฟ้าในแบบจำลอง ${(a.fleet_share*100).toFixed(2)}% · โอกาสชาร์จ ${(a.probability*100).toFixed(1)}%`);
         detail(`ต้องการชาร์จ ${a.pool.toFixed(1)} คัน/วัน · ส่วนแบ่งจำลอง ${(row.choice_share*100).toFixed(1)}% ก่อนหักเวลาปิดและความพร้อม`);
+      }
+      const mix = result.assumptions.tourism;
+      if (mix) {
+        detail(`แหล่งท่องเที่ยว · ${mix.name} ห่าง ${mix.distance_km.toFixed(2)} กม. ในรัศมี ${mix.radius_km} กม.`);
+        detail(`ผู้เยี่ยมเยือนทั้งจังหวัด ปี ${mix.year_be} เฉลี่ย ${Math.round(mix.annual_visitors/365).toLocaleString('th-TH')} คน/วัน รวมเทศกาล`);
+        if (mix.observed_reference) detail('ใช้ยอดจากสถานีอ้างอิงที่รวมผู้เดินทางแล้ว จึงไม่บวกยอดท่องเที่ยวซ้ำ');
+        else {
+          detail(`ส่วนแบ่งก่อนลดตามระยะ ${(100*mix.allocated_share).toFixed(1)}% · รถท่องเที่ยวฝั่งเข้าถึง ${mix.accessible_cars.toFixed(1)} คัน/วัน`);
+          detail(`รถท่องเที่ยวที่เข้าชาร์จ ${row.tourist_visits.toFixed(3)} คัน/วัน รวมในยอดแล้ว · ผลสุทธิ ${row.tourism_delta > 0 ? '+' : ''}${row.tourism_delta.toFixed(3)} คัน/วัน`);
+        }
       }
       if ('wait_minutes' in row) {
         const minutes = n => n < 1 ? 'ต่ำกว่า 1' : n.toFixed(1);
@@ -222,5 +244,12 @@
     }
   }
 
-  root.THEVISiteForecast = { mountSettings, renderInto, enabled: () => Boolean(settings.enabled), payload };
+  function showTourism(layer, data) {
+    for (const site of data.tourism_sites || []) {
+      L.circle([site.lat, site.lon], {radius: site.radius_km * 1000, color: '#00785c',
+        dashArray: '6 5', weight: 2, fill: false, interactive: false}).addTo(layer);
+    }
+  }
+
+  root.THEVISiteForecast = { showTourism, mountSettings, renderInto, enabled: () => Boolean(settings.enabled), payload };
 })(window);

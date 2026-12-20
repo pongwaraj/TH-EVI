@@ -2108,6 +2108,7 @@ async function loadHeatMap() {
     } else {
       drawGridHeat(data);
     }
+    THEVISiteForecast.showTourism(heatmapLayer, data);
     if (mode === "district") addDistrictSummaryMarkers(data);
 
     if (!data.point_count) {

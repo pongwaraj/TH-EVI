@@ -1,6 +1,6 @@
 poi_id,name,category,lat,lon,source,confidence,notes
 phayao_city_center,Phayao city center,city_center,19.1665,99.9010,public city context + seed coordinate,medium,"City-level coordinate anchor for first-pass screening."
-kwan_phayao_lakefront,Kwan Phayao lakefront,recreation,19.1700,99.9000,public lake/tourism context + seed coordinate,medium,"Primary tourism and leisure anchor in Mueang Phayao."
+kwan_phayao_lakefront,Kwan Phayao lakefront,tourism,19.1700,99.9000,public lake/tourism context + seed coordinate,medium,"Primary tourism and leisure anchor in Mueang Phayao."
 tops_plaza_phayao,Tops Plaza Phayao,lifestyle,19.1865827,99.8935929,OpenStreetMap way 1030605852,medium_high,"Mall building centroid from https://www.openstreetmap.org/way/1030605852; entrance and activities should be checked. Existing EV charging at the mall is modeled separately. Reviewed 2026-11-03."
 lotus_phayao,Lotus's Phayao,supermarket,19.1831966,99.8972135,OpenStreetMap way 279274440 v8,medium_high,Tha Wang Thong retail building centroid https://www.openstreetmap.org/way/279274440 reviewed 2026-12-15. Site cross-check https://www.plugshare.com/location/584272 (parking pin). Retail POI only.
 phayao_bus_terminal,Phayao Bus Terminal,transport,19.1727424,99.8982347,OpenStreetMap way 534387041,medium_high,"Bus terminal polygon centroid from https://www.openstreetmap.org/way/534387041; taxi and bus trips are not measured EV charging demand. Reviewed 2026-11-03."

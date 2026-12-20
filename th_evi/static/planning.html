@@ -1221,6 +1221,7 @@ async function loadHeatmap() {
     showPhayaoRoads(data.province, requestId).catch(console.warn);
     (data.points || []).forEach(point => attachCell(point, data));
     if (!heatmapLayer.getLayers().length) throw new Error("ไม่มีพื้นที่สีสำหรับตัวเลือกนี้ กรุณาลองเปลี่ยนมุมมองหรือความละเอียด");
+    THEVISiteForecast.showTourism(heatmapLayer, data);
     renderDistrictList(data);
     if (mode === "district") drawDistrictSummaries(data);
     if (data.bounds && !coordinateSearch.getTarget()) {

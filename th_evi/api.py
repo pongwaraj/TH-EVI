@@ -167,7 +167,16 @@ class SiteTransferScenarioInput(BaseModel):
     market_multiplier: float = Field(..., ge=0, le=3, allow_inf_nan=False)
 
 
+class VisitorOptions(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    area_share: float = Field(.10, ge=0, le=1)
+    car_share: float = Field(.70, ge=0, le=1)
+    occupancy: float = Field(2.5, ge=1, le=12)
+    charge_probability: float = Field(.20, ge=0, le=1)
+
+
 class SiteDemandPreviewRequest(BaseModel):
+    tourism: VisitorOptions = Field(default_factory=VisitorOptions)
     model_config = ConfigDict(extra="forbid")
 
     province: str = Field(..., min_length=1, max_length=120)
@@ -905,11 +914,15 @@ def charging_site_preview(req: SiteDemandPreviewRequest):
         from .traffic_preview import traffic_preview, with_wait
         from .charging_profiles import profile_for_province
         fallback = values.pop("allow_traffic_scenario")
+        tourism = values.pop("tourism")
         if fallback and not (profile_for_province(req.province) or {}).get("site_demand_reference"):
             result = traffic_preview(**values)
         else:
             result = preview_site_demand(**values)
-        return with_wait(result, values["station"]) if fallback else result
+        if fallback:
+            from .tourism import apply_mix
+            return with_wait(apply_mix(result, values, tourism), values["station"])
+        return result
     except (KeyError, TypeError, ValueError, OverflowError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -1612,7 +1625,8 @@ def province_heatmap(
     """Return province heat-map points clipped to urban activity fields."""
     try:
         from .area_engine import heatmap_transport
-        return heatmap_transport(generate_province_heatmap(
+        from .tourism import catchments
+        surface = heatmap_transport(generate_province_heatmap(
             province=province,
             year=year,
             scenario=scenario,
@@ -1620,6 +1634,7 @@ def province_heatmap(
             resolution_km=resolution_km,
             method=method,
         ))
+        return {**surface, "tourism_sites": catchments(province)}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
