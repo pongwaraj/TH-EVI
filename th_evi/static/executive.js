@@ -8,6 +8,7 @@ const tiles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", 
   attribution:"© OpenStreetMap contributors", crossOrigin:"anonymous", noWrap:true
 }).addTo(map);
 const heat = L.featureGroup().addTo(map);
+const executiveLayers = THEVIMapLayers.mount({map, heatLayers:[heat], poiLayer:L.layerGroup(), competitorLayer:L.layerGroup()});
 ReferenceExport.mount(map, () => $("province").value);
 const pin = L.circleMarker(map.getCenter(), {radius:8, fillColor:"#167cc1", color:"white",
   weight:3, fillOpacity:1, interactive:false});
@@ -102,6 +103,7 @@ function message(text, error=false, id="message") {
 }
 
 function checkCoverage() {
+  executiveLayers.setProvince($("province").value);
   const choice = $("province").selectedOptions[0];
   const missing = HeatCoverage.unavailable(choice.value);
   $("coverage-note").hidden = !missing;

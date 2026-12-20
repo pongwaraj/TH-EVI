@@ -14,7 +14,7 @@ import mapbox_vector_tile
 ZOOM = 14
 SIDE = 1 << ZOOM
 MAX_TILES = 16
-CLASSES = {'shop','grocery','hospital','college','school','fuel','lodging','restaurant','cafe',
+CLASSES = {'university','hotel','resort','hostel','guest_house','convenience','department_store','shop','grocery','hospital','college','school','fuel','lodging','restaurant','cafe',
            'fast_food','attraction','museum','park','bus','railway','ferry','stadium','entertainment',
            'charging_station','car_charging','supermarket','marketplace','mall','pharmacy'}
 

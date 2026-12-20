@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 
 from . import spatial
+from .poi_groups import LABELS, business_group
 from .db import get_session_factory, POIReference, ChargerCompetitor
 from sqlalchemy import select
 from .competition import competitor_evidence
@@ -19,7 +20,7 @@ router = APIRouter()
 COLUMNS = ['ประเภทข้อมูล','ชื่อสถานที่','หมวดหมู่','ละติจูด','ลองจิจูด','ที่อยู่','ตำบล','อำเภอ','จังหวัด',
            'ผู้ให้บริการ','เครือข่าย','ชนิดหัวชาร์จ','จำนวนหัวทั้งหมด','หัว CCS2','กำลังสูงสุด kW',
            'กำลังรวมสถานี kW','เวลาเปิดบริการ','สถานะการเข้าใช้','สถานะตรวจสอบ','ความเชื่อมั่น',
-           'วันที่ตรวจสอบ','แหล่งข้อมูล','ลิงก์ Google Maps','รหัสข้อมูล','เวลาส่งออก UTC']
+           'วันที่ตรวจสอบ','แหล่งข้อมูล','ลิงก์ Google Maps','รหัสข้อมูล','เวลาส่งออก UTC','กลุ่มธุรกิจ','โทรศัพท์','เว็บไซต์']
 
 
 def safe(value):
@@ -31,10 +32,47 @@ def safe(value):
     return s
 
 
+def split_public(public_rows, poi_rows, station_rows):
+    # Keep distinct names or entrances. Suppress matching named records within
+    # 35 metres so that the same mapped place is not routinely exported twice.
+    known = [(str(r.get('name') or '').casefold().strip(), r) for r in [*poi_rows, *station_rows]]
+    public_pois, public_stations = [], []
+    for row in public_rows:
+        duplicate = False
+        for name, other in known:
+            try:
+                if name == str(row['name']).casefold().strip() and spatial.km_between(row['lat'],row['lon'],float(other['lat']),float(other['lon'])) <= .035:
+                    duplicate = True
+                    break
+            except (KeyError, TypeError, ValueError):
+                continue
+        if not duplicate:
+            (public_stations if row['is_charger'] else public_pois).append({**row, '_public': True})
+    return public_pois, public_stations
+
+
+@router.get('/api/pois/nearby')
+def nearby_pois(province: str = Query(..., min_length=1, max_length=120),
+                south: float = Query(..., ge=5, le=21), north: float = Query(..., ge=5, le=21),
+                west: float = Query(..., ge=97, le=106), east: float = Query(..., ge=97, le=106)):
+    if south >= north or west >= east or not spatial._slug_for_province(province):
+        raise HTTPException(422, 'กรุณาเลือกจังหวัดและพื้นที่ให้ถูกต้อง')
+    rows, status = search_openmap(south, north, west, east)
+    if not rows:
+        return {"pois": [], "status": status}
+    pois, _ = split_public(rows, spatial.load_pois_for_province(province),
+                           spatial.load_competitors_for_province(province))
+    return {"pois": [dict(row, business_group=business_group(row)) for row in pois], "status": status}
+
+
 @router.get('/api/reference-export.csv')
 def export_reference(province: str = Query(..., min_length=1, max_length=120),
                      south: float = Query(..., ge=5, le=21), north: float = Query(..., ge=5, le=21),
-                     west: float = Query(..., ge=97, le=106), east: float = Query(..., ge=97, le=106)):
+                     west: float = Query(..., ge=97, le=106), east: float = Query(..., ge=97, le=106),
+                     poi_groups: str | None = None):
+    selected = set(LABELS) if poi_groups is None else set(filter(None, poi_groups.split(',')))
+    if selected - LABELS.keys():
+        raise HTTPException(422, 'กลุ่มธุรกิจไม่ถูกต้อง')
     if not all(math.isfinite(x) for x in (south,north,west,east)) or south >= north or west >= east:
         raise HTTPException(422, 'กรุณาเลือกกรอบพื้นที่ที่ถูกต้อง')
     if not spatial._slug_for_province(province):
@@ -57,22 +95,9 @@ def export_reference(province: str = Query(..., min_length=1, max_length=120),
     competitor_loader = getattr(spatial.load_competitors_for_province, "__wrapped__", spatial.load_competitors_for_province)
     poi_rows, station_rows = poi_loader(province), competitor_loader(province)
     public_rows, public_status = search_openmap(south, north, west, east)
+    public_count = 0
     counts = {"POI": 0, "สถานีชาร์จ": 0}
-    # Keep distinct names or entrances. Suppress matching named records within
-    # 35 metres so that the same mapped place is not routinely exported twice.
-    known = [(str(r.get('name') or '').casefold().strip(), r) for r in [*poi_rows, *station_rows]]
-    public_pois, public_stations = [], []
-    for row in public_rows:
-        duplicate = False
-        for name, other in known:
-            try:
-                if name == str(row['name']).casefold().strip() and spatial.km_between(row['lat'],row['lon'],float(other['lat']),float(other['lon'])) <= .035:
-                    duplicate = True
-                    break
-            except (KeyError, TypeError, ValueError):
-                continue
-        if not duplicate:
-            (public_stations if row.pop('is_charger') else public_pois).append(row)
+    public_pois, public_stations = split_public(public_rows, poi_rows, station_rows)
     for kind, rows in [('POI', [*poi_rows, *public_pois]),
                        ('สถานีชาร์จ', [*station_rows, *public_stations])]:
         for row in rows:
@@ -80,6 +105,10 @@ def export_reference(province: str = Query(..., min_length=1, max_length=120),
             except (KeyError, TypeError, ValueError): continue
             if not (math.isfinite(lat) and math.isfinite(lon) and south <= lat <= north and west <= lon <= east):
                 continue
+            group = business_group(row) if kind == 'POI' else None
+            if group and group not in selected:
+                continue
+            public_count += int(bool(row.get('_public')))
             evidence = competitor_evidence(row) if kind == 'สถานีชาร์จ' else {}
             maps='https://www.google.com/maps/search/?'+urlencode({'api':1,'query':f'{lat:.6f},{lon:.6f}'})
             fields=[kind, row.get('name'), row.get('category'), f'{lat:.6f}', f'{lon:.6f}',
@@ -89,11 +118,13 @@ def export_reference(province: str = Query(..., min_length=1, max_length=120),
                     row.get('ccs2'), evidence.get('max_kw'), evidence.get('total_site_kw'),
                     row.get('opening_hours') or row.get('open_hours'), row.get('access_scope'),
                     row.get('verification_status'), row.get('confidence'), row.get('reviewed_on'),
-                    row.get('source_url'), maps, row.get('poi_id') or row.get('station_id'), stamp]
+                    row.get('source_url'), maps, row.get('poi_id') or row.get('station_id'), stamp,
+                    LABELS[group]['th'] if group else '', row.get('phone') or row.get('contact:phone'),
+                    row.get('website') or row.get('contact:website')]
             writer.writerow([safe(x) for x in fields])
             counts[kind] += 1
     return Response(('\ufeff'+out.getvalue()).encode('utf-8'),media_type='text/csv; charset=utf-8',
                     headers={'Content-Disposition':'attachment; filename="TH-EVI-area-reference.csv"',
                              'Cache-Control':'no-store', 'X-POI-Count':str(counts['POI']),
                              'X-Station-Count':str(counts['สถานีชาร์จ']), 'X-OpenMap-Status':public_status,
-                             'X-OpenMap-Count':str(len(public_pois)+len(public_stations))})
+                             'X-OpenMap-Count':str(public_count)})

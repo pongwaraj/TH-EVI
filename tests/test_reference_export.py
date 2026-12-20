@@ -49,3 +49,25 @@ def test_openmap_limits_area_and_reports_errors(monkeypatch):
     monkeypatch.setattr(osm,'_get',lambda *args: (_ for _ in ()).throw(TimeoutError()))
     rows,status=osm.search(13.28,13.29,100.92,100.93)
     assert not rows and status=='unavailable'
+
+def test_business_groups_filter_map_and_csv(monkeypatch):
+    rows = [dict(name=tag, category=tag, lat=18.8, lon=99) for tag in
+            ['restaurant','cafe','convenience','community_mall','university','school','hotel','restaurant_cafe','unknown']]
+    rows[1]['phone'] = '0812345678'
+    monkeypatch.setattr(spatial,'load_pois_for_province', lambda p: rows)
+    monkeypatch.setattr(spatial,'load_competitors_for_province', lambda p: [dict(name='DC',lat=18.8,lon=99)])
+    monkeypatch.setattr(reference_export,'search_openmap',lambda *args: ([
+        dict(name='Coffee',category='cafe',lat=18.8,lon=99,is_charger=False,_public=True),
+        dict(name='Inn',category='hotel',lat=18.8,lon=99,is_charger=False,_public=True)],'ok'))
+    client = TestClient(app)
+    assert [p['business_group'] for p in client.get('/api/pois').json()['pois']] == [
+        'restaurant','cafe','grocery','mall','university','school','hotel','food','other']
+    def export(groups):
+        return client.get('/api/reference-export.csv',params=dict(province='Chiang Mai',south=18,north=19,west=98,east=100,poi_groups=groups))
+    response = export('cafe')
+    result = list(csv.DictReader(io.StringIO(response.content.decode('utf-8-sig'))))
+    assert [r['ชื่อสถานที่'] for r in result] == ['cafe','Coffee','DC']
+    assert result[0]['โทรศัพท์'] == '0812345678'
+    assert response.headers['X-OpenMap-Count'] == '1'
+    assert export('').headers['X-POI-Count'] == '0'
+    assert export('invalid').status_code == 422

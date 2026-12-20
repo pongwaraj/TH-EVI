@@ -23,9 +23,9 @@ fs.mkdirSync(output, { recursive: true });
           requests.push(`pois:${province}`);
           if (failPois) return route.fulfill({ status: 503, json: { detail: 'Offline test' } });
           if (province === 'Chiang Rai') await new Promise(resolve => setTimeout(resolve, 350));
-          return route.fulfill({ json: { province, pois: province === 'Phayao' ? [] : [
-            { poi_id: 'retail', name: `${province} Mall`, category: 'community_mall', lat: 18.8, lon: 99.01, verification_status: 'verified' },
-            { poi_id: 'unsafe', name: '<img src=x onerror="window.__xss=true">', category: 'cafe', lat: 18.81, lon: 99.02 },
+          return route.fulfill({ json: { province, business_groups: {mall:{th:'ห้าง',en:'Mall'},cafe:{th:'คาเฟ่',en:'Cafe'}}, pois: province === 'Phayao' ? [] : [
+            { poi_id: 'retail', business_group:'mall', name: `${province} Mall`, category: 'community_mall', lat: 18.8, lon: 99.01, verification_status: 'verified' },
+            { poi_id: 'unsafe', business_group:'cafe', name: '<img src=x onerror="window.__xss=true">', category: 'cafe', lat: 18.81, lon: 99.02 },
             { poi_id: 'invalid', name: 'Invalid', lat: null, lon: 99 },
           ] } });
         }
@@ -54,6 +54,18 @@ fs.mkdirSync(output, { recursive: true });
       });
       await pois.check();
       await page.waitForFunction(workspace => (workspace === 'planning' ? poiLayer : landmarkLayer).getLayers().length === 2, workspace);
+      const toggle = page.locator('.map-layers-control > button');
+      await toggle.click();
+      await page.locator('[data-poi-group="cafe"]').uncheck();
+      assert.deepEqual(await page.evaluate(() => map.getPoiGroups()), ['mall']);
+      assert.equal(await page.evaluate(workspace => (workspace === 'planning' ? poiLayer : landmarkLayer).getLayers().length, workspace), 1);
+      const all = page.locator('.poi-groups input').first();
+      await all.check();
+      await all.uncheck();
+      assert.deepEqual(await page.evaluate(() => map.getPoiGroups()), []);
+      await all.check();
+      assert.equal(await page.evaluate(() => map.getPoiGroups()), null);
+      await toggle.click();
       const before = await page.evaluate(() => [map.getCenter().lat, map.getCenter().lng, map.getZoom()]);
       await chargers.check();
       await page.waitForFunction(workspace => (workspace === 'planning' ? competitorLayer : chargerLayer).getLayers().length === 1, workspace);
@@ -66,7 +78,7 @@ fs.mkdirSync(output, { recursive: true });
       await page.evaluate(workspace => (workspace === 'planning' ? competitorLayer : chargerLayer).getLayers()[0].fire('click'), workspace);
       await page.getByRole('link', { name: 'Google Maps', exact: true }).waitFor();
       const popupText = await page.locator('.map-reference-popup').textContent();
-      assert.match(popupText, /ยังไม่ยืนยันกำลังไฟ/);
+      assert.match(popupText, /ยังไม่ยืนยันกำลังสูงสุดต่อหัว/);
       assert.doesNotMatch(popupText, /2 kW/);
       assert.match(await page.getByRole('link', { name: 'Google Maps', exact: true }).getAttribute('href'), /18.802,99.012/);
       assert.match(await page.getByRole('link', { name: 'Street View', exact: true }).getAttribute('href'), /cbll=18.802,99.012/);

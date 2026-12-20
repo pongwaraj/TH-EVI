@@ -60,6 +60,7 @@ from . import spatial as spatial_module
 from .reference_sync import serialize_release, sync_province_reference
 from .report import generate_location_report
 from .executive import router as executive_router
+from .poi_groups import LABELS, business_group
 from .reference_export import router as reference_export_router
 from .owner_proposal import router as owner_proposal_router
 from .owner_area_report import (
@@ -1149,10 +1150,11 @@ def list_map_pois(province: str = Query("Chiang Mai", min_length=1)):
         points.append({
             "poi_id": row.get("poi_id"), "name": row.get("name") or row.get("poi_id") or "POI",
             "lat": lat, "lon": lon, "category": row.get("category"),
+            "business_group": business_group(row),
             "verification_status": row.get("verification_status"),
             "source_url": row.get("source_url"),
         })
-    return {"province": province, "pois": _json_safe(points), "poi_count": len(points)}
+    return {"province": province, "business_groups": LABELS, "pois": _json_safe(points), "poi_count": len(points)}
 
 
 @app.get("/api/chargers")

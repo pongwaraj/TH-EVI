@@ -33,6 +33,8 @@
         status.textContent='กำลังเตรียมไฟล์…';button.disabled=true;
         try {
           const q=new URLSearchParams({province,south:bounds.getSouth(),north:bounds.getNorth(),west:bounds.getWest(),east:bounds.getEast()});
+          const selection=map.getPoiGroups?.();
+          if(selection) q.set('poi_groups',selection.join(','));
           const response=await fetch('/api/reference-export.csv?'+q);
           if(!response.ok){const detail=await response.json().catch(()=>({}));throw Error(detail.detail||'ไม่สามารถดาวน์โหลดได้ กรุณาลองใหม่');}
           const blob=await response.blob(), url=URL.createObjectURL(blob), a=document.createElement('a');

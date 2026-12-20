@@ -32,7 +32,104 @@
     const control = L.control({ position: 'topright' }), rows = {};
     let details, title;
     const t = key => words[language][key];
+    let labels = {}, poiRows = [];
+    const excluded = new Set();
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'map-layer-retry';
+    const panel = document.createElement('div');
+    panel.className = 'poi-groups';
+    panel.hidden = true;
+    toggle.onclick = () => {
+      panel.hidden = !panel.hidden;
+      updateLabels();
+    };
+    map.getPoiGroups = () => visible.pois && states.pois.status === 'ready' && excluded.size
+      ? Object.keys(labels).filter(id => !excluded.has(id)) : null;
+
+    const nearby = document.createElement('button');
+    nearby.type = 'button';
+    nearby.className = 'map-layer-retry';
+    const note = document.createElement('div');
+    note.setAttribute('role', 'status');
+    nearby.onclick = async () => {
+      const state = states.pois, version = state.generation;
+      const bounds = map.getBounds();
+      const query = new URLSearchParams({province, south:bounds.getSouth(), north:bounds.getNorth(),
+        west:bounds.getWest(), east:bounds.getEast()});
+      nearby.disabled = true;
+      note.textContent = t('loading');
+      try {
+        const response = await fetch('/api/pois/nearby?' + query);
+        if (!response.ok) throw Error();
+        const result = await response.json();
+        if (version !== state.generation) return;
+        if (result.status === 'too_large') {
+          note.textContent = language === 'th' ? 'ซูมเข้าแล้วลองอีกครั้ง' : 'Zoom in and retry';
+          return;
+        }
+        if (result.status !== 'ok') throw Error();
+        poiRows = [...state.cache.get(province), ...result.pois];
+        note.textContent = language === 'th' ? 'OSM เพิ่ม ' + result.pois.length + ' จุด จากมุมมองล่าสุดที่ค้นหา' :
+          result.pois.length + ' extra OSM points from last search';
+        buildFilters();
+        draw('pois', poiRows);
+        updateLabels();
+      } catch (_) {
+        if (version === state.generation) note.textContent = t('failed');
+      } finally {
+        if (version === state.generation) nearby.disabled = false;
+      }
+    };
+    function buildFilters() {
+      nearby.textContent = language === 'th' ? 'ค้นหา OSM เพิ่มในมุมมองนี้' : 'Find OSM points in view';
+      panel.replaceChildren(nearby, note);
+      const counts = new Map();
+      for (const row of poiRows) counts.set(row.business_group, (counts.get(row.business_group) || 0) + 1);
+      const all = document.createElement('input');
+      all.type = 'checkbox';
+      const master = document.createElement('label');
+      master.append(all, language === 'th' ? 'ทุกกลุ่ม · แผนที่และ CSV' : 'All groups · map & CSV');
+      panel.append(master);
+      function refresh() {
+        all.checked = !excluded.size;
+        all.indeterminate = excluded.size > 0 && excluded.size < Object.keys(labels).length;
+        draw('pois', poiRows);
+        updateLabels();
+      }
+      all.onchange = () => {
+        for (const input of panel.querySelectorAll('[data-poi-group]')) {
+          input.checked = all.checked;
+          if (all.checked) excluded.delete(input.value);
+          else excluded.add(input.value);
+        }
+        refresh();
+      };
+      for (const [id, names] of Object.entries(labels)) {
+        const label = document.createElement('label');
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.value = input.dataset.poiGroup = id;
+        input.checked = !excluded.has(id);
+        input.onchange = () => {
+          if (input.checked) excluded.delete(id);
+          else excluded.add(id);
+          refresh();
+        };
+        const count = document.createElement('span');
+        count.textContent = counts.get(id) || 0;
+        label.append(input, names[language], count);
+        panel.append(label);
+      }
+      all.checked = !excluded.size;
+      all.indeterminate = excluded.size > 0 && excluded.size < Object.keys(labels).length;
+    }
     function updateLabels() {
+      toggle.hidden = !visible.pois || states.pois.status !== 'ready' || !Object.keys(labels).length;
+      if (toggle.hidden) panel.hidden = true;
+      toggle.setAttribute('aria-expanded', String(!panel.hidden));
+      toggle.textContent = (language === 'th' ? 'กลุ่มธุรกิจ' : 'Business groups') +
+        ' · ' + (Object.keys(labels).length - excluded.size) + '/' + Object.keys(labels).length + (panel.hidden ? ' ▾' : ' ▴');
       title.textContent = t('title');
       Object.entries(rows).forEach(([key, row]) => {
         row.name.textContent = t(key); row.input.checked = visible[key];
@@ -40,6 +137,7 @@
         row.count.textContent = !state || !visible[key] || state.status === 'idle' ? '' :
           state.status === 'ready' ? (state.count ? String(state.count) : t('empty')) :
           t(state.status === 'loading' ? 'loading' : 'failed');
+        if (key === 'pois' && map.getPoiGroups()) row.count.textContent = states.pois.count + '/' + poiRows.length;
         row.retry.textContent = t('retry');
         row.retry.hidden = !(visible[key] && state?.status === 'error');
       });
@@ -60,6 +158,7 @@
         const count = document.createElement('span'); count.className = 'map-layer-count'; count.setAttribute('aria-live', 'polite');
         const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'map-layer-retry'; retry.hidden = true;
         label.append(input, swatch, name); row.append(label, count, retry); details.append(row);
+        if (key === 'pois') details.append(toggle, panel);
         rows[key] = { input, name, count, retry };
         input.addEventListener('change', () => {
           visible[key] = input.checked; applyVisibility(key); save(); updateLabels();
@@ -79,7 +178,7 @@
       const host = document.createElement('div'); host.className = 'map-reference-popup';
       const heading = document.createElement('h3'); heading.textContent = row.name || t(key); host.append(heading);
       function line(value) { const el = document.createElement('div'); el.textContent = value; host.append(el); }
-      if (key === 'pois' && row.category) line(row.category);
+      if (key === 'pois') line(labels[row.business_group]?.[language] || row.category || 'POI');
       if (key === 'competitors') {
         if (row.network || row.operator) line(row.network || row.operator);
         const power = Number(row.max_kw);
@@ -109,6 +208,7 @@
     function draw(key, data) {
       const group = groups[key][0]; group.clearLayers();
       for (const row of data) {
+        if (key === 'pois' && excluded.has(row.business_group)) continue;
         const lat = Number(row.lat), lon = Number(row.lon);
         if (row.lat == null || row.lon == null || !Number.isFinite(lat) || !Number.isFinite(lon) || lat < 5 || lat > 21 || lon < 97 || lon > 106) continue;
         const color = key === 'pois' ? '#087e8b' : '#7c3aed';
@@ -137,10 +237,15 @@
           if (!response.ok) throw new Error('Reference layer unavailable');
           const result = await response.json(); data = key === 'pois' ? result.pois : result.stations;
           if (!Array.isArray(data)) throw new Error('Invalid reference layer');
+          if (key === 'pois') labels = result.business_groups || {};
           if (state.cache.size >= 6) state.cache.delete(state.cache.keys().next().value);
           state.cache.set(requestedProvince, data);
         }
         if (generation !== state.generation || province !== requestedProvince) return;
+        if (key === 'pois') {
+          poiRows = data;
+          buildFilters();
+        }
         draw(key, data); state.status = 'ready';
       } catch (_) {
         if (generation !== state.generation || province !== requestedProvince) return;
@@ -154,6 +259,10 @@
       setProvince(value) {
         if (province !== value) {
           province = value;
+          excluded.clear();
+          nearby.disabled = false;
+          note.textContent = '';
+          poiRows = [];
           Object.entries(states).forEach(([key, state]) => {
             state.generation++; state.controller?.abort(); state.controller = null;
             state.status = 'idle'; state.count = 0; groups[key][0].clearLayers();
@@ -162,7 +271,7 @@
         }
         return Promise.all(Object.keys(states).filter(key => visible[key]).map(key => load(key)));
       },
-      setLanguage(value) { language = value === 'en' ? 'en' : 'th'; updateLabels(); }
+      setLanguage(value) { language = value === 'en' ? 'en' : 'th'; buildFilters(); updateLabels(); }
     };
   }
   root.THEVIMapLayers = { mount };
