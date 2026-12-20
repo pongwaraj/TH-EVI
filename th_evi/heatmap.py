@@ -790,6 +790,11 @@ def generate_province_heatmap(
             else:
                 estimate = demand.estimate(lat, lon, year, location_type=location_type)
 
+            if province.lower() in {"phayao", "พะเยา"}:
+                from .phayao_traffic import COOP, coop_proxy
+                if coop_proxy(grid_lat, grid_lon, lat_step, lon_step):
+                    estimate = demand.estimate(*COOP, year, location_type=location_type)
+
             area_demand = compose_area_demand(
                 base_sessions_per_day=estimate["charging_sessions_per_day"],
                 zone_score=zone_score,

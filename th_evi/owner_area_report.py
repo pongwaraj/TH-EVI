@@ -353,7 +353,7 @@ def _traffic_metric(row):
         c = row["corridor"]
         return ("รถยนต์นั่งที่เข้าถึงได้โดยประมาณ", value,
                 f"คัน/วัน อ้างอิง ทล. {c['route']} กม. {c['km']} ปี {c['year_be']} คิดสัดส่วน {c['direction_share']:.0%}")
-    if source.startswith("doh_2568_estimated_road:"):
+    if source.startswith(("doh_2568_estimated_road:", "doh_2568_section_proxy:")):
         _, route, km = source.split(":", 2)
         return ("จราจรอ้างอิง", value, f"คัน/วัน ทล. {route} กม. {km} ปี 2568 จับคู่จากแนวถนนโดยประมาณ")
     description = {"caller": "ข้อมูลที่ผู้ใช้กำหนด", "doh_section": "จุดสำรวจกรมทางหลวงในตอนทางเดียวกัน",

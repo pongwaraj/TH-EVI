@@ -352,11 +352,14 @@ class LocationDemandModel:
             aadt, aadt_source = self._aadt_with_source(lat, lon, location_type)
 
         if aadt_source != "caller" and self.province.lower() in {"phayao", "พะเยา"}:
-            from .phayao_traffic import match_counter
+            from .phayao_traffic import match_counter, coop_proxy
             counter = match_counter(lat, lon)
             if counter:
                 aadt = counter["aadt"]
                 aadt_source = f"doh_2568_estimated_road:{counter['route']}:{counter['km']}"
+            elif proxy := coop_proxy(lat, lon):
+                aadt = proxy["aadt"]
+                aadt_source = "doh_2568_section_proxy:1:836+967"
 
         fleet_ev_share = estimate_fleet_ev_share(year, self.province)
         p_charge = self.CHARGE_PROB.get(location_type, 0.05)

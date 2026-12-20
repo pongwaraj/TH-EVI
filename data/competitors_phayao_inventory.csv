@@ -1,0 +1,6 @@
+station_id,name,operator,network,lat,lon,connector_summary,power_summary,verification_status,max_kw,source_url,source_type,confidence
+ALTERVIM-64d366aa902fae571a15234d,โลตัส พะเยา,Altervim,Altervim,19.18396,99.89685,AC,AC 11 kW,public_listing_needs_operator_verification,11,https://saifah.app/api/getStaionByProvince?province=พะเยา,directory,medium
+PUPA-554,PhayaoGateway,Termfai,Termfai,19.173025996468727,99.89967489730266,AC,AC 3.7 kW,public_listing_needs_operator_verification,3.7,https://saifah.app/api/getStaionByProvince?province=พะเยา,directory,medium
+ONE-CHARGE-223,โรงเรียนสอนขับรถพะเยาเซฟตี้ไดร์ฟวิ่ง (Phayao Safety Driving School),OneCharge,OneCharge,19.187457362483247,99.88885518835932,AC,AC 7 kW,public_listing_needs_operator_verification,7,https://saifah.app/api/getStaionByProvince?province=พะเยา,directory,medium
+PUPA-616,ABIZZ hotel KwanPhayao,Termfai,Termfai,19.186932339247893,99.87774449741482,AC,AC 3.7 kW,public_listing_needs_operator_verification,3.7,https://saifah.app/api/getStaionByProvince?province=พะเยา,directory,medium
+PUPA-360,โรงแรม เคเอ็ม กว๊านพะเยา,Termfai,Termfai,19.1662035,99.9093922,AC,AC 3.7 kW,public_listing_needs_operator_verification,3.7,https://saifah.app/api/getStaionByProvince?province=พะเยา,directory,medium

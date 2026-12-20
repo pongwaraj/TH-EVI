@@ -1222,7 +1222,7 @@ def list_chargers(province: str = Query("Chiang Mai", min_length=1), sales: bool
             stations[-1]["source_url"] = row["source_url"]
         if sales and row.get("network") == "PEA VOLTA" and "new" in row:
             stations[-1]["charging_type"] = row["charging_type"]
-        elif pilot or reviewed_lamphun or (sales and spatial_module._slug_for_province(province)=="chiang_rai" and row.get("power_summary")):
+        elif pilot or reviewed_lamphun or spatial_module._slug_for_province(province) == "phayao" or (sales and spatial_module._slug_for_province(province)=="chiang_rai" and row.get("power_summary")):
             evidence = competitor_evidence(row)
             stations[-1].update({key: evidence[key] for key in (
                 "max_kw", "guns", "total_site_kw", "access_scope", "charging_type", "power_evidence", "direct_dc_eligible", "source_url",
