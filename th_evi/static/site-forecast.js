@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
   const storageKey = 'th-evi.site-visit-assumptions.v1';
-  const defaults = { modelReturn: false, nextStop: 150, returnCapture: 50,
+  const defaults = { areaMode: false, poiOverlap: 100, modelReturn: false, nextStop: 150, returnCapture: 50,
     dayDwell: 60, overnight: 30, hotel: 50, areaShare: '', accessMode: 'auto', detour: 1, overlap: 100,
     originWeights: '', startSoc: 90, battery: 60, efficiency: 18, holiday: 1.5,
     festival: 3, festivalDates: '01-01,01-02,04-13,04-14,04-15,12-31', carShare: 70, occupancy: 2.5, touristCharge: 20, enabled: true, power: 120, cabinets: 1, bays: 2, hours: 24,
@@ -50,8 +50,10 @@
         ${input('openShare','สัดส่วนดีมานด์ในเวลาเปิด (%)','number','min="0" max="100" step="1"')}
       </div><label class="sf-toggle" style="margin-top:10px"><input data-sf="publicAccess" type="checkbox">เปิดให้บุคคลทั่วไปเข้าชาร์จ</label></details>
       <details><summary>นักท่องเที่ยวเฉลี่ยตลอดปี</summary>
-        <div class="sf-detail">เฉพาะวงเส้นประสีเขียวของแหล่งท่องเที่ยว ใช้ยอดทั้งปีรวมวันหยุดและเทศกาล ไม่บวกจำนวนรถซ้ำกับ AADT</div>
+        <div class="sf-detail">ขอบเขตเส้นประสีเขียว ใช้ยอดทั้งปีรวมวันหยุดและเทศกาล ไม่บวกจำนวนรถซ้ำกับ AADT</div>
         <div class="sf-grid">
+          <label class="sf-toggle"><input data-sf="areaMode" type="checkbox">ทดลองแนวฝั่งและหลายจุด</label>
+          ${input('poiOverlap','ผู้มาเยือนซ้ำระหว่างจุด (%)','number','min="0" max="100"')}
           ${input('areaShare','ส่วนแบ่งต่อแหล่ง (%)','number','placeholder="อัตโนมัติ" min="0" max="100" step="1"')}
           ${input('carShare','เดินทางด้วยรถยนต์ (%)','number','min="0" max="100" step="1"')}
           ${input('occupancy','จำนวนคนต่อรถ','number','min="1" max="12" step="0.1"')}
@@ -65,9 +67,10 @@
           ${input('holiday','ตัวคูณวันหยุด','number','min="0.1" max="10" step="0.1"')}
           ${input('festival','ตัวคูณเทศกาล','number','min="0.1" max="20" step="0.1"')}
         </div>
+        <div class="sf-detail">โหมดทดลองกระจายคนเท่ากันตามแนวฝั่งกว๊านสีเขียวเข้ม เมื่อซ้ำ 100% ใช้ค่าจุดที่ให้ผลมากที่สุด เมื่อซ้ำ 0% รวมทุกจุด หากกำหนดส่วนแบ่งเองจะใช้เป็นเพดานเดียวตามระยะของจุดที่เข้าถึงได้มากที่สุด</div>
         ${input('festivalDates','วันเทศกาล (เดือน-วัน คั่นด้วยจุลภาค)','text','')}
         ${input('originWeights','น้ำหนักต้นทาง (ว่าง = จำลองตามทะเบียนรถและระยะทาง)','text','placeholder="เชียงใหม่:60,เชียงราย:40"')}
-        <div class="sf-detail">ค่าทดสอบใช้กับทุกหมุดจนกว่าจะเปลี่ยน เลือกแหล่งเดียวเมื่อวงซ้อนกัน ส่วนแบ่งเริ่มต้น 30% สำหรับกว๊านพะเยา 10% สำหรับแหล่งทั่วไป 5% สำหรับตลาดและพิพิธภัณฑ์ ปรับไม่ให้รวมเกิน 100% ในโหมดอัตโนมัติ</div>
+        <div class="sf-detail">ค่าทดสอบใช้กับทุกหมุดจนกว่าจะเปลี่ยน โหมดเดิมเลือกแหล่งเดียวเมื่อวงซ้อนกัน ส่วนแบ่งเริ่มต้น 30% สำหรับกว๊านพะเยา 10% สำหรับแหล่งทั่วไป 5% สำหรับตลาดและพิพิธภัณฑ์ ปรับไม่ให้รวมเกิน 100% ในโหมดอัตโนมัติ</div>
       </details>
       <details><summary>กลุ่มรถและการชาร์จระหว่างทาง</summary>
         <label class="sf-toggle"><input data-sf="multiTrip" type="checkbox">จำลองรถหลายกลุ่ม</label>
@@ -108,12 +111,18 @@
         : 'ตรวจสอบกำลังและเวลาชาร์จ AC';
     }
     acEnergy();
+    function updateArea() {
+      container.querySelector('[data-sf="poiOverlap"]').disabled = !settings.areaMode || settings.areaShare !== '';
+    }
+    updateArea();
     container.querySelectorAll('[data-sf]').forEach(element => {
       const key = element.dataset.sf;
       if (element.type === 'checkbox') element.checked = Boolean(settings[key]);
       else element.value = settings[key];
       element.addEventListener('change', () => {
         settings[key] = element.type === 'checkbox' ? element.checked : element.value;
+        if (key === 'areaMode') redrawTourism();
+        if (key === 'areaMode' || key === 'areaShare') updateArea();
         if (key === 'cabinets') {
           settings.bays = Math.min(40, Math.max(1, Number(settings.cabinets) * 2));
           container.querySelector('[data-sf="bays"]').value = settings.bays;
@@ -169,7 +178,9 @@
     if (monthWeights && !monthWeights.some(Boolean)) throw new Error('ระบุน้ำหนักอย่างน้อยหนึ่งเดือน');
     const hours = number('hours', 1, 24);
     return { allow_traffic_scenario: true, province: context.province, lat: context.lat, lon: context.lon, year: context.year,
-      tourism: {trip_profiles: profiles, month_weights: monthWeights, model_return: settings.modelReturn,
+      tourism: {area_mode:settings.areaMode,
+        poi_overlap: settings.areaMode && settings.areaShare === '' ? number('poiOverlap',0,100)/100 : 1,
+        trip_profiles: profiles, month_weights: monthWeights, model_return: settings.modelReturn,
         ...(settings.modelReturn ? {next_stop_km: number('nextStop', .1, 2000),
           return_capture: number('returnCapture', 0, 100)/100, day_dwell_minutes: number('dayDwell', 0, 1440),
           overnight_share: number('overnight', 0, 100)/100, hotel_substitution: number('hotel', 0, 100)/100} : {}),
@@ -327,6 +338,7 @@
         result = await response.json();
         if (!response.ok) {
           const detail = typeof result.detail === 'string' ? result.detail : '';
+          if (/water boundary/i.test(detail)) throw new Error('หมุดอยู่ในกว๊าน กรุณาเลือกจุดบนฝั่ง');
           if (/origin/i.test(detail)) throw new Error('ตรวจชื่อจังหวัดต้นทางและเลือกเฉพาะจังหวัดอื่น');
           if (/time data|day is out|invalid date/i.test(detail)) throw new Error('ตรวจวันเทศกาลในรูปแบบ เดือน-วัน');
           if (/outside.*support/i.test(detail)) throw new Error('พิกัดนี้อยู่นอกพื้นที่ข้อมูลรองรับ จึงยังประเมินคัน/วันไม่ได้');
@@ -366,7 +378,13 @@
       if (result.method === 'traffic_scenario') compareCompetition(current, request, result, row);
       const mix = result.assumptions.tourism;
       if (mix) {
-        detail(`แหล่งท่องเที่ยว · ${mix.name} ห่าง ${mix.distance_km.toFixed(2)} กม. ในรัศมี ${mix.radius_km} กม.`);
+        if (mix.area_mode) {
+          detail(`ทดลองหลายจุด · ${mix.matched_sites.length} แหล่ง · รถนักท่องเที่ยว ${mix.visitor_cars_daily.toFixed(1)} คัน/วัน ก่อนปรับทางเข้า`);
+          for (const site of mix.matched_sites) {
+            const area = site.shore_km ? 'แนวฝั่ง ' + site.shore_km.toFixed(2) + ' กม.' : site.name;
+            detail(`${area} · ห่าง ${site.distance_km.toFixed(2)} กม. · น้ำหนักตามระยะ ${(site.factor*100).toFixed(1)}%`);
+          }
+        } else detail(`แหล่งท่องเที่ยว · ${mix.name} ห่าง ${mix.distance_km.toFixed(2)} กม. ในรัศมี ${mix.radius_km} กม.`);
         detail(`ผู้เยี่ยมเยือนทั้งจังหวัด ปี ${mix.year_be} เฉลี่ย ${Math.round(mix.annual_visitors/365).toLocaleString('th-TH')} คน/วัน รวมเทศกาล`);
         if (mix.model_return) {
           detail(`จำลองขากลับ · แบตไม่พอถึงจุดถัดไป ${(100*mix.return_shortfall_share).toFixed(1)}% ของรถ EV นักท่องเที่ยว`);
@@ -401,7 +419,7 @@
         container.append(notes);
         if (mix.observed_reference) detail('ใช้ยอดจากสถานีอ้างอิงที่รวมผู้เดินทางแล้ว จึงไม่บวกยอดท่องเที่ยวซ้ำ');
         else {
-          detail(`ส่วนแบ่งก่อนลดตามระยะ ${(100*mix.allocated_share).toFixed(1)}% · รถท่องเที่ยวฝั่งเข้าถึง ${mix.accessible_cars.toFixed(1)} คัน/วัน`);
+          detail(`${mix.area_mode ? 'ส่วนแบ่งสุทธิหลังปรับระยะและจุดซ้ำ' : 'ส่วนแบ่งก่อนลดตามระยะ'} ${(100*mix.allocated_share).toFixed(1)}% · รถท่องเที่ยวฝั่งเข้าถึง ${mix.accessible_cars.toFixed(1)} คัน/วัน`);
           detail(`การชาร์จของนักท่องเที่ยว ${row.tourist_visits.toFixed(3)} ครั้ง/วัน รวมในยอดแล้ว · ผลสุทธิ ${row.tourism_delta > 0 ? '+' : ''}${row.tourism_delta.toFixed(3)} ครั้ง/วัน`);
         }
       }
@@ -452,11 +470,26 @@
     }
   }
 
+  let redrawTourism = () => {};
   function showTourism(layer, data) {
-    for (const site of data.tourism_sites || []) {
-      L.circle([site.lat, site.lon], {radius: site.radius_km * 1000, color: '#00785c',
-        dashArray: '6 5', weight: 2, fill: false, interactive: false}).addTo(layer);
+    const shapes = [];
+    function draw() {
+      for (const site of data.tourism_sites || []) {
+        const style = {color:'#00785c', dashArray:'6 5', weight:2, fill:false, interactive:false};
+        if (settings.areaMode && site.shore_area && site.frontage) {
+          shapes.push(L.geoJSON(site.shore_area, {interactive:false, style}).addTo(layer));
+          shapes.push(L.geoJSON(site.frontage, {interactive:false, style:{color:'#005441',weight:4}}).addTo(layer));
+        } else {
+          shapes.push(L.circle([site.lat,site.lon], {...style, radius:site.radius_km*1000}).addTo(layer));
+        }
+      }
     }
+    draw();
+    redrawTourism = () => {
+      if (!shapes.some(shape=>layer.hasLayer(shape))) return;
+      shapes.splice(0).forEach(shape=>layer.removeLayer(shape));
+      draw();
+    };
   }
 
   root.THEVISiteForecast = { showTourism, mountSettings, renderInto, enabled: () => Boolean(settings.enabled), payload };

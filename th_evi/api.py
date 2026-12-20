@@ -177,6 +177,8 @@ class TripProfile(BaseModel):
 
 
 class VisitorOptions(BaseModel):
+    area_mode: bool = False
+    poi_overlap: float = Field(1., ge=0, le=1)
     trip_profiles: list[TripProfile] = Field(default_factory=list, max_length=8)
     month_weights: list[float] | None = Field(None, min_length=12, max_length=12)
     model_return: bool = False
@@ -1668,7 +1670,8 @@ def province_heatmap(
             resolution_km=resolution_km,
             method=method,
         ))
-        return {**surface, "tourism_sites": catchments(province)}
+        from .visitor_area import map_sites
+        return {**surface, "tourism_sites": map_sites(province, catchments(province))}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
