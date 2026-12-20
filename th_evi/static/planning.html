@@ -398,6 +398,8 @@ button:disabled { opacity:.5; cursor:default }
         <label class="label" for="report-spec">สเปกที่อยากให้ใส่ในรายงาน</label>
         <select id="report-spec">
           <option value="auto">ใช้ตามคำแนะนำของระบบ</option>
+          <option value="30 kW | 1 หัวชาร์จ">30 kW | 1 หัวชาร์จ</option>
+          <option value="180 kW | 2 หัวชาร์จ">180 kW | 2 หัวชาร์จ</option>
           <option value="60 kW | 2 หัวชาร์จ">60 kW | 2 หัวชาร์จ</option>
           <option value="120 kW | 2 หัวชาร์จ">120 kW | 2 หัวชาร์จ</option>
           <option value="180 kW | 2 ตู้ | 4 ช่องจอด">180 kW | 2 ตู้ | 4 ช่องจอด</option>
@@ -406,6 +408,20 @@ button:disabled { opacity:.5; cursor:default }
         </select>
       </div>
       <div class="field" style="margin-bottom:0">
+        <label>รูปแบบรายงานผู้บริหารสำหรับตลาดสด
+          <select id="option-mode"><option value="standard">รายงานเดิม</option><option value="single">Single Option · เสนอขนาดเดียว</option><option value="comparison">Comparison Option · เปรียบเทียบสองขนาด</option></select>
+        </label>
+        <label id="compare-wrap" hidden>ขนาดที่นำมาเทียบกับสเปกหลัก (kW)
+          <select id="compare-kw"><option>30</option><option>60</option><option selected>120</option><option>180</option></select>
+        </label>
+        <label><input type="checkbox" id="market-choice"> จำลองการเลือกสถานีในตลาดสด (Owner Area Analysis)</label>
+        <div class="note">เลือกหนึ่งตู้ 30 kW หนึ่งหัว หรือ 60 / 120 / 180 kW สองหัว ใช้พลังงานต่อครั้งที่กรอกเป็นเป้าหมาย</div>
+        <label><input type="checkbox" id="order-profile"> ใช้ข้อมูลรายครั้ง Meta Mall ก.ค. 2569 แทนค่าเฉลี่ย (เปิด 24 ชม. ใช้สัดส่วนรายชั่วโมงด้วย)</label>
+        <label><input type="checkbox" id="meta-energy"> ใช้ค่าเฉลี่ย Meta Mall 26.11 kWh/ครั้ง แทนเป้าหมายที่กรอก เฉพาะการจำลองตลาดสด</label>
+        <label>ยอดสำรวจรวมทุกสถานีในกลุ่มลูกค้าเดียวกัน ปีแรก (ครั้ง/วัน) เว้นว่างหากไม่มีข้อมูล<input type="number" id="market-observed" min="0.1" step="0.1"></label>
+        <label>เวลาจอด (นาที)<input id="market-dwell" type="number" value="30" min="5"></label>
+        <label>กำลังที่รถรับได้ (kW)<input id="market-vehicle" type="number" value="120"></label>
+        <label>ชั่วโมงเปิดต่อวัน<input id="market-hours" type="number" value="24" max="24"></label>
         <label class="label" for="report-note">หมายเหตุในรายงาน</label>
         <textarea id="report-note" placeholder="เช่น จุดนี้ควรใช้มุมมอง owner / ต้องการเน้น retail destination / เป็น community mall"></textarea>
       </div>
@@ -842,6 +858,10 @@ function saveRecorderName() {
   window.localStorage.setItem(RECORDER_NAME_KEY, recorderName());
 }
 
+$("option-mode").addEventListener("change", () => {
+  $("compare-wrap").hidden = $("option-mode").value !== "comparison";
+  if ($("option-mode").value !== "standard") $("market-choice").checked = true;
+});
 async function downloadOwnerAreaAnalysis(point, format = "docx", templateOverride = null) {
   const recommendation = recommendationForPoint(point);
   const options = reportOptions();
@@ -850,7 +870,21 @@ async function downloadOwnerAreaAnalysis(point, format = "docx", templateOverrid
     $("status").className = "status error";
     return;
   }
+  const optionMode = (templateOverride || options.template) === "owner-area-analysis" ? $("option-mode").value : "standard";
+  const comparisonKw = optionMode === "comparison" ? Number($("compare-kw").value) : null;
+  if (comparisonKw && comparisonKw === parseInt(options.spec, 10)) {
+    alert("เลือกขนาดเปรียบเทียบที่ต่างจากสเปกหลัก");
+    return;
+  }
+  const market = (optionMode !== "standard" || $("market-choice").checked) && (templateOverride || options.template) === "owner-area-analysis";
+  if (market && !["30 kW | 1 หัวชาร์จ","60 kW | 2 หัวชาร์จ","120 kW | 2 หัวชาร์จ","180 kW | 2 หัวชาร์จ"].includes(options.spec)) {
+    alert("กรุณาเลือกสเปกหนึ่งตู้สำหรับจำลองตลาดสด");
+    return;
+  }
   const payload = {
+    option_mode:optionMode, comparison_kw:comparisonKw,
+    ...(market ? {use_order_profile:$("order-profile").checked, use_meta_energy:$("meta-energy").checked, observed_market_sessions:Number($("market-observed").value)||null, dwell_minutes:Number($("market-dwell").value), vehicle_kw:Number($("market-vehicle").value),
+      station_operating_hours:Number($("market-hours").value)} : {}),
     report_type: templateOverride || options.template,
     site_name: options.siteName || reportSiteName(point),
     province: apiProvinceValue(),
@@ -888,7 +922,8 @@ async function downloadOwnerAreaAnalysis(point, format = "docx", templateOverrid
     const blob = await resp.blob();
     const disposition = resp.headers.get("Content-Disposition") || "";
     const match = disposition.match(/filename="?([^"]+)"?/i);
-    const filename = match ? match[1] : (format === "pdf" ? "owner_area_analysis.pdf" : "owner_area_analysis.docx");
+    const encodedName = disposition.match(/filename\*=utf-8\x27\x27([^;]+)/i);
+    const filename = encodedName ? decodeURIComponent(encodedName[1]) : match ? match[1] : (format === "pdf" ? "owner_area_analysis.pdf" : "owner_area_analysis.docx");
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;

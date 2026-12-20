@@ -357,6 +357,14 @@ class OwnerAreaAnalysisReportRequest(BaseModel):
     station_guns: int | None = Field(None, ge=1)
     station_total_site_kw: float | None = Field(None, gt=0)
     station_max_kw_per_gun: float | None = Field(None, gt=0)
+    option_mode: Literal["standard", "single", "comparison"] = "standard"
+    comparison_kw: int | None = None
+    use_order_profile: bool = False
+    use_meta_energy: bool = False
+    observed_market_sessions: float | None = Field(None, gt=0, le=100000)
+    market_rivals: dict[str, dict[str, float]] = Field(default_factory=dict)
+    dwell_minutes: float | None = Field(None, ge=5, le=1440)
+    vehicle_kw: float = Field(120, gt=0, le=1000)
     station_operating_hours: float = Field(24.0, gt=0, le=24)
     station_availability: float = Field(0.95, gt=0, le=1)
     station_energy_utilization_ceiling: float = Field(0.85, gt=0, le=1)
@@ -1020,6 +1028,11 @@ def owner_area_analysis_report(req: OwnerAreaAnalysisReportRequest):
                 station_guns=req.station_guns,
                 station_total_site_kw=req.station_total_site_kw,
                 station_max_kw_per_gun=req.station_max_kw_per_gun,
+                option_mode=req.option_mode, comparison_kw=req.comparison_kw,
+                use_order_profile=req.use_order_profile,
+                use_meta_energy=req.use_meta_energy,
+                observed_market_sessions=req.observed_market_sessions, market_rivals=req.market_rivals,
+                dwell_minutes=req.dwell_minutes, vehicle_kw=req.vehicle_kw,
                 station_operating_hours=req.station_operating_hours,
                 station_availability=req.station_availability,
                 station_energy_utilization_ceiling=req.station_energy_utilization_ceiling,
@@ -1070,6 +1083,11 @@ def owner_area_analysis_pdf(req: OwnerAreaAnalysisReportRequest):
                 station_guns=req.station_guns,
                 station_total_site_kw=req.station_total_site_kw,
                 station_max_kw_per_gun=req.station_max_kw_per_gun,
+                option_mode=req.option_mode, comparison_kw=req.comparison_kw,
+                use_order_profile=req.use_order_profile,
+                use_meta_energy=req.use_meta_energy,
+                observed_market_sessions=req.observed_market_sessions, market_rivals=req.market_rivals,
+                dwell_minutes=req.dwell_minutes, vehicle_kw=req.vehicle_kw,
                 station_operating_hours=req.station_operating_hours,
                 station_availability=req.station_availability,
                 station_energy_utilization_ceiling=req.station_energy_utilization_ceiling,

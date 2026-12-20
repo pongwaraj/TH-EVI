@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field, replace
+from .market_choice import META_MALL_KWH
 from datetime import datetime
 import html
 import importlib.util
@@ -89,6 +90,14 @@ class OwnerAreaReportRequest:
     station_guns: int | None = None
     station_total_site_kw: float | None = None
     station_max_kw_per_gun: float | None = None
+    option_mode: str = "standard"
+    comparison_kw: int | None = None
+    use_order_profile: bool = False
+    use_meta_energy: bool = False
+    dwell_minutes: float | None = None
+    market_rivals: dict = field(default_factory=dict)
+    observed_market_sessions: float | None = None
+    vehicle_kw: float = 120
     station_operating_hours: float = 24.0
     station_availability: float = 0.95
     station_energy_utilization_ceiling: float = 0.85
@@ -113,7 +122,7 @@ def _report_station_spec(req: OwnerAreaReportRequest) -> StationSpec:
     text = str(req.recommended_spec or "")
     power_match = re.search(r"(\d+(?:\.\d+)?)\s*kW", text, flags=re.IGNORECASE)
     count_match = re.search(r"(\d+)\s*(?:ตู้|cabinet|charger)", text, flags=re.IGNORECASE)
-    port_match = re.search(r"(\d+)(?:\s*-\s*\d+)?\s*(?:ช่อง|port)", text, flags=re.IGNORECASE)
+    port_match = re.search(r"(\d+)(?:\s*-\s*\d+)?\s*(?:หัวชาร์จ|ช่อง|port)", text, flags=re.IGNORECASE)
     power = float(power_match.group(1)) if power_match else 180.0
     cabinets = int(count_match.group(1)) if count_match else 1
     guns = int(port_match.group(1)) if port_match else cabinets * 2
@@ -315,7 +324,70 @@ def _choose_site_name(req: OwnerAreaReportRequest, first_year: dict[str, Any]) -
     return f"{req.province} {req.lat:.4f}, {req.lon:.4f}"
 
 
+def _competition_rows(result):
+    """Apportion the effective deduction in tenths using largest remainders."""
+    items = result.get("competition_weights", result.get("top_competitors", []))
+    units = round(result.get("competitor_penalty_sessions", 0) * 10)
+    weights = [round(item.get("competition_weight", item["sessions"]) * 100_000_000) for item in items]
+    total = sum(weights)
+    if not total or not units:
+        return []
+    shares = [divmod(units * w, total) for w in weights]
+    counts = [q for q, _ in shares]
+    order = sorted(range(len(items)), key=lambda i: -shares[i][1])
+    for i in order[:units - sum(counts)]:
+        counts[i] += 1
+    rows = [dict(item, allocated_sessions=n / 10) for item, n in zip(items, counts)]
+    if len(rows) > 6:
+        rows = rows[:5] + [dict(name=f"สถานีอื่นรวม {len(rows)-5} แห่ง",
+                               allocated_sessions=sum(counts[5:]) / 10)]
+    return rows
+
+
+def _traffic_metric(row):
+    source = row.get("aadt_source") or ""
+    value = _fmt_int(row["aadt_used"])
+    if source == "location_type_default":
+        return ("ฐานจราจรสมมติ", value, "คัน/วัน ตามประเภทพื้นที่ ยังไม่มีผลนับรถ ณ จุดเสนอ")
+    if row.get("corridor"):
+        c = row["corridor"]
+        return ("รถยนต์นั่งที่เข้าถึงได้โดยประมาณ", value,
+                f"คัน/วัน อ้างอิง ทล. {c['route']} กม. {c['km']} ปี {c['year_be']} คิดสัดส่วน {c['direction_share']:.0%}")
+    if source.startswith("doh_2568_estimated_road:"):
+        _, route, km = source.split(":", 2)
+        return ("จราจรอ้างอิง", value, f"คัน/วัน ทล. {route} กม. {km} ปี 2568 จับคู่จากแนวถนนโดยประมาณ")
+    description = {"caller": "ข้อมูลที่ผู้ใช้กำหนด", "doh_section": "จุดสำรวจกรมทางหลวงในตอนทางเดียวกัน",
+                   "highway_bbox": "ประมาณจากแนวทางหลวง"}.get(source, "ยังไม่ยืนยันแหล่งข้อมูล")
+    return ("ฐานจราจร", value, "คัน/วัน " + description)
+
+
+def compare_market_chargers(req, result):
+    from .market_choice import simulate
+    if not req.dwell_minutes or not result.get("competition_weights") or not result.get("gross_area_demand_sessions"):
+        raise ValueError("ต้องมีเวลาจอด ดีมานด์รวม และข้อมูลคู่แข่ง")
+    choices = []
+    for kw, ports in [(30, 1), (60, 2), (120, 2), (180, 2)]:
+        c = simulate(req, result, kw, ports)
+        c["diverted"] = round(c["preferred"] - choices[0]["preferred"], 1) if choices else 0
+        c["single_head_demand"] = simulate(req, result, kw, 1)["preferred"]
+        c["weights"] = [dict(r, competition_weight=w) for r, w in
+                        zip(result["competition_weights"], c["allocations"])]
+        c["competitors"] = _competition_rows(dict(competition_weights=c["weights"],
+                                                competitor_penalty_sessions=c["competing"]))
+        choices.append(c)
+    return choices
+
+
+def _energy_request(req):
+    if req.use_order_profile and req.dwell_minutes and req.report_type == "owner-area-analysis":
+        return replace(req, avg_kwh_per_session=25317.06/840, use_meta_energy=False)
+    if req.use_meta_energy and req.dwell_minutes and req.report_type == "owner-area-analysis":
+        return replace(req, avg_kwh_per_session=META_MALL_KWH)
+    return req
+
+
 def _projection_rows(req: OwnerAreaReportRequest) -> list[dict[str, Any]]:
+    req = _energy_request(req)
     from .spatial import analyze_click_location
 
     rows: list[dict[str, Any]] = []
@@ -336,6 +408,23 @@ def _projection_rows(req: OwnerAreaReportRequest) -> list[dict[str, Any]]:
                 "A site-level demand forecast is not available for this area model yet. "
                 "The current result is screening-only and cannot support financial projections."
             )
+        if req.dwell_minutes and req.report_type == "owner-area-analysis":
+            spec = _report_station_spec(req)
+            if req.observed_market_sessions is not None:
+                if not rows:
+                    if not result["gross_area_demand_sessions"]:
+                        raise ValueError("ไม่มีฐานดีมานด์สำหรับสอบเทียบ")
+                    calibration = req.observed_market_sessions / result["gross_area_demand_sessions"]
+                result["gross_area_demand_sessions"] = round(result["gross_area_demand_sessions"] * calibration, 1)
+            choices = compare_market_chargers(req, result)
+            result["option_results"] = choices
+            chosen = next((c for c in choices if c["kw"] == spec.total_site_kw and c["ports"] == spec.guns), None)
+            if not chosen:
+                raise ValueError("เลือก 30 kW 1 หัว หรือ 60, 120, 180 kW 2 หัว จำนวนหนึ่งตู้")
+            result.update(market_choice=chosen, competition_weights=chosen["weights"], net_sessions_per_day=chosen["preferred"],
+                          competitor_penalty_sessions=round(result["gross_area_demand_sessions"] - chosen["preferred"], 1))
+        result["competition_rows"] = _competition_rows(result)
+        result["traffic_metric"] = _traffic_metric(result) if "aadt_used" in result else None
         result["area_daily_kwh"] = result["daily_kwh"]
         service = _service_result(req, result["net_sessions_per_day"])
         result.update({
@@ -345,7 +434,13 @@ def _projection_rows(req: OwnerAreaReportRequest) -> list[dict[str, Any]]:
             "service_capacity_kwh_per_day": service["daily_energy_capacity_kwh"],
             "capacity_limited": service["capacity_limited"],
         })
-        result["daily_kwh"] = round(result["served_sessions_per_day"] * req.avg_kwh_per_session, 1)
+        energy = req.avg_kwh_per_session
+        if "market_choice" in result:
+            chosen = result["market_choice"]
+            energy = chosen["energy"]
+            result.update(served_sessions_per_day=chosen["served"], service_capacity_sessions_per_day=chosen["capacity"],
+                          capacity_limited=chosen["preferred"] > chosen["capacity"])
+        result["daily_kwh"] = chosen["daily_kwh"] if "market_choice" in result else round(result["served_sessions_per_day"] * energy, 1)
         annual_kwh = result["daily_kwh"] * 365.0
         annual_revenue = annual_kwh * req.price_per_kwh
         annual_owner_gp = annual_kwh * req.owner_gp_per_kwh
@@ -871,6 +966,16 @@ def _owner_summary(req, site_name, first, last):
         f"ปี {req.start_year} คาดว่าสถานีที่ {site_name} จะให้บริการชาร์จเฉลี่ย {served} ครั้งต่อวัน "
         f"คิดเป็นพลังงาน {_fmt_num(first['daily_kwh'])} kWh ต่อวัน"
     ]
+    if first.get("market_choice"):
+        if req.use_order_profile:
+            lines.append("จำลองด้วยพลังงานและกำลังเฉลี่ยรายครั้งจาก Meta Mall ก.ค. 2569 จำนวน 840 รายการ ยังไม่ได้ยืนยันจำนวนลูกค้าของตลาด")
+        elif req.use_meta_energy:
+            lines.append("ใช้พลังงานเฉลี่ย 26.11 kWh จาก Meta Mall เชียงใหม่ ก.ย.–พ.ย. 2569 เป็นสมมติฐานเปรียบเทียบ ยังไม่มีผลวัดพลังงานที่ตลาดนี้")
+        lines.append(f"ฐานยอดรวมจากการสำรวจ {req.observed_market_sessions:g} ครั้ง/วัน" if req.observed_market_sessions else "ฐานประมาณการพื้นที่ ยังไม่มีตัวเลขสอบเทียบในพื้นที่")
+        lines.append("ใช้สัดส่วนเริ่มชาร์จรายชั่วโมงของ Meta Mall หากหัวเต็มถือว่าไม่รอ" if req.use_order_profile and req.station_operating_hours == 24 else "สมมติผู้เข้าชาร์จช่วงแรก กลางวัน และช่วงท้าย 50%, 20%, 30% ตามลำดับ หากหัวเต็มถือว่าไม่รอ")
+        lines.append(f"กรณีจำลองเทียบกับ 30 kW หนึ่งหัว จอด {req.dwell_minutes:g} นาที รถรับไฟสูงสุด {req.vehicle_kw:g} kW "
+                     f"แบ่งกำลังตามโอกาสใช้พร้อมกัน เปิด {req.station_operating_hours:g} ชม./วัน "
+                     f"ความต้องการก่อนจำกัดกำลังบริการต่างจากฐาน {first['market_choice']['diverted']:+.1f} ครั้ง/วัน โดยถือว่าความต้องการรวมคงเดิม")
     if first["eligibility_status"] in {"rejected", "ineligible"}:
         lines.insert(0, _thai_eligibility_reason(first["eligibility_reason"]))
     else:
@@ -901,15 +1006,15 @@ def _owner_metrics(req, first):
         ("ส่วนที่สถานีอื่นรับไป", _fmt_num(first["competitor_penalty_sessions"]), "จำนวนครั้งต่อวันที่คาดว่าผู้ใช้รถจะเลือกชาร์จที่สถานีอื่น"),
         ("ความต้องการสุทธิ", _fmt_num(first["net_sessions_per_day"]), "จำนวนครั้งต่อวันที่เหลือสำหรับทำเลนี้ หลังคำนึงถึงการแข่งขันและการเข้าถึงพื้นที่"),
         ("การใช้บริการที่คาดไว้", _fmt_num(first["served_sessions_per_day"]), "จำนวนครั้งต่อวันที่สถานีรองรับได้ตามกำลังไฟ จำนวนช่องชาร์จ และเวลาที่เปิดให้บริการ"),
-        ("พลังงานที่จ่ายต่อวัน", _fmt_num(first["daily_kwh"]), f"หน่วยเป็น kWh คำนวณจากการชาร์จเฉลี่ย {_fmt_num(req.avg_kwh_per_session)} kWh ต่อครั้ง"),
+        ("พลังงานที่จ่ายต่อวัน", _fmt_num(first["daily_kwh"]), f"หน่วยเป็น kWh คำนวณจากการชาร์จเฉลี่ย {_fmt_num(first.get('market_choice', {}).get('energy', req.avg_kwh_per_session))} kWh ต่อครั้ง"),
         ("ลักษณะทำเล", _thai_location_type(first["location_type"]), "ประเภทพื้นที่โดยรอบจุดที่เสนอ"),
         ("ผลคัดกรองทำเล", _thai_eligibility(first["eligibility_status"]), _thai_eligibility_reason(first["eligibility_reason"])),
-        ("ปริมาณรถผ่าน", _fmt_int(first["aadt_used"]), "จำนวนรถที่ผ่านเส้นทางอ้างอิงเฉลี่ยต่อวันตลอดปี (คัน/วัน)"),
+        first.get("traffic_metric") or _traffic_metric(first),
         ("ความเชื่อมั่นของข้อมูล", _thai_confidence(first["confidence"]), "ประเมินจากข้อมูลสถานที่สำคัญ ย่านกิจกรรม และสถานีชาร์จใกล้เคียง"),
     ]
     if req.metric_label and req.metric_value is not None:
         label = {"Demand": "คะแนนความต้องการ", "Net opportunity": "คะแนนหลังหักผลการแข่งขัน"}.get(req.metric_label, req.metric_label)
-        rows.append(("คะแนนบนแผนที่", _fmt_num(req.metric_value), label))
+        rows.append(("คะแนนบนแผนที่", _fmt_num(req.metric_value), label + " ใช้เปรียบเทียบทำเล"))
     return rows
 
 
@@ -922,7 +1027,7 @@ def _owner_details(req, site_name):
         ("พิกัด", f"{req.lat:.6f}, {req.lon:.6f}"),
         ("ช่วงประมาณการ", f"{req.start_year}–{req.end_year} ({scenario})"),
         ("ขอบเขตแผนที่", mode),
-        ("พลังงานเฉลี่ยต่อครั้ง", f"{_fmt_num(req.avg_kwh_per_session)} kWh"),
+        ("ค่าเฉลี่ยชุดอ้างอิง" if req.use_order_profile else "เป้าหมายต่อครั้ง" if req.dwell_minutes else "พลังงานเฉลี่ยต่อครั้ง", f"{_fmt_num(req.avg_kwh_per_session)} kWh"),
         ("ขนาดสถานีที่ประเมิน", req.recommended_spec or f"กำลังไฟรวม {spec.total_site_kw:g} kW จำนวน {spec.guns} หัวชาร์จ"),
     ]
 
@@ -1735,12 +1840,12 @@ def _build_pdf_story(
     rank_rows(
         "สถานที่ที่ดึงดูดผู้ใช้รถในบริเวณใกล้เคียง",
         first_year["top_pois"],
-        [("rank", "#"), ("name", "สถานที่"), ("category", "ประเภท"), ("distance_km", "ระยะ กม."), ("sessions", "ผลต่อความต้องการ (ครั้ง/วัน)")],
+        [("rank", "#"), ("name", "สถานที่"), ("category", "ประเภท"), ("distance_km", "ระยะ กม."), ("sessions", "คะแนนสถานที่")],
     )
     rank_rows(
-        "คู่แข่งหลักในพื้นที่",
-        first_year["top_competitors"],
-        [("rank", "#"), ("name", "ชื่อสถานี"), ("network", "เครือข่าย"), ("distance_km", "ระยะ กม."), ("sessions", "ผลจากการแข่งขัน (ครั้ง/วัน)")],
+        "คู่แข่งในพื้นที่ · แบ่งยอดหักตามน้ำหนักการแข่งขันของแบบจำลอง",
+        first_year["competition_rows"],
+        [("rank", "#"), ("name", "ชื่อสถานี"), ("network", "เครือข่าย"), ("distance_km", "ระยะ กม."), ("allocated_sessions", "ส่วนแบ่งประมาณการ (ครั้ง/วัน)")],
     )
     if req.report_type == "owner-area-analysis":
         rank_rows(
@@ -1818,6 +1923,7 @@ def _build_pdf_story(
 
 def _prepare_pdf_payload(req: OwnerAreaReportRequest) -> dict[str, Any]:
     REPORT_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    req = _energy_request(req)
     projection_rows = _projection_rows(req)
     first_year = projection_rows[0]
     final_year = projection_rows[-1]
@@ -1881,6 +1987,9 @@ def _bundled_python_executable() -> Path | None:
 
 
 def create_owner_area_analysis_pdf(req: OwnerAreaReportRequest) -> Path:
+    if req.option_mode != "standard":
+        from .executive_options import export
+        return export(req, REPORT_OUTPUT_DIR, pdf=True)
     if importlib.util.find_spec("reportlab"):
         return _create_owner_area_analysis_pdf_internal(req)
 
@@ -1926,7 +2035,11 @@ def create_owner_area_analysis_pdf(req: OwnerAreaReportRequest) -> Path:
 
 
 def create_owner_area_analysis_report(req: OwnerAreaReportRequest) -> Path:
+    if req.option_mode != "standard":
+        from .executive_options import export
+        return export(req, REPORT_OUTPUT_DIR, pdf=False)
     REPORT_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    req = _energy_request(req)
     projection_rows = _projection_rows(req)
     first_year = projection_rows[0]
     final_year = projection_rows[-1]
@@ -1952,19 +2065,19 @@ def create_owner_area_analysis_report(req: OwnerAreaReportRequest) -> Path:
                 ("name", "สถานที่"),
                 ("category", "ประเภท"),
                 ("distance_km", "ระยะ กม."),
-                ("sessions", "ผลต่อความต้องการ (ครั้ง/วัน)"),
+                ("sessions", "คะแนนสถานที่"),
             ],
         )
         _add_rank_table(
             doc,
-            "คู่แข่งหลักในพื้นที่",
-            first_year["top_competitors"],
+            "คู่แข่งในพื้นที่ · แบ่งยอดหักตามน้ำหนักการแข่งขันของแบบจำลอง",
+            first_year["competition_rows"],
             [
                 ("rank", "#"),
                 ("name", "ชื่อสถานี"),
                 ("network", "เครือข่าย"),
                 ("distance_km", "ระยะ กม."),
-                ("sessions", "ผลจากการแข่งขัน (ครั้ง/วัน)"),
+                ("allocated_sessions", "ส่วนแบ่งประมาณการ (ครั้ง/วัน)"),
             ],
         )
         _add_map_snapshot(doc, map_path)
@@ -1983,19 +2096,19 @@ def create_owner_area_analysis_report(req: OwnerAreaReportRequest) -> Path:
                 ("name", "สถานที่"),
                 ("category", "ประเภท"),
                 ("distance_km", "ระยะ กม."),
-                ("sessions", "ผลต่อความต้องการ (ครั้ง/วัน)"),
+                ("sessions", "คะแนนสถานที่"),
             ],
         )
         _add_rank_table(
             doc,
-            "คู่แข่งหลักในพื้นที่",
-            first_year["top_competitors"],
+            "คู่แข่งในพื้นที่ · แบ่งยอดหักตามน้ำหนักการแข่งขันของแบบจำลอง",
+            first_year["competition_rows"],
             [
                 ("rank", "#"),
                 ("name", "ชื่อสถานี"),
                 ("network", "เครือข่าย"),
                 ("distance_km", "ระยะ กม."),
-                ("sessions", "ผลจากการแข่งขัน (ครั้ง/วัน)"),
+                ("allocated_sessions", "ส่วนแบ่งประมาณการ (ครั้ง/วัน)"),
             ],
         )
         _add_map_snapshot(doc, map_path)
@@ -2014,19 +2127,19 @@ def create_owner_area_analysis_report(req: OwnerAreaReportRequest) -> Path:
                 ("name", "สถานที่"),
                 ("category", "ประเภท"),
                 ("distance_km", "ระยะ กม."),
-                ("sessions", "ผลต่อความต้องการ (ครั้ง/วัน)"),
+                ("sessions", "คะแนนสถานที่"),
             ],
         )
         _add_rank_table(
             doc,
-            "คู่แข่งหลักในพื้นที่",
-            first_year["top_competitors"],
+            "คู่แข่งในพื้นที่ · แบ่งยอดหักตามน้ำหนักการแข่งขันของแบบจำลอง",
+            first_year["competition_rows"],
             [
                 ("rank", "#"),
                 ("name", "ชื่อสถานี"),
                 ("network", "เครือข่าย"),
                 ("distance_km", "ระยะ กม."),
-                ("sessions", "ผลจากการแข่งขัน (ครั้ง/วัน)"),
+                ("allocated_sessions", "ส่วนแบ่งประมาณการ (ครั้ง/วัน)"),
             ],
         )
         _add_rank_table(

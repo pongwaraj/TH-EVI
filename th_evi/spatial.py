@@ -1600,6 +1600,7 @@ def competitor_penalty_field(
     total = 0.0
     contributions = []
     skipped_without_coordinates = 0
+    seen_ids = set()
     for competitor in competitors:
         if (competitor.get("kind") in {"pending", "ac"}
                 or competitor.get("access_scope") in {"brand_access_unconfirmed", "pending_review"}):
@@ -1614,6 +1615,11 @@ def competitor_penalty_field(
         if distance > max_distance_km:
             continue
 
+        station_id = str(competitor.get("station_id") or "").strip()
+        if station_id:
+            if station_id in seen_ids:
+                continue
+            seen_ids.add(station_id)
         guns = _parse_guns(competitor)
         compatible = _float_or_none(competitor.get("ccs2"))
         if compatible is not None and compatible > 0:
@@ -1640,6 +1646,7 @@ def competitor_penalty_field(
             "guns": guns,
             "max_kw": round(max_kw, 0),
             "power_is_assumed": reported_power is None,
+            "competition_weight": round(sessions, 8),
             "sessions": round(sessions, 1),
             "verification_status": competitor.get("verification_status") or "unknown",
             "confidence": competitor.get("confidence") or "unknown",
@@ -2102,6 +2109,7 @@ def analyze_click_location(
         "top_business_areas": business_area_contributions[:5],
         "top_districts": district_contributions[:5],
         "top_competitors": competitor_contributions[:5],
+        "competition_weights": competitor_contributions,
         "zone_count": len(zone_contributions),
         "business_area_count": len(business_area_contributions),
         "poi_count": len(poi_contributions),

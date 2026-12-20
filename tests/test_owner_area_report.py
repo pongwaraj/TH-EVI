@@ -159,3 +159,119 @@ def test_choose_tile_zoom_steps_down_when_bounds_are_large():
     )
     assert zoom < 14
     assert zoom >= 11
+
+
+def test_market_report_balances_all_years(monkeypatch):
+    import th_evi.spatial as spatial
+    monkeypatch.setattr(spatial, "_post_json", lambda *args: {"elements": []})
+    req = OwnerAreaReportRequest("ตลาดสดแม่ทองคำ", "Phayao", 19.138762, 99.911385,
+                                 recommended_spec="30 kW | 1 หัวชาร์จ")
+    assert _report_station_spec(req).guns == 1
+    rows = _projection_rows(req)
+    assert rows[0]["traffic_metric"][0] == "ฐานจราจรสมมติ"
+    assert len(rows[0]["competition_rows"]) == 6
+    for row in rows:
+        allocated = sum(c["allocated_sessions"] for c in row["competition_rows"])
+        assert allocated == pytest.approx(row["competitor_penalty_sessions"])
+        assert allocated + row["net_sessions_per_day"] == pytest.approx(row["gross_area_demand_sessions"])
+        assert row["daily_kwh"] == pytest.approx(row["served_sessions_per_day"] * 35)
+
+
+def test_competition_grouping_and_duplicate_ids():
+    from th_evi.spatial import competitor_penalty_field
+    from th_evi.owner_area_report import _competition_rows
+    stations = [dict(station_id=str(i), lat=19, lon=99) for i in range(8)]
+    assert competitor_penalty_field(19, 99, stations) == competitor_penalty_field(
+        19, 99, stations + stations)
+    rows = _competition_rows(dict(competition_weights=[{"sessions": 1}] * 8,
+                                  competitor_penalty_sessions=5.1))
+    assert len(rows) == 6
+    assert sum(row["allocated_sessions"] for row in rows) == pytest.approx(5.1)
+
+
+def test_market_choice_fixed_pool_and_dwell(monkeypatch):
+    from dataclasses import replace
+    from th_evi import spatial, owner_area_report as reports
+    monkeypatch.setattr(spatial, "_post_json", lambda *args: {"elements": []})
+    req = OwnerAreaReportRequest("ตลาดสดแม่ทองคำ", "Phayao", 19.138762, 99.911385,
+                                 recommended_spec="30 kW | 1 หัวชาร์จ", end_year=2026)
+    base = _projection_rows(req)[0]
+    for minutes in (20, 30, 45):
+        case = replace(req, dwell_minutes=minutes)
+        choices = reports.compare_market_chargers(case, base)
+        assert choices == reports.compare_market_chargers(case, dict(base, net_sessions_per_day=1))
+        assert choices[0]["periods"][0]["busy"] > choices[0]["periods"][1]["busy"]
+        assert choices[1]["periods"][0]["busy"] < choices[0]["periods"][0]["busy"]
+        for c in choices:
+            spec = f"{c['kw']} kW | {c['ports']} หัวชาร์จ"
+            row = _projection_rows(replace(case, recommended_spec=spec))[0]
+            assert row["served_sessions_per_day"] == c["served"]
+            assert sum(x["allocated_sessions"] for x in row["competition_rows"]) + c["preferred"] == pytest.approx(base["gross_area_demand_sessions"])
+            assert c["energy"] <= min(35, c["kw"] * minutes / 60) + .005
+            assert sum(c["allocations"]) + c["preferred"] == pytest.approx(14.4, abs=.051)
+        if minutes == 30:
+            assert 15 < choices[1]["energy"] < 30
+        if minutes == 45:
+            assert choices[-1]["served"] == choices[-2]["served"]
+    short = _projection_rows(replace(case, station_operating_hours=2))[0]
+    assert short["capacity_limited"]
+    assert short["served_sessions_per_day"] < short["net_sessions_per_day"]
+
+    observed = _projection_rows(replace(case, observed_market_sessions=20))[0]
+    assert observed["gross_area_demand_sessions"] == 20
+    rival = base["competition_weights"][0]["name"]
+    priced = reports.compare_market_chargers(replace(case, market_rivals={rival: {"price_delta": 2}}), base)
+    closed = reports.compare_market_chargers(replace(case, market_rivals={rival: {"access": 0}}), base)
+    assert closed[0]["allocations"][0] == 0
+    assert closed[0]["preferred"] > priced[0]["preferred"] > choices[0]["preferred"]
+
+def test_meta_energy_is_optional_and_preserves_market_volume(monkeypatch):
+    from dataclasses import replace
+    from th_evi import spatial
+    monkeypatch.setattr(spatial, "_post_json", lambda *args: {"elements": []})
+    req = OwnerAreaReportRequest("ตลาดสดแม่ทองคำ", "Phayao", 19.138762, 99.911385,
+                                 recommended_spec="120 kW | 2 หัวชาร์จ", end_year=2026, dwell_minutes=30)
+    old = _projection_rows(req)[0]
+    calibrated = _projection_rows(replace(req, use_meta_energy=True))[0]
+    assert old["gross_area_demand_sessions"] == calibrated["gross_area_demand_sessions"]
+    assert calibrated["market_choice"]["energy"] == pytest.approx(26.11)
+    assert calibrated["daily_kwh"] < old["daily_kwh"]
+    assert req.avg_kwh_per_session == 35
+
+
+def test_order_distribution_market(monkeypatch):
+    from th_evi import spatial
+    from th_evi.market_choice import order_profile, order_energy
+    monkeypatch.setattr(spatial, "_post_json", lambda *args: {"elements": []})
+    data = order_profile()
+    assert sum(data["hourly_starts"]) == sum(v[2] for v in data["kwh_mean_kw_count"]) == 840
+    assert order_energy(60, .5) == pytest.approx(23.026, abs=.1)
+    results = []
+    for kw in (30, 60, 120, 180):
+        req = OwnerAreaReportRequest("ตลาดสดแม่ทองคำ", "Phayao", 19.138762, 99.911385,
+            recommended_spec=f"{kw} kW | {1 if kw == 30 else 2} หัวชาร์จ",
+            dwell_minutes=30, use_order_profile=True, end_year=2026)
+        row = _projection_rows(req)[0]
+        assert row["gross_area_demand_sessions"] == 14.4
+        assert row["market_choice"]["energy"] <= min(kw/2, 30.14)
+        results.append(row["daily_kwh"])
+    assert results[2] < results[3] < results[2]*1.05
+
+
+@pytest.mark.parametrize("mode", ["single", "comparison"])
+def test_online_market_options(tmp_path, monkeypatch, mode):
+    from th_evi import spatial, executive_options, owner_area_report
+    def offline(*args):
+        raise OSError("offline")
+    monkeypatch.setattr(spatial, "_post_json", lambda *args: {"elements": []})
+    monkeypatch.setattr(executive_options, "base", offline)
+    monkeypatch.setattr(owner_area_report, "REPORT_OUTPUT_DIR", tmp_path)
+    req = OwnerAreaReportRequest("ตลาดสดแม่ทองคำ", "Phayao", 19.138762, 99.911385,
+        recommended_spec="120 kW | 2 หัวชาร์จ", option_mode=mode, comparison_kw=60,
+        dwell_minutes=30, use_order_profile=True)
+    with ZipFile(create_owner_area_analysis_report(req)) as doc:
+        xml = doc.read("word/document.xml").decode()
+        assert "3,819" in xml and ("3,090" in xml) == (mode == "comparison")
+        assert len([n for n in doc.namelist() if n.startswith("word/media/")]) == 3
+    pdf = create_owner_area_analysis_pdf(req).read_bytes()
+    assert pdf.startswith(b"%PDF") and pdf.count(b"/Type /Page\n") == 2
