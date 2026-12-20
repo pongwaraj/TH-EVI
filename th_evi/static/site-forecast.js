@@ -142,9 +142,25 @@
       if (adjusted) {
         const comparison = document.createElement('div');
         comparison.className = 'sf-detail';
-        comparison.dataset.calibrated = adjusted.sessions;
-        comparison.textContent = adjusted.text;
-        container.append(comparison);
+        const label = document.createElement('label');
+        label.textContent = 'ประเภททำเลสำหรับปรับเทียบ';
+        const select = document.createElement('select');
+        select.dataset.venueType = '';
+        select.style.maxWidth = '100%';
+        window.THEVIVenueOptions(select, result.calibration, context.venueType);
+        label.append(select);
+        function refreshComparison() {
+          const current = window.THEVICalibration(result.calibration, request.station.total_site_kw, select.value);
+          comparison.dataset.calibrated = current.sessions;
+          comparison.textContent = current.text;
+        }
+        select.onchange = () => {
+          context.venueType = select.value;
+          refreshComparison();
+          onUpdate();
+        };
+        refreshComparison();
+        container.append(label, comparison);
       }
       if (result.missing_competitor_evidence?.length) {
         const note = document.createElement('div'); note.className = 'sf-detail sf-warning';

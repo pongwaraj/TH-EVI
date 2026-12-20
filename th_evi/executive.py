@@ -216,7 +216,7 @@ def analyze(loc: Location):
         if spatial.km_between(loc.lat, loc.lon, jd["latitude"], jd["longitude"]) <= jd["match_radius_km"]:
             project = jd
     from .demand_calibration import curve
-    return dict(calibration=curve(province, year, net), planned_project=project, province=province, thai=THAI[province], year=year, net=net,
+    return dict(calibration=curve(province, year, net, loc.lat, loc.lon, result["top_pois"]), planned_project=project, province=province, thai=THAI[province], year=year, net=net,
                 gross=result["gross_area_demand_sessions"], penalty=result["competitor_penalty_sessions"],
                 status=result["eligibility_status"], pois=sorted(pois, key=lambda p: p["distance_km"]),
                 screening=screening, traffic=traffic, traffic_note=traffic_note,

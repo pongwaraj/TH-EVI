@@ -215,7 +215,7 @@ function plan() {
 }
 
 function calibratedPlan() {
-  return window.THEVICalibration(result?.calibration, Number(fields.kw.value) * Number(fields.cabinets.value));
+  return window.THEVICalibration(result?.calibration, Number(fields.kw.value) * Number(fields.cabinets.value), $("venue-type").value);
 }
 
 function preview() {
@@ -346,6 +346,7 @@ async function analyze(example=false, keepPlan=false) {
   $("jd-project").hidden = true;
   const id = ++analysisId;
   point = result = null;
+  $("calibration").hidden = true;
   if (!keepPlan) clearAccess();
   $("traffic-panel").hidden = true;
   resetPreview();
@@ -373,6 +374,7 @@ async function analyze(example=false, keepPlan=false) {
       throw Error("ไม่มีสี Heat Map ในมุมมองนี้ กรุณาตรวจจังหวัดหรือเลือกจุดใกล้เคียง");
     }
     result = data;
+    window.THEVIVenueOptions($("venue-type"), data.calibration, keepPlan ? $("venue-type").value : null);
     $("jd-project").hidden = !data.planned_project;
     if (data.planned_project) $("jd-details").textContent = "แผนร้านค้า " + data.planned_project.retail_units + " ล็อก · " + data.planned_project.scenario_basis;
     point = {lat,lon,province:data.province,resolution_km};

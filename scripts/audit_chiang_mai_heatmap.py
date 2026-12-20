@@ -66,6 +66,7 @@ def verify_orders(folder, record):
     for key, value in metrics.items():
         if not isclose(record[key], value, abs_tol=1e-8):
             raise ValueError(f"{record['station_id']} mismatch in {key}")
+    metrics["recent_orders"] = sum(counts[-21:-7])
     metrics["training_orders"] = sum(counts[:-7])
     metrics["training_days"] = len(counts) - 7
     metrics["test_orders"] = counts[-7:]
@@ -128,7 +129,7 @@ def audit(orders_dir=None):
                        legacy_without_self=estimate, difference_from_mean_pct=100*(estimate/mean-1))
         report["sites"][name] = row
     if orders_dir is not None:
-        from th_evi.demand_calibration import TRAIN, calibrated, fit
+        from th_evi.demand_calibration import TRAIN, VENUES, by_venue, calibrated, fit
         cases = {}
         for name, (power, baseline, total, days) in TRAIN.items():
             obs = actual[name]
@@ -136,13 +137,19 @@ def audit(orders_dir=None):
             if (obs["training_orders"], obs["training_days"], net, obs["analysis_window"]["to"]) != (
                     total, days, baseline, "2026-11-12"):
                 raise ValueError(f"Calibration inputs changed for {name}")
-            other = fit(row for key, row in TRAIN.items() if key != name)
+            group, recent, *_ = VENUES[name]
+            if obs["recent_orders"] != recent or len(obs["test_orders"]) != 7:
+                raise ValueError(f"Venue training window changed for {name}")
+            remaining = {key: row for key, row in TRAIN.items() if key != name}
+            other = fit(remaining.values())
             cases[name] = dict(before=net, after=calibrated(net, power),
+                               venue=by_venue(net, power, group),
+                               unseen_venue=by_venue(net, power, group, remaining),
                                unseen_site=calibrated(net, power, other),
                                actual=sum(obs["test_orders"]) / 7)
         report["calibration"] = dict(test_window=["2026-11-06", "2026-11-12"], sites=cases,
             weekly_mean_mae={key: sum(abs(row[key]-row["actual"]) for row in cases.values()) / len(cases)
-                             for key in ("before", "after", "unseen_site")})
+                             for key in ("before", "after", "venue", "unseen_site", "unseen_venue")})
     return report
 
 

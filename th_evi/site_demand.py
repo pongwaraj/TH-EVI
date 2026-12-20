@@ -334,7 +334,7 @@ def preview_site_demand(*, province, lat, lon, year, station, average_session_kw
         from .spatial import analyze_click_location
         point = analyze_click_location(lat, lon, "Chiang Mai", year=year, method="legacy")
         if point["eligibility_status"] != "rejected":
-            result["calibration"] = curve("Chiang Mai", year, point["net_sessions_per_day"])
+            result["calibration"] = curve("Chiang Mai", year, point["net_sessions_per_day"], lat, lon, point["top_pois"])
     result.update(province=canonical, lat=lat, lon=lon, year=year, heatmap_changed=False,
                   session_energy_basis=session_energy,
                   public_access_assumed=True, daily_demand_holdout=validation,

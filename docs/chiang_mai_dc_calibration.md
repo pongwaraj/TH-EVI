@@ -19,3 +19,31 @@ Fit log(observed mean / legacy net) against log(total kW / 120), one observation
 | Meta Mall | Jun 29 | 4875 / 130 | 48.14 | 19.70 | 41.88 | 55.57 |
 
 Mean absolute error across three station weekly averages in sessions/day is 14.33 before, 4.30 after and 6.49 with each station excluded from fitting its own correction. Grand Siri worsens. This test does not measure daily fluctuations, validate the separate energy-transfer model or establish accuracy for new sites. Freeze this version before collecting a later validation period.
+
+## Venue comparison cm-dc-venue-20261105
+
+The original power curve is frozen. For each of the three observed groups we
+compare mean sessions from Oct 23 to Nov 5 inclusive with the unrounded
+power estimate at the reference station. The additional log multiplier is
+the sum of those log ratios divided by (number of stations + 1). With one
+station per group this halves the residual on the log scale. The common
+14-day window is the longest shared post-run-in training period. The
+difference includes both recency and venue effects. It cannot identify
+their separate contributions.
+
+| Group | Training orders in 14 days | Power only | With venue | Nov 6–12 mean |
+|---|---:|---:|---:|---:|
+| Office / retail | 24 | 2.39 | 2.03 | 0.57 |
+| Apartment / condo | 227 | 12.76 | 14.38 | 17.57 |
+| Community mall | 690 | 41.88 | 45.43 | 48.14 |
+
+MAE across station averages falls from 4.30 to 2.45 visits/day. The same
+week was inspected during earlier development. This is a retrospective
+comparison. When each station is omitted from both fitting steps its group
+has no peer, so the result reverts to the refitted power model (MAE 6.49).
+Collect new stations and later complete weeks before claiming transfer.
+
+Planning and Executive suggest the known venue within 50 m of a reference
+pin, otherwise one unambiguous recognized category from the point model's
+top POIs within 35 m. Users can override the suggestion. Tourism and road
+hubs have no reference yet, so use power only, as do ambiguous sites.
