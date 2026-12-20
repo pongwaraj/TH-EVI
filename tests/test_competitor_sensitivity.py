@@ -70,3 +70,48 @@ def test_road_scope_and_relocated_station():
         route_pressure("Phayao", 19.17, 99.9, [row], [candidate], 3, "balanced")
     with pytest.raises(ValueError):
         route_pressure("Phayao", 19.18, 99.9, [row], [candidate], 3, "balanced")
+
+
+def split_request(**overrides):
+    groups = dict(local=dict(share=.6), transit=dict(share=.3), commercial=dict(share=.1))
+    return client.post(endpoint, json={**payload, "road_groups": groups, **overrides})
+
+
+@pytest.mark.parametrize("limited", [False, True])
+def test_segments_reconcile_after_capacity(limited):
+    station = dict(payload["station"])
+    if limited:
+        station.update(operating_hours=.5, demand_in_open_hours_share=.8)
+    base = client.post(endpoint, json=dict(payload, station=station)).json()["scenarios"][0]
+    result = split_request(station=station).json()
+    row = result["scenarios"][0]
+    parts = row["served_segments"]
+    assert row["capacity_limited"] == limited
+    assert row["estimated_charging_visits_per_day"] == pytest.approx(base["estimated_charging_visits_per_day"])
+    assert sum(v["sessions"] for v in parts.values()) == pytest.approx(row["estimated_charging_visits_per_day"])
+    assert sum(v["kwh"] for v in parts.values()) == pytest.approx(row["site_served_connector_kwh_per_day"])
+    assert parts["day_trip"]["sessions"] + parts["overnight"]["sessions"] == pytest.approx(row["tourist_visits"])
+    a = result["assumptions"]
+    assert sum(g["cars_per_day"] for g in a["road_groups"].values()) + a["tourism"]["overlap_cars"] == pytest.approx(a["flow"])
+
+
+def test_segments_per_group_and_no_visitors():
+    groups = dict(local=dict(share=.6, bev_share=0), transit=dict(share=.3, charge_probability=0),
+                  commercial=dict(share=.1, bev_share=.03, charge_probability=.2))
+    result = split_request(road_groups=groups, tourism=dict(area_share=0)).json()
+    a = result["assumptions"]
+    row = result["scenarios"][0]
+    assert a["pool"] == pytest.approx(15385 * .5 * .1 * .03 * .2)
+    assert row["served_segments"]["commercial"]["sessions"] == pytest.approx(row["estimated_charging_visits_per_day"])
+    groups["commercial"]["bev_share"] = 0
+    empty = split_request(road_groups=groups, tourism=dict(area_share=0)).json()["scenarios"][0]
+    assert all(p["sessions"] == 0 for p in empty["served_segments"].values())
+    groups["commercial"]["share"] = .5
+    assert split_request(road_groups=groups).status_code == 422
+
+
+def test_segments_hotel_and_day_split():
+    row = split_request(tourism=dict(overnight_share=.4)).json()["scenarios"][0]
+    assert row["served_segments"]["overnight"]["sessions"] == pytest.approx(.4 * row["tourist_visits"])
+    row = split_request(tourism=dict(model_return=True, overnight_share=.4, hotel_substitution=1)).json()["scenarios"][0]
+    assert row["served_segments"]["overnight"]["sessions"] == 0

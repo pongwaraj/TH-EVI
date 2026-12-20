@@ -23,3 +23,8 @@
 .sf-rivals [role=status] { white-space: pre-line; background: #edf5fa; padding: 6px; }
 .sf-rivals .sf-road select { width: 100%; max-width: 100%; padding: 4px; }
 .sf-rivals .sf-road a { font-size: 11px; color: #155780; }
+.site-forecast-result table.sf-segments { width:100%; border-collapse:collapse; font-size:12px; font-variant-numeric:tabular-nums; }
+.sf-segments caption { padding:8px 0 4px; text-align:left; color:#153c77; font-weight:600; }
+.site-forecast-result .sf-segments :is(td,th) { padding:5px 4px; border-bottom:1px solid #dce4eb; text-align:right; }
+.site-forecast-result .sf-segments :is(td,th):first-child { text-align:left; }
+.sf-segments tbody tr:last-child { font-weight:700; background:#edf5fa; }

@@ -17,6 +17,12 @@
   defaults.multiTrip = defaults.seasonal = false;
   examples.forEach((row,i) => tripFields.forEach(([key],j) => { defaults[key+i] = row[j]; }));
   months.forEach((_,i) => { defaults['month'+i] = 1; });
+  const roadLabels = {local:'คนในพื้นที่', transit:'รถเดินทางผ่าน', commercial:'รถเชิงพาณิชย์'};
+  Object.assign(defaults, {splitRoad:false, transitPct:30, commercialPct:10});
+  for (const key of Object.keys(roadLabels)) {
+    defaults[key+'Ev'] = '';
+    defaults[key+'Charge'] = '';
+  }
   let settings = { ...defaults }, active = null;
   const cache = new Map();
   try { settings = { ...defaults, ...JSON.parse(localStorage.getItem(storageKey) || '{}') }; } catch (_) {}
@@ -49,6 +55,20 @@
         ${input('outside','น้ำหนักทางเลือกอื่น (1 = มาตรฐาน)','number','min="0.1" max="100" step="0.1"')}
         ${input('openShare','สัดส่วนดีมานด์ในเวลาเปิด (%)','number','min="0" max="100" step="1"')}
       </div><label class="sf-toggle" style="margin-top:10px"><input data-sf="publicAccess" type="checkbox">เปิดให้บุคคลทั่วไปเข้าชาร์จ</label></details>
+      <details><summary>แยกผู้ชาร์จ 5 กลุ่ม</summary>
+        <label class="sf-toggle"><input data-sf="splitRoad" type="checkbox">ทดลองแยกกลุ่มในโมเดลจราจร</label>
+        <div class="sf-detail">ตัวอย่างสัดส่วนรถหลังหักนักท่องเที่ยวที่ซ้ำแล้ว รถเชิงพาณิชย์นับเฉพาะที่อยู่ในยอดจราจรเดิม ใช้กับทุกหมุดจนกว่าจะปิด</div>
+        <div class="sf-grid">
+          ${input('transitPct','รถเดินทางผ่าน (%)','number','min="0" max="100" step="0.1"')}
+          ${input('commercialPct','รถเชิงพาณิชย์ (%)','number','min="0" max="100" step="0.1"')}
+        </div>
+        <div class="sf-detail" data-local-pct></div>
+        <div class="sf-detail">เว้นว่างเพื่อใช้อัตราเดิม ปรับสัดส่วนผู้มาเช้าเย็นกลับและผู้พักค้างคืนในหัวข้อขากลับ</div>
+        ${Object.entries(roadLabels).map(([k,v])=>`<details><summary>${v}</summary><div class="sf-grid">
+          ${input(k+'Ev','สัดส่วน BEV (%)','number','min="0" max="100" step="0.01" placeholder="ตามจังหวัด"')}
+          ${input(k+'Charge','โอกาสชาร์จ (%)','number','min="0" max="100" step="0.01" placeholder="ตามพื้นที่"')}
+        </div></details>`).join('')}
+      </details>
       <details><summary>นักท่องเที่ยวเฉลี่ยตลอดปี</summary>
         <div class="sf-detail">ขอบเขตเส้นประสีเขียว ใช้ยอดทั้งปีรวมวันหยุดและเทศกาล ไม่บวกจำนวนรถซ้ำกับ AADT</div>
         <div class="sf-grid">
@@ -114,6 +134,12 @@
     function updateArea() {
       container.querySelector('[data-sf="poiOverlap"]').disabled = !settings.areaMode || settings.areaShare !== '';
     }
+    function showLocal() {
+      const local = 100 - Number(settings.transitPct) - Number(settings.commercialPct);
+      container.querySelector('[data-local-pct]').textContent = local < -1e-9 ?
+        'สัดส่วนรวมเกิน 100%' : 'คนในพื้นที่ที่เหลือ ' + Math.max(0,local).toFixed(1) + '%';
+    }
+    showLocal();
     updateArea();
     container.querySelectorAll('[data-sf]').forEach(element => {
       const key = element.dataset.sf;
@@ -121,6 +147,7 @@
       else element.value = settings[key];
       element.addEventListener('change', () => {
         settings[key] = element.type === 'checkbox' ? element.checked : element.value;
+        if (key === 'transitPct' || key === 'commercialPct') showLocal();
         if (key === 'areaMode') redrawTourism();
         if (key === 'areaMode' || key === 'areaShare') updateArea();
         if (key === 'cabinets') {
@@ -177,8 +204,18 @@
     const monthWeights = settings.seasonal ? months.map((_,i)=>number('month'+i,0,100)) : null;
     if (monthWeights && !monthWeights.some(Boolean)) throw new Error('ระบุน้ำหนักอย่างน้อยหนึ่งเดือน');
     const hours = number('hours', 1, 24);
-    return { allow_traffic_scenario: true, province: context.province, lat: context.lat, lon: context.lon, year: context.year,
-      tourism: {area_mode:settings.areaMode,
+    let road_groups;
+    if (settings.splitRoad) {
+      const transit = number('transitPct',0,100), commercial = number('commercialPct',0,100);
+      if (transit + commercial > 100 + 1e-9) throw new Error('สัดส่วนรถเดินทางผ่านและรถเชิงพาณิชย์รวมกันเกิน 100%');
+      const shares = {local:Math.max(0,100-transit-commercial), transit, commercial};
+      const rate = key => settings[key] === '' ? null : number(key,0,100)/100;
+      road_groups = Object.fromEntries(Object.entries(shares).map(([k,v]) =>
+        [k, {share:v/100, bev_share:rate(k+'Ev'), charge_probability:rate(k+'Charge')}]));
+    }
+    return { road_groups, allow_traffic_scenario: true, province: context.province, lat: context.lat, lon: context.lon, year: context.year,
+      tourism: {...(settings.splitRoad ? {overnight_share:number('overnight',0,100)/100} : {}),
+        area_mode:settings.areaMode,
         poi_overlap: settings.areaMode && settings.areaShare === '' ? number('poiOverlap',0,100)/100 : 1,
         trip_profiles: profiles, month_weights: monthWeights, model_return: settings.modelReturn,
         ...(settings.modelReturn ? {next_stop_km: number('nextStop', .1, 2000),
@@ -208,6 +245,34 @@
     line.className = warning ? 'sf-detail sf-warning' : 'sf-detail';
     line.textContent = message;
     container.append(line);
+  }
+
+  function segmentTable(row) {
+    const table = document.createElement('table');
+    table.className = 'sf-segments';
+    table.innerHTML = '<caption>ผลจำลองต่อวัน</caption><thead><tr><th>กลุ่ม</th><th>ครั้ง</th><th>kWh</th></tr></thead>';
+    const names = {...roadLabels, day_trip:'มาเช้าเย็นกลับ', overnight:'พักค้างคืน'};
+    const keys = Object.keys(names);
+    // Largest remainders keep the displayed rows additive at both precisions.
+    function rounded(metric, total, scale) {
+      const raw = keys.map(k=>row.served_segments[k][metric]*scale);
+      const ticks = raw.map(Math.floor);
+      const left = Math.round(total*scale) - ticks.reduce((a,b)=>a+b,0);
+      const order = keys.map((_,i)=>i).sort((a,b)=>(raw[b]-ticks[b])-(raw[a]-ticks[a]));
+      for (const i of order.slice(0,Math.max(0,left))) ticks[i]++;
+      return ticks.map(v=>v/scale);
+    }
+    const counts = rounded('sessions',row.estimated_charging_visits_per_day,100);
+    const energy = rounded('kwh',row.site_served_connector_kwh_per_day,10);
+    const body = table.createTBody();
+    function line(label, count, kwh) {
+      const tr = body.insertRow();
+      for (const v of [label, count.toFixed(2), kwh.toFixed(1)]) tr.insertCell().textContent=v;
+    }
+    keys.forEach((k,i)=>line(names[k],counts[i],energy[i]));
+    line('รวม', Math.round(row.estimated_charging_visits_per_day*100)/100,
+      Math.round(row.site_served_connector_kwh_per_day*10)/10);
+    return table;
   }
 
   function compareCompetition(current, request, result, base) {
@@ -241,6 +306,7 @@
     async function refresh() {
       pending?.abort();
       pending = null;
+      box.querySelector('.sf-segments')?.remove();
       const weights = Object.fromEntries(controls.filter(c=>c.value !== '1').map(c=>[c.dataset.rival, Number(c.value)]));
       const distance = mode?.value || 'straight';
       if (distance === 'straight' && !Object.keys(weights).length) {
@@ -265,6 +331,7 @@
         const delta = trial.estimated_charging_visits_per_day - base.estimated_charging_visits_per_day;
         output.textContent = baseline + '\nทดลอง ' + describe(trial) + '\nเปลี่ยนแปลง ' +
           (delta > 0 ? '+' : '') + delta.toFixed(2) + ' ครั้ง/วัน';
+        if (trial.served_segments) box.append(segmentTable(trial));
       } catch {
         if (pending === controller && current === active)
           output.textContent = 'คำนวณผลทดลองไม่ได้ กรุณาตรวจตัวเลือกแล้วลองอีกครั้ง';
@@ -374,6 +441,12 @@
         detail(`${source} ${a.flow.toLocaleString('th-TH')} คัน/วัน · ฝั่งเข้าถึง ${a.direction*100}%`);
         detail(`สัดส่วนรถไฟฟ้าในแบบจำลอง ${(a.fleet_share*100).toFixed(2)}% · โอกาสชาร์จ ${(a.probability*100).toFixed(1)}%`);
         detail(`ต้องการชาร์จ ${a.pool.toFixed(1)} ครั้ง/วัน · ส่วนแบ่งจำลอง ${(row.choice_share*100).toFixed(1)}% ก่อนหักเวลาปิดและความพร้อม`);
+      }
+      if (row.served_segments) {
+        container.append(segmentTable(row));
+        detail('สัดส่วนกลุ่มรถเป็นสมมติฐาน ยอดรวมคิดหลังแบ่งตลาดและจำกัดกำลังให้บริการ');
+      } else if (result.segments_unavailable) {
+        detail('จุดนี้ใช้ยอดขายอ้างอิง จึงยังแยกผู้ชาร์จตามจราจรไม่ได้');
       }
       if (result.method === 'traffic_scenario') compareCompetition(current, request, result, row);
       const mix = result.assumptions.tourism;
