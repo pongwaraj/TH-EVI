@@ -204,6 +204,7 @@ class VisitorOptions(BaseModel):
 
 
 class SiteDemandPreviewRequest(BaseModel):
+    rival_distance: Literal["straight", "outbound", "inbound", "balanced"] = "straight"
     competitor_weights: dict[str, float] = Field(default_factory=dict, max_length=100)
     tourism: VisitorOptions = Field(default_factory=VisitorOptions)
     model_config = ConfigDict(extra="forbid")
@@ -945,10 +946,11 @@ def charging_site_preview(req: SiteDemandPreviewRequest):
         fallback = values.pop("allow_traffic_scenario")
         tourism = values.pop("tourism")
         weights = values.pop("competitor_weights")
+        mode = values.pop("rival_distance")
         if fallback and not (profile_for_province(req.province) or {}).get("site_demand_reference"):
-            result = traffic_preview(**values, competitor_weights=weights)
+            result = traffic_preview(**values, competitor_weights=weights, rival_distance=mode)
         else:
-            if weights:
+            if weights or mode != "straight":
                 raise ValueError("Competitor scenarios require the traffic model")
             result = preview_site_demand(**values)
         if fallback:

@@ -205,10 +205,22 @@
     if (!rivals?.length) return;
     const box = document.createElement('details');
     box.className = 'sf-rivals';
-    box.innerHTML = '<summary></summary><div class="sf-detail">ปรับน้ำหนักการแข่งขันเฉพาะหมุดนี้ 100% คือค่าเดิม 50% คือลดครึ่งหนึ่ง 0% คือไม่นับในการทดลอง ระยะทางเป็นเส้นตรง</div><div class="sf-list"></div><button type="button">คืนค่าเดิม</button><div class="sf-detail" role="status"></div>';
+    box.innerHTML = '<summary></summary><div class="sf-detail">ปรับน้ำหนักการแข่งขันเฉพาะหมุดนี้ 100% คือค่าเดิม 50% คือลดครึ่งหนึ่ง 0% คือไม่นับในการทดลอง ค่าเดิมใช้ระยะเส้นตรง</div><div class="sf-list"></div><button type="button">คืนค่าเดิม</button><div class="sf-detail" role="status"></div>';
     box.querySelector('summary').textContent = 'จำลองการแข่งขัน · ' + rivals.length + ' สถานี DC';
     const list = box.querySelector('.sf-list');
     const output = box.querySelector('[role=status]');
+    const routes = result.assumptions.rival_routes;
+    let mode;
+    if (routes) {
+      const panel = document.createElement('div');
+      panel.className = 'sf-detail sf-road';
+      panel.innerHTML = '<select data-road-mode aria-label="วิธีคิดระยะคู่แข่ง"><option value="straight">ระยะเส้นตรง</option><option value="balanced">เฉลี่ยผลการแข่งขันสองทิศทาง</option><option value="outbound">จากหมุดไปคู่แข่ง</option><option value="inbound">จากคู่แข่งกลับมาที่หมุด</option></select><div></div><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>';
+      panel.querySelector('div').textContent = 'OSRM ' + routes.retrieved + ' · มีเส้นทาง ' + routes.matched +
+        ' แห่ง · ใช้เส้นตรงสำรอง ' + routes.fallback + ' แห่ง · เวลาโดยประมาณ ยังไม่ยืนยันทางเข้า';
+      mode = panel.querySelector('select');
+      mode.onchange = refresh;
+      list.before(panel);
+    }
     const controls = [];
     const describe = row => row.estimated_charging_visits_per_day.toFixed(2) + ' ครั้ง/วัน · ' +
       row.site_served_connector_kwh_per_day.toFixed(1) + ' kWh/วัน · ส่วนแบ่ง ' + (100*row.choice_share).toFixed(2) + '%';
@@ -219,7 +231,8 @@
       pending?.abort();
       pending = null;
       const weights = Object.fromEntries(controls.filter(c=>c.value !== '1').map(c=>[c.dataset.rival, Number(c.value)]));
-      if (!Object.keys(weights).length) {
+      const distance = mode?.value || 'straight';
+      if (distance === 'straight' && !Object.keys(weights).length) {
         output.textContent = baseline;
         onUpdate();
         return;
@@ -233,7 +246,7 @@
       try {
         const res = await fetch('/api/charging-demand/site-preview', {
           method:'POST', headers:{'Content-Type':'application/json'}, signal:controller.signal,
-          body:JSON.stringify({...request, competitor_weights:weights})
+          body:JSON.stringify({...request, competitor_weights:weights, rival_distance:distance})
         });
         if (!res.ok) throw new Error();
         const trial = (await res.json()).scenarios[0];
@@ -259,6 +272,13 @@
       note.textContent = rival.distance_km.toFixed(2) + ' กม. · ' + hours +
         (rival.verification_status === 'public_listing_needs_operator_verification' ? ' · รอยืนยันจากผู้ให้บริการ' : '');
       text.append(note);
+      if (rival.drive) {
+        const drive = document.createElement('small');
+        const leg = (m, s) => (m/1000).toFixed(2) + ' กม. (' + (s/60).toFixed(1) + ' นาที)';
+        drive.textContent = 'ไป ' + leg(rival.drive.out_m, rival.drive.out_s) + ' · กลับ ' +
+          leg(rival.drive.back_m, rival.drive.back_s);
+        text.append(drive);
+      }
       const select = document.createElement('select');
       select.dataset.rival = rival.station_id;
       for (const v of [1,.5,0]) select.add(new Option((v*100)+'%', String(v)));
@@ -268,6 +288,7 @@
       list.append(label);
     }
     box.querySelector('button').onclick = () => {
+      if (mode) mode.value = 'straight';
       controls.forEach(c=>{c.value='1';});
       pending?.abort();
       pending = null;

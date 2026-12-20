@@ -42,3 +42,31 @@ def test_compare_and_reset():
 @pytest.mark.parametrize("weights", [{"unknown-station":0}, {ids[0]:-1}, {ids[1]:1.1}])
 def test_reject_foreign_or_invalid_weights(weights):
     assert client.post(endpoint, json=dict(payload, competitor_weights=weights)).status_code == 422
+
+
+def test_directional_pressure_and_manual_weights():
+    def simulate(mode, weights=None):
+        response = client.post(endpoint, json=dict(payload, rival_distance=mode, competitor_weights=weights or {}))
+        assert response.status_code == 200
+        return response.json()["assumptions"]
+    base, out, back, both = [simulate(m) for m in ("straight", "outbound", "inbound", "balanced")]
+    assert both["rival_routes"]["matched"] >= 9
+    assert both["competition"] == pytest.approx((out["competition"] + back["competition"]) / 2)
+    assert both["competition"] < base["competition"]
+    assert both["pool"] == base["pool"]
+    mg = next(c for c in both["competitors"] if c["station_id"] == ids[1])
+    assert (mg["drive"]["out_m"], mg["drive"]["back_m"]) == (1711.8, 4425.5)
+    assert simulate("balanced", {ids[1]: 0})["competition"] == pytest.approx(
+        both["competition"] - mg["scenario_pressure"])
+
+
+def test_road_scope_and_relocated_station():
+    from th_evi.rival_routes import route_pressure
+    row = dict(station_id=ids[1], lat=19.18, lon=99.9)
+    candidate = dict(station_id=ids[1], pressure=.5, distance_km=1.)
+    assert route_pressure("Phayao", 19.17, 99.9, [row], [candidate], 3, "straight") is None
+    assert candidate["scenario_pressure"] == .5
+    with pytest.raises(ValueError):
+        route_pressure("Phayao", 19.17, 99.9, [row], [candidate], 3, "balanced")
+    with pytest.raises(ValueError):
+        route_pressure("Phayao", 19.18, 99.9, [row], [candidate], 3, "balanced")

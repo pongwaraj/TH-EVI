@@ -22,6 +22,17 @@ const base = process.env.TH_EVI_BASE_URL || 'http://127.0.0.1:8000';
         await box.locator('summary').click();
         const status=box.locator('[role=status]');
         const original=await status.innerText();
+        const distance=box.locator('[data-road-mode]');
+        assert.equal(await distance.inputValue(), 'straight');
+        for (const m of ['outbound','inbound','balanced']) {
+          await distance.selectOption(m);
+          await page.waitForFunction(()=>document.querySelector('#trial .sf-rivals [role=status]').textContent.includes('เปลี่ยนแปลง'));
+          console.log(workspace,lat,m,await status.innerText());
+        }
+        assert(await box.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+        await box.locator('button').click();
+        assert.equal(await distance.inputValue(), 'straight');
+        assert.equal(await status.innerText(), original);
         const values=[];
         for (const w of ['0.5','0']) {
           for (const id of ['byd_hornbill_motor_phayao','mg_lanna_phayao'])

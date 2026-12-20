@@ -2,6 +2,7 @@
 from dataclasses import replace
 from math import sqrt
 
+from .rival_routes import route_pressure
 from .site_fleet import site_fleet
 from .competition import dc_competition_pressure
 from .location import LocationDemandModel
@@ -39,7 +40,7 @@ def sizing(station, kwh, visits):
 
 def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
                     kernel_radius_km, outside_option_weight, scenarios, public_access_assumed,
-                    competitor_weights=None):
+                    competitor_weights=None, rival_distance="straight"):
     from .spatial import load_competitors_for_province
     from .heatmap import generate_province_heatmap
     if not public_access_assumed:
@@ -83,7 +84,8 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
     if (set(weights) - {c["station_id"] for c in candidates}
             or any(not 0 <= w <= 1 for w in weights.values())):
         raise ValueError("Invalid competitor or weight for this location")
-    effective = sum(c["pressure"] * c["weight"] for c in candidates)
+    routes = route_pressure(province, lat, lon, rivals, candidates, kernel_radius_km, rival_distance)
+    effective = sum(c["scenario_pressure"] * c["weight"] for c in candidates)
     # Apply the same shared-power convention as rival sites, but allow
     # partial occupancy: adding a socket cannot reduce the best configuration.
     appeal = max(min(station.max_kw_per_gun, station.total_site_kw / count)
@@ -103,7 +105,7 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
     return dict(method="traffic_scenario", estimate_available=True, forecast_available=False,
                 assumptions=dict(average_session_kwh=kwh, flow=flow, source=source,
                                  direction=direction, fleet_share=fleet, fleet_source=fleet_source, probability=probability,
-                                 pool=pool, competition=effective, competitors=candidates,
+                                 pool=pool, competition=effective, competitors=candidates, rival_routes=routes,
                                  baseline_competition=pressure["pressure"]),
                 missing_competitor_evidence=pressure["unknown_station_ids"], scenarios=rows)
 
