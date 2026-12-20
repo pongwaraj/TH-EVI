@@ -65,7 +65,7 @@
     }
   };
 
-  function mount({ container, map, bounds, getHeatmap, onNavigate, onPoint, getProvince = () => '' }) {
+  function mount({ container, map, bounds, getHeatmap, onNavigate, onPoint, onReport, getProvince = () => '' }) {
     const doc = container.ownerDocument;
     const strings = () => COPY[doc.documentElement.lang === "en" ? "en" : "th"];
     container.classList.add("coordinate-search");
@@ -206,6 +206,16 @@
         links.append(link);
       }
       box.append(title, coordinates, links);
+      if (onReport) {
+        const button = doc.createElement("button");
+        button.type = "button";
+        button.textContent = "สร้างรายงานจากหมุดนี้";
+        button.addEventListener("click", () => {
+          if (loading) return message(copy.loading);
+          onReport(point);
+        });
+        box.append(button);
+      }
       return box;
     }
 

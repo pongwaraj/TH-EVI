@@ -11,7 +11,7 @@
 <script src="/static/heat-cells.js"></script>
 <script src="/static/traffic.js"></script>
 <script src="/static/heat-coverage.js"></script>
-<script src="/static/map-coordinates.js"></script>
+<script src="/static/map-coordinates.js?v=51"></script>
 <link rel="stylesheet" href="/static/site-forecast.css">
 <script src="/static/site-forecast.js"></script>
 <link rel="stylesheet" href="/static/map-layers.css">
@@ -147,7 +147,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   border-radius: 18px;
   border: 1px solid #dbe5ee;
   box-shadow: 0 20px 60px rgba(18, 57, 91, 0.22);
-  overflow: hidden;
+  max-height: 94vh; overflow: auto;
 }
 .report-modal-header {
   padding: 18px 20px 14px;
@@ -496,6 +496,14 @@ button:disabled { opacity:.5; cursor:default }
           <span>เน้นกระแสเงินสด CAPEX และจุดคุ้มทุนของนักลงทุน</span>
         </button>
       </div>
+      <section id="pin-options" hidden>
+        <div id="pin-model" class="note"></div>
+        <label>รูปแบบรายงาน<select id="pin-mode"></select></label>
+        <label>ขนาดตู้หลัก<select id="pin-spec"></select></label>
+        <label id="pin-other" hidden>ขนาดที่นำมาเทียบ (kW)<select id="pin-compare"></select></label>
+        <div id="pin-basis" class="note"></div>
+        <div id="pin-progress" role="status"></div>
+      </section>
       <div class="report-modal-actions">
         <button type="button" class="word-btn" id="report-modal-word">ดาวน์โหลด Word</button>
         <button type="button" class="pdf-btn" id="report-modal-pdf">ดาวน์โหลด PDF</button>
@@ -645,6 +653,7 @@ function coordinateHeatmapData() {
 const coordinateSearch = MapCoordinates.mount({
   container: $("coordinate-search"), map, bounds: THAILAND_BOUNDS,
   getHeatmap: coordinateHeatmapData,
+  onReport: reportFromPin,
   getProvince: apiProvinceValue,
   onNavigate: async point => {
     if (point.province || point.source === 'maptiler') {
@@ -870,20 +879,25 @@ async function downloadOwnerAreaAnalysis(point, format = "docx", templateOverrid
     $("status").className = "status error";
     return;
   }
-  const optionMode = (templateOverride || options.template) === "owner-area-analysis" ? $("option-mode").value : "standard";
-  const comparisonKw = optionMode === "comparison" ? Number($("compare-kw").value) : null;
+  const fromPin = Boolean(point.pinName);
+  if (fromPin) {
+    options.siteName = point.pinName;
+    options.spec = $("pin-spec").value === "auto" ? null : $("pin-spec").value;
+  }
+  const optionMode = (templateOverride || options.template) === "owner-area-analysis" ? $(fromPin ? "pin-mode" : "option-mode").value : "standard";
+  const comparisonKw = optionMode === "comparison" ? Number($(fromPin ? "pin-compare" : "compare-kw").value) : null;
   if (comparisonKw && comparisonKw === parseInt(options.spec, 10)) {
     alert("เลือกขนาดเปรียบเทียบที่ต่างจากสเปกหลัก");
     return;
   }
-  const market = (optionMode !== "standard" || $("market-choice").checked) && (templateOverride || options.template) === "owner-area-analysis";
+  const market = (optionMode !== "standard" || (!fromPin && $("market-choice").checked)) && (templateOverride || options.template) === "owner-area-analysis";
   if (market && !["30 kW | 1 หัวชาร์จ","60 kW | 2 หัวชาร์จ","120 kW | 2 หัวชาร์จ","180 kW | 2 หัวชาร์จ"].includes(options.spec)) {
     alert("กรุณาเลือกสเปกหนึ่งตู้สำหรับจำลองตลาดสด");
     return;
   }
   const payload = {
     option_mode:optionMode, comparison_kw:comparisonKw,
-    ...(market ? {use_order_profile:$("order-profile").checked, use_meta_energy:$("meta-energy").checked, observed_market_sessions:Number($("market-observed").value)||null, dwell_minutes:Number($("market-dwell").value), vehicle_kw:Number($("market-vehicle").value),
+    ...(market ? {use_order_profile:fromPin || $("order-profile").checked, use_meta_energy:$("meta-energy").checked, observed_market_sessions:Number($("market-observed").value)||null, dwell_minutes:Number($("market-dwell").value), vehicle_kw:Number($("market-vehicle").value),
       station_operating_hours:Number($("market-hours").value)} : {}),
     report_type: templateOverride || options.template,
     site_name: options.siteName || reportSiteName(point),
@@ -912,6 +926,7 @@ async function downloadOwnerAreaAnalysis(point, format = "docx", templateOverrid
     const endpoint = format === "pdf" ? "/api/owner-area-analysis.pdf" : "/api/owner-area-analysis.docx";
     const label = format === "pdf" ? "PDF" : "Word";
     $("status").textContent = `กำลังสร้างไฟล์ ${label}...`;
+    if (fromPin) $("pin-progress").textContent = $("status").textContent;
     $("status").className = "status";
     const resp = await fetch(endpoint, {
       method: "POST",
@@ -937,6 +952,8 @@ async function downloadOwnerAreaAnalysis(point, format = "docx", templateOverrid
     const label = format === "pdf" ? "PDF" : "Word";
     $("status").textContent = `สร้างไฟล์ ${label} ไม่สำเร็จ: ${err.message}`;
     $("status").className = "status error";
+  } finally {
+    if (fromPin) $("pin-progress").textContent = $("status").textContent;
   }
 }
 
@@ -947,6 +964,7 @@ function closeReportChooser() {
 
 function setReportChooserTemplate(template) {
   reportSelectionTemplate = template;
+  if (reportSelectionPoint?.pinName) updatePinOptions();
   $("report-template").value = template;
   saveReportOptions();
   document.querySelectorAll("[data-template-card]").forEach(node => {
@@ -954,10 +972,56 @@ function setReportChooserTemplate(template) {
   });
 }
 
+function reportFromPin(pin) {
+  const data = coordinateHeatmapData();
+  const location = [pin.lat, pin.lon];
+  const cell = data?.points.find(row => {
+    const style = HeatCells.style(row, data, currentMetric());
+    if (!style) return false;
+    if (row.land_polygons) return HeatCells.contains(row.land_polygons, ...location);
+    return style.fragments.some(bounds => L.latLngBounds(bounds).contains(location));
+  });
+  if (!cell || cell.forecast_available === false) {
+    alert("ยังประเมินหมุดนี้ไม่ได้ กรุณาตรวจจังหวัดและพื้นที่ครอบคลุมของ Heat Map");
+    return;
+  }
+  const name = pin.name || location.map(n => n.toFixed(6)).join(", ");
+  const fresh = /ตลาดสด|ตลาดเช้า|fresh market|wet market/i.test(name);
+  $("pin-mode").value = fresh ? "single" : "standard";
+  $("pin-spec").value = fresh ? "120 kW | 2 หัวชาร์จ" : "auto";
+  $("pin-compare").value = "60";
+  $("pin-model").textContent = (fresh ? "แนะนำรายงานตลาดสดตามชื่อสถานที่" : "แนะนำรายงานทั่วไป") +
+    " · " + metricLabel() + " " + fmt(pointMetricValue(cell)) +
+    (cell.daily_kwh != null && !cell.corridor ? " · พลังงานระดับพื้นที่ " + fmt(cell.daily_kwh) + " kWh/วัน" : "");
+  openReportChooser({...cell, lat: pin.lat, lon: pin.lon, pinName:name, pois:[name]});
+}
+
+for (const [dest, source] of [["pin-mode","option-mode"], ["pin-spec","report-spec"], ["pin-compare","compare-kw"]]) {
+  $(dest).innerHTML = $(source).innerHTML;
+  $(dest).addEventListener("change", updatePinOptions);
+}
+function updatePinOptions() {
+  const owner = reportSelectionTemplate === "owner-area-analysis";
+  const market = owner && $("pin-mode").value !== "standard";
+  $("pin-mode").parentElement.hidden = !owner;
+  $("pin-other").hidden = !market || $("pin-mode").value !== "comparison";
+  const specs = $("pin-spec");
+  for (const item of specs.options) item.disabled = market && !/^(30|60|120|180) kW \| [12] หัว/.test(item.value);
+  if (specs.selectedOptions[0]?.disabled) specs.value = "120 kW | 2 หัวชาร์จ";
+  const other = $("pin-compare");
+  for (const item of other.options) item.disabled = Number(item.value) === parseInt(specs.value, 10);
+  if (other.selectedOptions[0]?.disabled) other.value = parseInt(specs.value,10) === 60 ? "120" : "60";
+  $("pin-basis").textContent = market
+    ? "Heat Map ใช้คัดกรองพื้นที่ ส่วนรายงานประเมินการชาร์จที่หมุดจากกำลังตู้ สถานีใกล้เคียง และข้อมูลรายครั้งของ Meta Mall โดยใช้เวลาจอด " + $("market-dwell").value + " นาที"
+    : "คะแนน Heat Map ใช้เปรียบเทียบพื้นที่ ไม่ใช่จำนวนรถเข้าชาร์จที่หมุด";
+}
+
 function openReportChooser(point) {
+  $("pin-progress").textContent = "";
+  $("pin-options").hidden = !point.pinName;
   reportSelectionPoint = point;
   const options = reportOptions();
-  setReportChooserTemplate(options.template || "owner-area-analysis");
+  setReportChooserTemplate(point.pinName ? "owner-area-analysis" : options.template || "owner-area-analysis");
   $("report-modal-subtitle").textContent = `${reportSiteName(point)} | เลือกประเภทเอกสาร แล้วดาวน์โหลดเป็น Word หรือ PDF ได้ทันที`;
   $("report-modal-backdrop").classList.add("open");
   $("report-modal-backdrop").setAttribute("aria-hidden", "false");
@@ -969,14 +1033,15 @@ function popupHtml(point) {
   return `
     <div>
       <div data-site-forecast></div>
-      <h3>${recommendation.label}</h3>
+      <h3>คัดกรองพื้นที่ · ${recommendation.label}</h3>
+      <div class="note">ขนาดตู้และพลังงานในตารางเป็นค่าระดับพื้นที่ รายงานตลาดสดคำนวณแยกตามกำลังตู้ เวลาจอด และสถานีใกล้เคียง</div>
       ${point.corridor || point.forecast_available === false ? '' : `<div><b>แนะนำ:</b> ${recommendation.spec}</div>`}
       <table>
         <tr><td>พิกัด</td><td style="text-align:right">${Number(point.lat).toFixed(4)}, ${Number(point.lon).toFixed(4)}</td></tr>
         <tr><td>${metricLabel(metric)}</td><td style="text-align:right"><b>${fmt(pointMetricValue(point, metric))}</b></td></tr>
         <tr><td>Demand score</td><td style="text-align:right">${fmt(point.demand_score)}</td></tr>
         <tr><td>Competition</td><td style="text-align:right">${fmt(point.competition_score)}</td></tr>
-        ${point.corridor ? '' : point.forecast_available === false ? `<tr><td colspan="2">หน่วย: ${point.score_semantics === "allocated_connector_kwh_not_site_forecast" ? "พลังงานพื้นที่ (kWh/วัน) ไม่ใช่ยอดขายสถานี" : "สัดส่วนคะแนนในพื้นที่คัดกรอง (%)"}</td></tr>` : `<tr><td>kWh/day</td><td style="text-align:right">${fmt(point.daily_kwh)}</td></tr>`}
+        ${point.corridor ? '' : point.forecast_available === false ? `<tr><td colspan="2">หน่วย: ${point.score_semantics === "allocated_connector_kwh_not_site_forecast" ? "พลังงานพื้นที่ (kWh/วัน) ไม่ใช่ยอดขายสถานี" : "สัดส่วนคะแนนในพื้นที่คัดกรอง (%)"}</td></tr>` : `<tr><td>พลังงานพื้นที่ (kWh/วัน)</td><td style="text-align:right">${fmt(point.daily_kwh)}</td></tr>`}
       </table>
       ${HeatCells.corridorInfo(point.corridor)}
       <div class="note">${recommendation.note}</div>
@@ -1242,12 +1307,12 @@ $("report-modal-backdrop").addEventListener("click", (event) => {
 $("report-modal-word").addEventListener("click", async () => {
   if (!reportSelectionPoint) return;
   await downloadOwnerAreaAnalysis(reportSelectionPoint, "docx", reportSelectionTemplate);
-  closeReportChooser();
+  if (!reportSelectionPoint.pinName) closeReportChooser();
 });
 $("report-modal-pdf").addEventListener("click", async () => {
   if (!reportSelectionPoint) return;
   await downloadOwnerAreaAnalysis(reportSelectionPoint, "pdf", reportSelectionTemplate);
-  closeReportChooser();
+  if (!reportSelectionPoint.pinName) closeReportChooser();
 });
 document.querySelectorAll("[data-template-card]").forEach(node => {
   node.addEventListener("click", () => setReportChooserTemplate(node.dataset.templateCard));
