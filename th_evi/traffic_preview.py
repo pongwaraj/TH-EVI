@@ -40,7 +40,7 @@ def sizing(station, kwh, visits):
 
 def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
                     kernel_radius_km, outside_option_weight, scenarios, public_access_assumed,
-                    competitor_weights=None, rival_distance="straight"):
+                    competitor_weights=None, rival_distance="straight", groups=None):
     from .spatial import load_competitors_for_province
     from .heatmap import generate_province_heatmap
     if not public_access_assumed:
@@ -67,6 +67,12 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
     direction = 1 if source.startswith("doh_passenger_direction") else .5
     fleet, fleet_source = site_fleet(year, province)
     probability = LocationDemandModel.CHARGE_PROB.get(kind, .05)
+    if groups:
+        from .site_segments import road_groups
+        groups = road_groups(groups, fleet, probability)
+        fleet = sum(g["share"] * g["bev_share"] for g in groups.values())
+        rate = sum(g["contribution"] for g in groups.values())
+        probability = rate / fleet if fleet else 0.
     pool = flow * direction * fleet * probability
     rivals = load_competitors_for_province(province, include_nationwide_kml=False)
     pressure = dc_competition_pressure(lat, lon, rivals, kernel_radius_km)
@@ -102,12 +108,15 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
                          potential_charging_visits_per_day=demand,
                          site_served_connector_kwh_per_day=visits*kwh,
                          capacity_limited=demand > capacity, choice_share=share))
-    return dict(method="traffic_scenario", estimate_available=True, forecast_available=False,
+    result = dict(method="traffic_scenario", estimate_available=True, forecast_available=False,
                 assumptions=dict(average_session_kwh=kwh, flow=flow, source=source,
                                  direction=direction, fleet_share=fleet, fleet_source=fleet_source, probability=probability,
                                  pool=pool, competition=effective, competitors=candidates, rival_routes=routes,
                                  baseline_competition=pressure["pressure"]),
                 missing_competitor_evidence=pressure["unknown_station_ids"], scenarios=rows)
+    if groups:
+        result["assumptions"]["road_groups"] = groups
+    return result
 
 
 def with_wait(result, station):

@@ -205,7 +205,22 @@ class VisitorOptions(BaseModel):
     charge_probability: float = Field(.20, ge=0, le=1)
 
 
+class RoadGroup(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    share: float = Field(ge=0, le=1)
+    bev_share: float | None = Field(None, ge=0, le=1)
+    charge_probability: float | None = Field(None, ge=0, le=1)
+
+
+class RoadGroups(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    local: RoadGroup
+    transit: RoadGroup
+    commercial: RoadGroup
+
+
 class SiteDemandPreviewRequest(BaseModel):
+    road_groups: RoadGroups | None = None
     rival_distance: Literal["straight", "outbound", "inbound", "balanced"] = "straight"
     competitor_weights: dict[str, float] = Field(default_factory=dict, max_length=100)
     tourism: VisitorOptions = Field(default_factory=VisitorOptions)
@@ -947,17 +962,22 @@ def charging_site_preview(req: SiteDemandPreviewRequest):
         from .charging_profiles import profile_for_province
         fallback = values.pop("allow_traffic_scenario")
         tourism = values.pop("tourism")
+        groups = values.pop("road_groups")
         weights = values.pop("competitor_weights")
         mode = values.pop("rival_distance")
         if fallback and not (profile_for_province(req.province) or {}).get("site_demand_reference"):
-            result = traffic_preview(**values, competitor_weights=weights, rival_distance=mode)
+            result = traffic_preview(**values, competitor_weights=weights, rival_distance=mode, groups=groups)
         else:
             if weights or mode != "straight":
                 raise ValueError("Competitor scenarios require the traffic model")
             result = preview_site_demand(**values)
+            if groups:
+                result["segments_unavailable"] = "observed_reference"
         if fallback:
             from .tourism import apply_mix
-            return with_wait(apply_mix(result, values, tourism), values["station"])
+            from .site_segments import split_served
+            result = apply_mix(result, values, tourism)
+            return with_wait(split_served(result, tourism), values["station"])
         return result
     except (KeyError, TypeError, ValueError, OverflowError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
