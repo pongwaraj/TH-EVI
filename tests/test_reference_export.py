@@ -71,3 +71,30 @@ def test_business_groups_filter_map_and_csv(monkeypatch):
     assert response.headers['X-OpenMap-Count'] == '1'
     assert export('').headers['X-POI-Count'] == '0'
     assert export('invalid').status_code == 422
+
+
+def test_sales_map_nearby_and_csv_keep_the_same_inventory(monkeypatch):
+    from th_evi import sales_catalog
+
+    area = dict(province="Chiang Mai", south=18, north=19, west=98, east=100)
+    base = dict(name="Anchor", lat=18.7, lon=99, category="hotel")
+    extra = dict(base, name="Hotel North", lat=18.8, province="Chiang Mai",
+                 kind="poi", ref="north1", phone="+6653000000")
+    monkeypatch.setattr(spatial, "load_pois_for_province", lambda p: [base, dict(base, name="Second")])
+    monkeypatch.setattr(spatial, "load_competitors_for_province", lambda p: [])
+    monkeypatch.setattr(sales_catalog, "catalog", lambda: ([extra], []))
+    monkeypatch.setattr(reference_export, "search_openmap", lambda *args: ([dict(extra, poi_id="osm1", is_charger=False)], "ok"))
+    client = TestClient(app)
+    for sales in (False, True):
+        points = client.get("/api/pois", params=dict(province="Chiang Mai", sales=sales)).json()["pois"]
+        params = dict(area, sales=sales)
+        nearby = client.get("/api/pois/nearby", params=params).json()["pois"]
+        assert len(points) == 2 + int(sales)
+        assert len(nearby) == int(not sales)
+        result = client.get("/api/reference-export.csv", params=params)
+        assert result.status_code == 200
+        csv_text = result.content.decode("utf-8-sig")
+        assert len(list(csv.reader(io.StringIO(csv_text)))) == 4
+        for point in points + nearby:
+            assert csv_text.count(point["name"]) == 1
+        assert "poi_id" not in base

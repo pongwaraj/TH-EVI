@@ -21,9 +21,60 @@ SITES = {
 }
 
 
-def audit():
+def verify_orders(folder, record):
+    """Replay the reviewed snapshot locally. Never log customer or order IDs."""
+    from datetime import date, timedelta
+    from decimal import Decimal
+    from hashlib import sha256
+    from statistics import median
+    from openpyxl import load_workbook
+
+    path = folder / record["source_file"]
+    if sha256(path.read_bytes()).hexdigest() != record["source_sha256"]:
+        raise ValueError(f"Unexpected source file for {record['station_id']}")
+    window = record["analysis_window"]
+    start, end = (date.fromisoformat(window[key]) for key in ("from", "to"))
+    daily = Counter()
+    energy = Decimal(0)
+    seen = set()
+    workbook = load_workbook(path, read_only=True, data_only=True)
+    try:
+        sheet = workbook.active
+        sheet.reset_dimensions()  # These exports declare only A1.
+        rows = sheet.values
+        next(rows)
+        for row in rows:
+            if str(row[23]).lower() != "normal" or float(row[20] or 0) < 300:
+                continue
+            kwh = Decimal(str(row[16] or 0))
+            if kwh < 1:
+                continue
+            day = date.fromisoformat(str(row[12])[:10])
+            if not start <= day <= end:
+                continue
+            if not row[0] or row[0] in seen:
+                raise ValueError("Missing or duplicated order number")
+            seen.add(row[0])
+            daily[day] += 1
+            energy += kwh
+    finally:
+        workbook.close()
+    counts = [daily[start + timedelta(days=i)] for i in range((end - start).days + 1)]
+    metrics = dict(calendar_days=len(counts), meaningful_orders=sum(counts),
+                   connector_kwh=float(energy), median_orders_per_calendar_day=median(counts),
+                   mean_orders_per_calendar_day=sum(counts) / len(counts))
+    for key, value in metrics.items():
+        if not isclose(record[key], value, abs_tol=1e-8):
+            raise ValueError(f"{record['station_id']} mismatch in {key}")
+    return metrics
+
+
+def audit(orders_dir=None):
     observations = Path(__file__).resolve().parents[1] / "data/chiang_mai_station_demand_runin_20261113.json"
     actual = {row["station_id"]: row for row in json.loads(observations.read_text(encoding="utf8"))["stations"]}
+    if orders_dir is not None:
+        for record in actual.values():
+            record.update(verify_orders(orders_dir, record))
     inventory = spatial.load_competitors_for_province(PROVINCE, False)
     competitors = [competitor_evidence(r) for r in inventory]
     pois = spatial.load_pois_for_province(PROVINCE)
@@ -77,6 +128,11 @@ def audit():
 
 
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--orders-dir", type=Path, help="Verify original November 2026 exports locally (requires openpyxl)")
+    args = parser.parse_args()
     # Keep this offline check independent of transient third-party map responses.
     with patch.object(spatial, "_post_json", return_value={"elements": []}):
-        print(json.dumps(audit(), ensure_ascii=False, indent=2))
+        print(json.dumps(audit(args.orders_dir), ensure_ascii=True, indent=2))

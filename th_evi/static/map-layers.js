@@ -55,7 +55,7 @@
     nearby.onclick = async () => {
       const state = states.pois, version = state.generation;
       const bounds = map.getBounds();
-      const query = new URLSearchParams({province, south:bounds.getSouth(), north:bounds.getNorth(),
+      const query = new URLSearchParams({province, sales:'true', south:bounds.getSouth(), north:bounds.getNorth(),
         west:bounds.getWest(), east:bounds.getEast()});
       nearby.disabled = true;
       note.textContent = t('loading');

@@ -32,7 +32,7 @@
         if(!province||bounds.getNorth()-bounds.getSouth()<.00001||bounds.getEast()-bounds.getWest()<.00001){status.textContent='กรอบเล็กเกินไป กรุณาลองใหม่';return;}
         status.textContent='กำลังเตรียมไฟล์…';button.disabled=true;
         try {
-          const q=new URLSearchParams({province,south:bounds.getSouth(),north:bounds.getNorth(),west:bounds.getWest(),east:bounds.getEast()});
+          const q=new URLSearchParams({province, sales:'true',south:bounds.getSouth(),north:bounds.getNorth(),west:bounds.getWest(),east:bounds.getEast()});
           const selection=map.getPoiGroups?.();
           if(selection) q.set('poi_groups',selection.join(','));
           const response=await fetch('/api/reference-export.csv?'+q);

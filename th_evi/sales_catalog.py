@@ -35,7 +35,7 @@ def overlay(rows, province, kind):
     name = spatial.SLUG_TO_CANONICAL_PROVINCE[slug]
     source, updates = catalog()
     key = kind + "_id"
-    points = {row[key]:dict(row) for row in rows if row.get(key)}
+    points = {row.get(key) or object(): dict(row) for row in rows}
     for item in source:
         if item["province"] != name:
             continue

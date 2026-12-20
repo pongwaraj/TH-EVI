@@ -745,9 +745,18 @@ def test_chiang_mai_competitor_loader_drops_generic_unknown_osm_points():
     competitors = load_competitors_for_province(CHIANG_MAI)
     station_ids = {row["station_id"] for row in competitors}
 
-    assert "osm_ev_charging_sansai_near_1" not in station_ids
+    # These legacy OSM IDs now resolve to named branches in san_sai_station_review.json.
+    for station_id, name, guns, kw in (
+        ("osm_ev_charging_sansai_near_1", "J Space Sansai", 4, 50),
+        ("osm_ev_station_north_1", "พีทีที สเตชั่น บจ.แม่โจ้ออยล์เซอร์วิส", 2, 120),
+    ):
+        matches = [row for row in competitors if row["station_id"] == station_id]
+        assert len(matches) == 1
+        row = matches[0]
+        assert (row["name"], row["guns"], row["max_kw"]) == (name, guns, kw)
+        assert row["source_url"].startswith("https://saifah.app/station/")
+
     assert "osm_ev_charging_faham_near_1" not in station_ids
-    assert "osm_ev_station_north_1" not in station_ids
     assert "moose_hotel_ac" not in station_ids
     assert "ptt_ev_city_osm" not in station_ids
     assert "ptt_ev_don_chan_osm" not in station_ids
@@ -1030,7 +1039,9 @@ def test_grand_siri_san_phranet_uses_local_context_and_verified_competitors(monk
     assert result["competitor_penalty_sessions"] > 0
     assert result["net_sessions_per_day"] < result["gross_area_demand_sessions"]
     assert any(
-        row["name"] == "BCP - Pornphawit Oil (0609)"
+        row["station_id"] == "bcp_pornphawit_oil_san_sai"
+        and row["name"] == "สถานีน้ำมันบางจากสันทรายน้อย (0609)"
+        and (row["guns"], row["max_kw"]) == (2, 180)
         for row in load_competitors_for_province(CHIANG_MAI)
     )
 

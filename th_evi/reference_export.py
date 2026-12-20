@@ -121,17 +121,29 @@ def split_public(public_rows, poi_rows, station_rows):
     return public_pois, public_stations
 
 
+def reference_rows(province, sales, fresh=False):
+    from .sales_catalog import overlay
+    loader = spatial.load_competitors_for_province
+    if fresh:
+        loader = getattr(loader, "__wrapped__", loader)
+    pois, stations = map_pois(province, fresh=fresh), loader(province)
+    if sales:
+        return overlay(pois, province, "poi"), overlay(stations, province, "station")
+    return pois, stations
+
+
 @router.get('/api/pois/nearby')
 def nearby_pois(province: str = Query(..., min_length=1, max_length=120),
                 south: float = Query(..., ge=5, le=21), north: float = Query(..., ge=5, le=21),
-                west: float = Query(..., ge=97, le=106), east: float = Query(..., ge=97, le=106)):
+                west: float = Query(..., ge=97, le=106), east: float = Query(..., ge=97, le=106),
+                sales: bool = False):
     if south >= north or west >= east or not spatial._slug_for_province(province):
         raise HTTPException(422, 'กรุณาเลือกจังหวัดและพื้นที่ให้ถูกต้อง')
     rows, status = search_openmap(south, north, west, east)
     if not rows:
         return {"pois": [], "status": status}
-    pois, _ = split_public(rows, map_pois(province),
-                           spatial.load_competitors_for_province(province))
+    pois, stations = reference_rows(province, sales)
+    pois, _ = split_public(rows, pois, stations)
     return {"pois": [dict(row, business_group=business_group(row)) for row in pois], "status": status}
 
 
@@ -139,7 +151,7 @@ def nearby_pois(province: str = Query(..., min_length=1, max_length=120),
 def export_reference(province: str = Query(..., min_length=1, max_length=120),
                      south: float = Query(..., ge=5, le=21), north: float = Query(..., ge=5, le=21),
                      west: float = Query(..., ge=97, le=106), east: float = Query(..., ge=97, le=106),
-                     poi_groups: str | None = None):
+                     poi_groups: str | None = None, sales: bool = False):
     selected = set(LABELS) if poi_groups is None else set(filter(None, poi_groups.split(',')))
     if selected - LABELS.keys():
         raise HTTPException(422, 'กลุ่มธุรกิจไม่ถูกต้อง')
@@ -161,14 +173,10 @@ def export_reference(province: str = Query(..., min_length=1, max_length=120),
     writer=csv.writer(out,lineterminator='\r\n')
     writer.writerow(COLUMNS)
     # Fetch fresh rows for each export. Map caches may contain an old snapshot.
-    competitor_loader = getattr(spatial.load_competitors_for_province, "__wrapped__", spatial.load_competitors_for_province)
-    poi_rows, station_rows = map_pois(province, fresh=True), competitor_loader(province)
+    poi_rows, station_rows = reference_rows(province, sales, fresh=True)
     public_rows, public_status = search_openmap(south, north, west, east)
     public_count = 0
     counts = {"POI": 0, "สถานีชาร์จ": 0}
-    from .sales_catalog import overlay
-    poi_rows = overlay(poi_rows, province, "poi")
-    station_rows = overlay(station_rows, province, "station")
     public_pois, public_stations = split_public(public_rows, poi_rows, station_rows)
     for kind, rows in [('POI', [*poi_rows, *public_pois]),
                        ('สถานีชาร์จ', [*station_rows, *public_stations])]:
