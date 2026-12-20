@@ -204,6 +204,7 @@ class VisitorOptions(BaseModel):
 
 
 class SiteDemandPreviewRequest(BaseModel):
+    competitor_weights: dict[str, float] = Field(default_factory=dict, max_length=100)
     tourism: VisitorOptions = Field(default_factory=VisitorOptions)
     model_config = ConfigDict(extra="forbid")
 
@@ -943,9 +944,12 @@ def charging_site_preview(req: SiteDemandPreviewRequest):
         from .charging_profiles import profile_for_province
         fallback = values.pop("allow_traffic_scenario")
         tourism = values.pop("tourism")
+        weights = values.pop("competitor_weights")
         if fallback and not (profile_for_province(req.province) or {}).get("site_demand_reference"):
-            result = traffic_preview(**values)
+            result = traffic_preview(**values, competitor_weights=weights)
         else:
+            if weights:
+                raise ValueError("Competitor scenarios require the traffic model")
             result = preview_site_demand(**values)
         if fallback:
             from .tourism import apply_mix

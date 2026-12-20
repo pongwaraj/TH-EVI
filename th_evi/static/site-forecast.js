@@ -199,6 +199,84 @@
     container.append(line);
   }
 
+  function compareCompetition(current, request, result, base) {
+    const {container, onUpdate} = current;
+    const rivals = result.assumptions.competitors;
+    if (!rivals?.length) return;
+    const box = document.createElement('details');
+    box.className = 'sf-rivals';
+    box.innerHTML = '<summary></summary><div class="sf-detail">ปรับน้ำหนักการแข่งขันเฉพาะหมุดนี้ 100% คือค่าเดิม 50% คือลดครึ่งหนึ่ง 0% คือไม่นับในการทดลอง ระยะทางเป็นเส้นตรง</div><div class="sf-list"></div><button type="button">คืนค่าเดิม</button><div class="sf-detail" role="status"></div>';
+    box.querySelector('summary').textContent = 'จำลองการแข่งขัน · ' + rivals.length + ' สถานี DC';
+    const list = box.querySelector('.sf-list');
+    const output = box.querySelector('[role=status]');
+    const controls = [];
+    const describe = row => row.estimated_charging_visits_per_day.toFixed(2) + ' ครั้ง/วัน · ' +
+      row.site_served_connector_kwh_per_day.toFixed(1) + ' kWh/วัน · ส่วนแบ่ง ' + (100*row.choice_share).toFixed(2) + '%';
+    const baseline = 'ค่าเดิม ' + describe(base);
+    output.textContent = baseline;
+    let pending;
+    async function refresh() {
+      pending?.abort();
+      pending = null;
+      const weights = Object.fromEntries(controls.filter(c=>c.value !== '1').map(c=>[c.dataset.rival, Number(c.value)]));
+      if (!Object.keys(weights).length) {
+        output.textContent = baseline;
+        onUpdate();
+        return;
+      }
+      const controller = new AbortController();
+      pending = controller;
+      const cancel = () => controller.abort();
+      current.controller.signal.addEventListener('abort', cancel, {once:true});
+      const timer = setTimeout(cancel, 60000);
+      output.textContent = 'กำลังคำนวณผลทดลอง…';
+      try {
+        const res = await fetch('/api/charging-demand/site-preview', {
+          method:'POST', headers:{'Content-Type':'application/json'}, signal:controller.signal,
+          body:JSON.stringify({...request, competitor_weights:weights})
+        });
+        if (!res.ok) throw new Error();
+        const trial = (await res.json()).scenarios[0];
+        if (controller.signal.aborted || current !== active) return;
+        const delta = trial.estimated_charging_visits_per_day - base.estimated_charging_visits_per_day;
+        output.textContent = baseline + '\nทดลอง ' + describe(trial) + '\nเปลี่ยนแปลง ' +
+          (delta > 0 ? '+' : '') + delta.toFixed(2) + ' ครั้ง/วัน';
+      } catch {
+        if (pending === controller && current === active)
+          output.textContent = 'คำนวณผลทดลองไม่ได้ กรุณาตรวจตัวเลือกแล้วลองอีกครั้ง';
+      } finally {
+        clearTimeout(timer);
+        current.controller.signal.removeEventListener('abort', cancel);
+        if (current === active && pending === controller) onUpdate();
+      }
+    }
+    for (const rival of rivals) {
+      const label = document.createElement('label');
+      const text = document.createElement('span');
+      const hours = rival.opening_hours && rival.opening_hours !== 'unknown' ? rival.opening_hours : 'ไม่ทราบเวลาเปิด';
+      text.textContent = rival.name;
+      const note = document.createElement('small');
+      note.textContent = rival.distance_km.toFixed(2) + ' กม. · ' + hours +
+        (rival.verification_status === 'public_listing_needs_operator_verification' ? ' · รอยืนยันจากผู้ให้บริการ' : '');
+      text.append(note);
+      const select = document.createElement('select');
+      select.dataset.rival = rival.station_id;
+      for (const v of [1,.5,0]) select.add(new Option((v*100)+'%', String(v)));
+      select.onchange = refresh;
+      controls.push(select);
+      label.append(text, select);
+      list.append(label);
+    }
+    box.querySelector('button').onclick = () => {
+      controls.forEach(c=>{c.value='1';});
+      pending?.abort();
+      pending = null;
+      refresh();
+    };
+    box.ontoggle = onUpdate;
+    container.append(box);
+  }
+
   async function renderInto(container, context, onUpdate = () => {}) {
     if (!container) return;
     if (active?.controller) active.controller.abort();
@@ -264,6 +342,7 @@
         detail(`สัดส่วนรถไฟฟ้าในแบบจำลอง ${(a.fleet_share*100).toFixed(2)}% · โอกาสชาร์จ ${(a.probability*100).toFixed(1)}%`);
         detail(`ต้องการชาร์จ ${a.pool.toFixed(1)} ครั้ง/วัน · ส่วนแบ่งจำลอง ${(row.choice_share*100).toFixed(1)}% ก่อนหักเวลาปิดและความพร้อม`);
       }
+      if (result.method === 'traffic_scenario') compareCompetition(current, request, result, row);
       const mix = result.assumptions.tourism;
       if (mix) {
         detail(`แหล่งท่องเที่ยว · ${mix.name} ห่าง ${mix.distance_km.toFixed(2)} กม. ในรัศมี ${mix.radius_km} กม.`);

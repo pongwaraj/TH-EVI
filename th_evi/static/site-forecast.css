@@ -13,3 +13,11 @@
 .site-forecast-result .sf-detail { margin-top: 6px; color: #526577; line-height: 1.5; overflow-wrap: anywhere; }
 .site-forecast-result .sf-warning { color: #8b421b; }
 .site-forecast-settings [hidden],.site-forecast-result[hidden] { display: none; }
+.sf-rivals { margin: 8px 0; border-block: 1px solid #d7e0e7; padding: 8px 0; }
+.sf-rivals summary { color: #153c77; cursor: pointer; font-weight: 600; }
+.sf-rivals .sf-list { max-height: 190px; overflow: auto; overscroll-behavior: contain; }
+.sf-rivals label { display: grid; grid-template-columns: minmax(0,1fr) 76px; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid #e6edf3; overflow-wrap: anywhere; }
+.sf-rivals small { display: block; color: #526577; font-size: 11px; }
+.sf-rivals select, .sf-rivals button { min-height: 36px; font: inherit; background: white; color: #153c77; border: 1px solid #b0bdcf; border-radius: 6px; }
+.sf-rivals button { margin-top: 6px; padding: 0 10px; }
+.sf-rivals [role=status] { white-space: pre-line; background: #edf5fa; padding: 6px; }

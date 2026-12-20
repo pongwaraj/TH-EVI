@@ -38,7 +38,8 @@ def sizing(station, kwh, visits):
 
 
 def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
-                    kernel_radius_km, outside_option_weight, scenarios, public_access_assumed):
+                    kernel_radius_km, outside_option_weight, scenarios, public_access_assumed,
+                    competitor_weights=None):
     from .spatial import load_competitors_for_province
     from .heatmap import generate_province_heatmap
     if not public_access_assumed:
@@ -68,6 +69,21 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
     pool = flow * direction * fleet * probability
     rivals = load_competitors_for_province(province, include_nationwide_kml=False)
     pressure = dc_competition_pressure(lat, lon, rivals, kernel_radius_km)
+    # Counterfactual weights affect only this pin, before share and capacity.
+    weights = competitor_weights or {}
+    candidates = []
+    for item in pressure["contributions"]:
+        if item["pressure"] <= 0:
+            continue
+        entry = {k: item[k] for k in ("station_id", "name", "network", "distance_km",
+                  "pressure", "verification_status", "opening_hours", "access_scope",
+                  "compatible_guns", "max_kw")}
+        entry["weight"] = weights.get(entry["station_id"], 1.)
+        candidates.append(entry)
+    if (set(weights) - {c["station_id"] for c in candidates}
+            or any(not 0 <= w <= 1 for w in weights.values())):
+        raise ValueError("Invalid competitor or weight for this location")
+    effective = sum(c["pressure"] * c["weight"] for c in candidates)
     # Apply the same shared-power convention as rival sites, but allow
     # partial occupancy: adding a socket cannot reduce the best configuration.
     appeal = max(min(station.max_kw_per_gun, station.total_site_kw / count)
@@ -75,7 +91,7 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
     rows = []
     for case in scenarios:
         weight = appeal * case["relative_access_attractiveness"]
-        share = weight / (outside_option_weight + pressure["pressure"] + weight)
+        share = weight / (outside_option_weight + effective + weight)
         demand = (pool * share * station.availability * station.demand_in_open_hours_share
                   * case["market_multiplier"])
         capacity = station.connector_capacity(kwh) / kwh
@@ -87,7 +103,8 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
     return dict(method="traffic_scenario", estimate_available=True, forecast_available=False,
                 assumptions=dict(average_session_kwh=kwh, flow=flow, source=source,
                                  direction=direction, fleet_share=fleet, fleet_source=fleet_source, probability=probability,
-                                 pool=pool, competition=pressure["pressure"]),
+                                 pool=pool, competition=effective, competitors=candidates,
+                                 baseline_competition=pressure["pressure"]),
                 missing_competitor_evidence=pressure["unknown_station_ids"], scenarios=rows)
 
 
