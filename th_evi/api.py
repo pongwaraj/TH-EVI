@@ -174,6 +174,7 @@ class SiteDemandPreviewRequest(BaseModel):
     lat: float = Field(..., ge=-90, le=90, allow_inf_nan=False)
     lon: float = Field(..., ge=-180, le=180, allow_inf_nan=False)
     year: int = Field(..., ge=2025, le=2050, strict=True)
+    allow_traffic_scenario: bool = False
     station: SiteTransferStationInput
     average_session_kwh: float | None = Field(None, gt=0, allow_inf_nan=False)
     kernel_radius_km: float = Field(..., gt=0, le=10, allow_inf_nan=False)
@@ -901,7 +902,14 @@ def charging_site_preview(req: SiteDemandPreviewRequest):
     try:
         values = _dump_model(req)
         values["station"] = ProposedStation(**values["station"])
-        return preview_site_demand(**values)
+        from .traffic_preview import traffic_preview, with_wait
+        from .charging_profiles import profile_for_province
+        fallback = values.pop("allow_traffic_scenario")
+        if fallback and not (profile_for_province(req.province) or {}).get("site_demand_reference"):
+            result = traffic_preview(**values)
+        else:
+            result = preview_site_demand(**values)
+        return with_wait(result, values["station"]) if fallback else result
     except (KeyError, TypeError, ValueError, OverflowError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

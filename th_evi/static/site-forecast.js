@@ -2,11 +2,13 @@
   'use strict';
   const storageKey = 'th-evi.site-visit-assumptions.v1';
   const defaults = { enabled: true, power: 120, cabinets: 1, bays: 2, hours: 24,
-    availability: 97, activeKw: 60, overhead: 5, sessionKwh: '', radius: 3,
+    availability: 97, activeKw: 60, overhead: 5, sessionKwh: 30, acPower: 7, acMinutes: 60, acCars: "", radius: 3,
     outside: 1, access: 1, openShare: 100, publicAccess: true };
   let settings = { ...defaults }, active = null;
   const cache = new Map();
   try { settings = { ...defaults, ...JSON.parse(localStorage.getItem(storageKey) || '{}') }; } catch (_) {}
+
+  if (!settings.sessionKwh) settings.sessionKwh = 30;
 
   function input(name, label, type, attributes = '') {
     return `<label>${label}<input data-sf="${name}" type="${type}" ${attributes}></label>`;
@@ -15,7 +17,7 @@
   function mountSettings(container) {
     if (!container) return;
     container.classList.add('site-forecast-settings');
-    container.innerHTML = `<h2>ประเมินรถเข้าชาร์จ</h2>
+    container.innerHTML = `<h2>ประเมินรถเข้าชาร์จ DC</h2>
       <label class="sf-toggle"><input data-sf="enabled" type="checkbox">แสดงรถเข้าชาร์จโดยประมาณ</label>
       <div data-sf-fields><div class="sf-grid">
         <label>กำลังรวมต่อตู้ (kW)<select data-sf="power">${[30,60,120,180,240,360,720,960].map(n => `<option value="${n}">${n}</option>`).join('')}</select></label>
@@ -26,12 +28,30 @@
         ${input('availability','ความพร้อมใช้งาน (%)','number','min="1" max="100" step="1"')}
         ${input('activeKw','กำลังชาร์จเฉลี่ยต่อคัน (kW)','number','min="1" max="960" step="1"')}
         ${input('overhead','เวลาเข้าออกช่องจอด (นาที)','number','min="0" max="120" step="1"')}
-        ${input('sessionKwh','พลังงานต่อครั้ง (kWh)','number','min="1" step="0.5" placeholder="ข้อมูลสถานีอ้างอิง"')}
+        ${input('sessionKwh','พลังงาน DC ต่อคัน (kWh)','number','min="1" step="0.5" placeholder="30"')}
         ${input('radius','ระยะดึงดูดลูกค้า (กม.)','number','min="0.1" max="10" step="0.1"')}
         ${input('access','แรงดึงดูดของจุดติดตั้ง (1 = มาตรฐาน)','number','min="0" max="2" step="0.05"')}
         ${input('outside','น้ำหนักทางเลือกอื่น (1 = มาตรฐาน)','number','min="0.1" max="100" step="0.1"')}
         ${input('openShare','สัดส่วนดีมานด์ในเวลาเปิด (%)','number','min="0" max="100" step="1"')}
-      </div><label class="sf-toggle" style="margin-top:10px"><input data-sf="publicAccess" type="checkbox">เปิดให้บุคคลทั่วไปเข้าชาร์จ</label></details></div>`;
+      </div><label class="sf-toggle" style="margin-top:10px"><input data-sf="publicAccess" type="checkbox">เปิดให้บุคคลทั่วไปเข้าชาร์จ</label></details>
+      <details><summary>คำนวณ AC แยกจาก DC</summary>
+        <div class="sf-grid">
+          ${input('acPower','กำลังรับจริง (kW)','number','min="0.1" max="43" step="0.1"')}
+          ${input('acMinutes','เวลาชาร์จ (นาที)','number','min="1" max="1440"')}
+          ${input('acCars','รถ AC จากข้อมูลพื้นที่ (คัน/วัน)','number','min="0" step="0.1"')}
+        </div>
+        <div data-ac-result></div>
+      </details></div>`;
+    function acEnergy() {
+      const { acPower, acMinutes, acCars } = settings;
+      const energy = Number(acPower) * Number(acMinutes) / 60;
+      const valid = acPower > 0 && acPower <= 43 && acMinutes >= 1 && acMinutes <= 1440;
+      container.querySelector('[data-ac-result]').textContent = valid
+        ? `AC ${energy.toFixed(1)} kWh/คัน` + (acCars !== '' && acCars >= 0
+          ? ` · ${(energy * acCars).toFixed(1)} kWh/วัน ตามจำนวนรถที่กรอก` : '')
+        : 'ตรวจสอบกำลังและเวลาชาร์จ AC';
+    }
+    acEnergy();
     container.querySelectorAll('[data-sf]').forEach(element => {
       const key = element.dataset.sf;
       if (element.type === 'checkbox') element.checked = Boolean(settings[key]);
@@ -52,6 +72,7 @@
         }
         container.querySelector('[data-sf-fields]').hidden = !settings.enabled;
         try { localStorage.setItem(storageKey, JSON.stringify(settings)); } catch (_) {}
+        if (['acPower','acMinutes','acCars'].includes(key)) { acEnergy(); return; }
         cache.clear();
         if (active?.container.isConnected) renderInto(active.container, active.context, active.onUpdate);
       });
@@ -71,13 +92,13 @@
     const activeKw = number('activeKw', 1, 960);
     if (activeKw > power) throw new Error('กำลังชาร์จเฉลี่ยต่อคันต้องไม่เกินกำลังต่อตู้');
     const hours = number('hours', 1, 24);
-    return { province: context.province, lat: context.lat, lon: context.lon, year: context.year,
+    return { allow_traffic_scenario: true, province: context.province, lat: context.lat, lon: context.lon, year: context.year,
       station: { guns: number('bays', 1, 40, true), total_site_kw: power * cabinets,
         max_kw_per_gun: power, operating_hours: hours,
         availability: number('availability', 1, 100) / 100, mean_active_kw: activeKw,
         plug_overhead_minutes: number('overhead', 0, 120),
         demand_in_open_hours_share: hours === 24 ? 1 : number('openShare', 0, 100) / 100 },
-      average_session_kwh: settings.sessionKwh === '' ? null : number('sessionKwh', 1, 200),
+      average_session_kwh: settings.sessionKwh === '' ? 30 : number('sessionKwh', 1, 200),
       kernel_radius_km: number('radius', 0.1, 10), outside_option_weight: number('outside', 0.1, 100),
       scenarios: [{ name: 'base', relative_access_attractiveness: number('access', 0, 2), market_multiplier: 1 }],
       public_access_assumed: Boolean(settings.publicAccess) };
@@ -132,12 +153,36 @@
       const row = result.scenarios?.[0];
       if (!result.estimate_available || !Number.isFinite(row?.estimated_charging_visits_per_day)) throw new Error('ยังไม่มีผลประเมินรถเข้าชาร์จสำหรับจุดนี้');
       const visits = row.estimated_charging_visits_per_day;
-      container.innerHTML = '<div>รถเข้าชาร์จโดยประมาณ</div><div class="sf-number"><strong data-sf-visits></strong><span>คัน/วัน</span></div><div class="sf-detail" data-sf-spec></div><div class="sf-detail" data-sf-energy></div><div class="sf-detail sf-warning" data-sf-limit></div><div class="sf-detail">ยังไม่ยืนยันความแม่นยำรายทำเล นับการเข้าชาร์จซ้ำแยกครั้ง</div>';
-      container.querySelector('[data-sf-visits]').textContent = visits > 0 && visits < 0.5 ? 'น้อยกว่า 1' : Math.round(visits).toLocaleString('th-TH');
+      container.innerHTML = '<div>รถเข้าชาร์จโดยประมาณ</div><div class="sf-number"><strong data-sf-visits></strong><span>คัน/วัน</span></div><div class="sf-detail" data-sf-spec></div><div class="sf-detail" data-sf-energy></div><div class="sf-detail sf-warning" data-sf-limit></div><div class="sf-detail">ยังไม่ยืนยันความแม่นยำรายทำเล รถคันเดิมที่กลับมาชาร์จจะนับอีกครั้ง</div>';
+      container.querySelector('[data-sf-visits]').textContent = visits > 0 && visits < 0.05
+        ? '< 0.1' : visits.toLocaleString('th-TH', {maximumFractionDigits: 1});
       container.querySelector('[data-sf-spec]').textContent = `${request.station.max_kw_per_gun} kW × ${settings.cabinets} ตู้ | ${request.station.guns} ช่องจอด | ${request.station.operating_hours} ชม./วัน`;
       if (request.station.operating_hours < 24) container.querySelector('[data-sf-spec]').textContent += ` | สมมติลูกค้าอยู่ในเวลาเปิด ${Math.round(request.station.demand_in_open_hours_share * 100)}%`;
-      container.querySelector('[data-sf-energy]').textContent = `${Math.round(row.site_served_connector_kwh_per_day).toLocaleString('th-TH')} kWh/วัน | เฉลี่ย ${result.assumptions.average_session_kwh} kWh/ครั้ง`;
+      container.querySelector('[data-sf-energy]').textContent = `${row.site_served_connector_kwh_per_day.toLocaleString('th-TH', {maximumFractionDigits: 1})} kWh/วัน | เฉลี่ย ${result.assumptions.average_session_kwh} kWh/ครั้ง`;
       container.querySelector('[data-sf-limit]').textContent = row.capacity_limited ? 'จำนวนที่ให้บริการถูกจำกัดด้วยกำลังไฟและช่องจอด' : 'อ้างอิงการใช้งานสถานีจริงและแบบจำลองส่วนแบ่งลูกค้า';
+      const detail = text => {
+        const line = document.createElement('div');
+        line.className = 'sf-detail';
+        line.textContent = text;
+        container.append(line);
+      };
+      if (result.method === 'traffic_scenario') {
+        const a = result.assumptions;
+        const source = a.source === 'doh_2568_passenger_1301' ? 'รถยนต์นั่ง ทล.1 กม.836+967 ปี 2568'
+          : a.source === 'location_type_default' ? 'ค่าจราจรสมมติตามประเภทพื้นที่' : 'จราจรอ้างอิงของแนวถนน';
+        container.querySelector('[data-sf-limit]').textContent = 'กรณีจำลองรถผ่านทางเท่านั้น ไม่รวมลูกค้าประจำ';
+        detail(`${source} ${a.flow.toLocaleString('th-TH')} คัน/วัน · ฝั่งเข้าถึง ${a.direction*100}%`);
+        detail(`สัดส่วนรถไฟฟ้าในแบบจำลอง ${(a.fleet_share*100).toFixed(2)}% · โอกาสชาร์จ ${(a.probability*100).toFixed(1)}%`);
+        detail(`ต้องการชาร์จ ${a.pool.toFixed(1)} คัน/วัน · ส่วนแบ่งจำลอง ${(row.choice_share*100).toFixed(1)}% ก่อนหักเวลาปิดและความพร้อม`);
+      }
+      if ('wait_minutes' in row) {
+        const minutes = n => n < 1 ? 'ต่ำกว่า 1' : n.toFixed(1);
+        detail(row.wait_minutes == null ? 'ปริมาณรถถึงขีดจำกัด ควรเพิ่มช่องจอดหรือกำลังไฟ'
+          : `รอคิวเฉลี่ย ${minutes(row.wait_minutes)} นาที เมื่อรถเข้ากระจายสม่ำเสมอ`);
+        const alt = row.minimum_spec;
+        if (alt) detail(`ขนาดขั้นต่ำที่ทดสอบสำหรับยอดรถเท่ากันและรอเฉลี่ยไม่เกิน 5 นาที · ${alt.kw} kW รวม ${alt.bays} ช่องจอด (รอ ${minutes(alt.wait_minutes)} นาที)`);
+        else if (visits > 0) detail('ควรประเมินขนาดสถานีเพิ่มเติม');
+      }
       const adjusted = window.THEVICalibration(result.calibration, request.station.total_site_kw);
       if (adjusted) {
         const comparison = document.createElement('div');

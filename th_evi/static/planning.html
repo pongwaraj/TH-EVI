@@ -300,10 +300,10 @@ button:disabled { opacity:.5; cursor:default }
       </div>
     </div>
     <div class="field">
-      <label class="label" for="metric">ชั้นคะแนน</label>
+      <label class="label" for="metric">ชั้นข้อมูล</label>
       <select id="metric">
-        <option value="demand">Demand</option>
-        <option value="net">Net Opportunity</option>
+        <option value="demand">ความต้องการในพื้นที่</option>
+        <option value="net">โอกาสหลังหักการแข่งขัน</option>
       </select>
     </div>
     <div class="field">
@@ -318,7 +318,7 @@ button:disabled { opacity:.5; cursor:default }
       <button class="btn btn-primary" id="load-btn" type="button">โหลด Heat Map</button>
       <button class="btn btn-ghost" id="reset-btn" type="button">รีเซ็ตมุมมอง</button>
     </div>
-    <p id="score-guide" class="note">สีเข้มแสดงพื้นที่ที่ได้คะแนนสูงในแผนที่นี้ ใช้เปรียบเทียบภายในจังหวัดเดียวกันที่ความละเอียดเดียวกัน</p>
+    <p id="score-guide" class="note">สีเข้มแสดงความต้องการสูงกว่าในแผนที่นี้ ใช้เปรียบเทียบภายในจังหวัดเดียวกันที่ความละเอียดเดียวกัน</p>
     <div id="status" class="status">พร้อมใช้งาน</div>
   </section>
 
@@ -340,8 +340,8 @@ button:disabled { opacity:.5; cursor:default }
       <h2>วิธีใช้</h2>
       <p>เลือกจังหวัด แล้วกดโหลด Heat Map จากนั้นคลิก cell ที่สนใจบนแผนที่เพื่อดูคำแนะนำขนาดสถานี พร้อมปุ่มเปิด Google Maps และ Street View</p>
       <div class="metric-grid">
-        <div class="metric"><span>Default Heat Layer</span><strong>Net Opportunity</strong></div>
-        <div class="metric"><span>Planning Goal</span><strong>Shortlist for Survey</strong></div>
+        <div class="metric"><span>พลังงานเฉลี่ยตั้งต้น</span><strong>30 kWh/คัน</strong></div>
+        <div class="metric"><span>ประเภทสถานี</span><strong>DC</strong></div>
       </div>
       <div id="province-scale" hidden style="font-size:12px;color:#125578;background:#e9f6ff;padding:6px 9px;border-radius:6px"></div>
       <div class="legend">
@@ -383,7 +383,7 @@ button:disabled { opacity:.5; cursor:default }
       <div class="control-grid">
         <div class="field">
           <label class="label" for="report-avg-kwh">kWh/คัน</label>
-          <input id="report-avg-kwh" type="number" value="35" min="1" step="0.1">
+          <input id="report-avg-kwh" type="number" value="30" min="1" step="0.1">
         </div>
         <div class="field">
           <label class="label" for="report-price">ราคาขาย/หน่วย</label>
@@ -626,14 +626,6 @@ const PROVINCE_API_VALUES = {
   "แพร่": "Phrae",
   "แม่ฮ่องสอน": "Mae Hong Son"
 };
-const STATION_TIERS = [
-  { id: "starter", maxKwh: 220, sessions: 8, label: "Starter", spec: "30 kW | 1 หัวชาร์จ", note: "เริ่มต้นในจุดทดลองหรือทำเลชุมชนขนาดเล็ก" },
-  { id: "compact", maxKwh: 500, sessions: 16, label: "Compact", spec: "60 kW | 2 หัวชาร์จ", note: "เหมาะกับจุดแวะสั้นและ community retail" },
-  { id: "district_fast", maxKwh: 1100, sessions: 30, label: "District Fast Charge", spec: "120 kW | 2 หัวชาร์จ", note: "เหมาะกับอำเภอใหญ่หรือเมืองรองที่มี demand ชัด" },
-  { id: "city_node", maxKwh: 2200, sessions: 55, label: "City Node", spec: "240 kW | 4 หัวชาร์จ", note: "เหมาะกับเมืองหลักหรือ retail node ที่ traffic สูง" },
-  { id: "hub_480", maxKwh: 4000, sessions: 95, label: "Corridor Hub", spec: "480 kW | 8 หัวชาร์จ", note: "เหมาะกับคอร์ริดอร์หลักหรือ node ที่รองรับหลายกลุ่มลูกค้า" },
-  { id: "hub_960", maxKwh: Infinity, sessions: Infinity, label: "Super Hub", spec: "960 kW | 16 หัวชาร์จ", note: "เหมาะกับ hot zone เมืองใหญ่หรือ regional hub" }
-];
 
 const $ = id => document.getElementById(id);
 const map = L.map("map", {
@@ -753,34 +745,8 @@ function syncProvinceSearch() {
   checkProvinceCoverage();
 }
 
-function recommendationForPoint(point) {
-  if (point.corridor) {
-    return {label: "จุดพักระหว่างเมือง", note: "คะแนนใช้เปรียบเทียบทำเล ควรตรวจทางเข้าและทิศทางรถก่อนประเมินจำนวนรถชาร์จ"};
-  }
-  if (point.forecast_available === false) {
-    return { label: "พื้นที่คัดกรอง", spec: "ยังไม่ระบุขนาดสถานี", note: "คะแนนพื้นที่ไม่ใช่จำนวนรถที่จะมาชาร์จ" };
-  }
-  const dailyKwh = Number(point.daily_kwh || point.daily_kwh_equivalent || 0);
-  const sessions = Number(point.net_opportunity_score || point.heat_score || 0);
-  return STATION_TIERS.find(tier => dailyKwh <= tier.maxKwh && sessions <= tier.sessions) || STATION_TIERS[STATION_TIERS.length - 1];
-}
-
 function currentMetric() {
   return $("metric")?.value || "demand";
-}
-
-function pointMetricValue(point, metric = currentMetric()) {
-  if (metric === "net") {
-    return Number(point.net_opportunity_score ?? point.heat_score ?? 0);
-  }
-  return Number(point.demand_score ?? point.heat_score ?? 0);
-}
-
-function metricLabel(metric = currentMetric()) {
-  if (latestHeatmapData?.metadata?.score_semantics === "normalized_screening_share_percent") {
-    return metric === "net" ? "หลังแรงแข่งขัน (%)" : "คะแนนพื้นที่ (%)";
-  }
-  return metric === "net" ? "Net opportunity" : "Demand";
 }
 
 function evidenceText(point) {
@@ -789,7 +755,7 @@ function evidenceText(point) {
   if ((point.business_areas || []).length) chunks.push(`Business area: ${point.business_areas.slice(0, 2).join(", ")}`);
   if ((point.pois || []).length) chunks.push(`POI: ${point.pois.slice(0, 2).join(", ")}`);
   if ((point.districts || []).length) chunks.push(`District support: ${point.districts.slice(0, 2).join(", ")}`);
-  return chunks.join("<br>") || "จุดนี้มีคะแนนจากโครงสร้างเมืองและแหล่งกิจกรรมใกล้เคียง";
+  return chunks.join("<br>") || "อ้างอิงโครงสร้างเมืองและแหล่งกิจกรรมใกล้เคียง";
 }
 
 function reportSiteName(point) {
@@ -872,7 +838,7 @@ function reportOptions() {
     siteName: $("report-site-name").value.trim(),
     startYear: Number($("report-start-year").value || 2026),
     endYear: Number($("report-end-year").value || 2035),
-    avgKwh: Number($("report-avg-kwh").value || 35),
+    avgKwh: Number($("report-avg-kwh").value || 30),
     price: Number($("report-price").value || 7.9),
     ownerGp: Number($("report-owner-gp").value || 0.25),
     electricityCost: Number($("report-electricity-cost").value || 4.0),
@@ -898,7 +864,7 @@ $("option-mode").addEventListener("change", () => {
   if ($("option-mode").value !== "standard") $("market-choice").checked = true;
 });
 async function downloadOwnerAreaAnalysis(point, format = "docx", templateOverride = null) {
-  const recommendation = recommendationForPoint(point);
+
   const options = reportOptions();
   if (options.endYear < options.startYear) {
     $("status").textContent = "ปีสิ้นสุดต้องไม่น้อยกว่าปีเริ่มต้น";
@@ -941,9 +907,8 @@ async function downloadOwnerAreaAnalysis(point, format = "docx", templateOverrid
     annual_o_and_m: options.annualOm,
     project_capex_ex_vat: options.capex,
     perception_factor: options.perceptionFactor,
-    recommended_spec: options.spec || recommendation.spec,
-    metric_label: metricLabel(),
-    metric_value: pointMetricValue(point),
+    recommended_spec: options.spec,
+
     owner_gp_per_kwh: options.ownerGp,
     note: (templateOverride || options.template) === "owner-area-analysis" ? options.note : [options.note, evidenceText(point).replace(/<br>/g, " | ")].filter(Boolean).join(" | ")
   };
@@ -1026,9 +991,8 @@ function reportFromPin(pin) {
   const summary = profile
     ? `${profile.venue} · ${profile.area} · แนะนำโมเดล${profile.model} (${profile.reason}) · ใช้สูตรเดิมตามรูปแบบรายงานที่เลือก`
     : (fresh ? "แนะนำรายงานตลาดสดตามชื่อสถานที่" : "แนะนำรายงานทั่วไป");
-  $("pin-model").textContent = summary +
-    " · " + metricLabel() + " " + fmt(pointMetricValue(cell)) +
-    (cell.daily_kwh != null && !cell.corridor ? " · พลังงานระดับพื้นที่ " + fmt(cell.daily_kwh) + " kWh/วัน" : "");
+  $("pin-model").textContent = summary;
+
   const selected = {...cell, lat: pin.lat, lon: pin.lon, pinName:name, pois:[name]};
   openReportChooser(selected);
   showDemandSegments(selected, data.year);
@@ -1072,7 +1036,7 @@ function updatePinOptions() {
   if (other.selectedOptions[0]?.disabled) other.value = parseInt(specs.value,10) === 60 ? "120" : "60";
   $("pin-basis").textContent = market
     ? "Heat Map ใช้คัดกรองพื้นที่ ส่วนรายงานประเมินการชาร์จที่หมุดจากกำลังตู้ สถานีใกล้เคียง และข้อมูลรายครั้งของ Meta Mall โดยใช้เวลาจอด " + $("market-dwell").value + " นาที"
-    : "คะแนน Heat Map ใช้เปรียบเทียบพื้นที่ ไม่ใช่จำนวนรถเข้าชาร์จที่หมุด";
+    : "สีบน Heat Map ใช้เปรียบเทียบพื้นที่ ไม่ใช่จำนวนรถเข้าชาร์จที่หมุด";
 }
 
 function openReportChooser(point) {
@@ -1087,24 +1051,15 @@ function openReportChooser(point) {
 }
 
 function popupHtml(point) {
-  const recommendation = recommendationForPoint(point);
-  const metric = currentMetric();
+
   return `
     <div>
       <div data-site-forecast></div>
-      <h3>คัดกรองพื้นที่ · ${recommendation.label}</h3>
-      <div class="note">ขนาดตู้และพลังงานในตารางเป็นค่าระดับพื้นที่ รายงานตลาดสดคำนวณแยกตามกำลังตู้ เวลาจอด และสถานีใกล้เคียง</div>
-      ${point.corridor || point.forecast_available === false ? '' : `<div><b>แนะนำ:</b> ${recommendation.spec}</div>`}
       <table>
-        <tr><td>พิกัด</td><td style="text-align:right">${Number(point.lat).toFixed(4)}, ${Number(point.lon).toFixed(4)}</td></tr>
-        <tr><td>${metricLabel(metric)}</td><td style="text-align:right"><b>${fmt(pointMetricValue(point, metric))}</b></td></tr>
-        <tr><td>Demand score</td><td style="text-align:right">${fmt(point.demand_score)}</td></tr>
-        <tr><td>Competition</td><td style="text-align:right">${fmt(point.competition_score)}</td></tr>
-        ${point.corridor ? '' : point.forecast_available === false ? `<tr><td colspan="2">หน่วย: ${point.score_semantics === "allocated_connector_kwh_not_site_forecast" ? "พลังงานพื้นที่ (kWh/วัน) ไม่ใช่ยอดขายสถานี" : "สัดส่วนคะแนนในพื้นที่คัดกรอง (%)"}</td></tr>` : `<tr><td>พลังงานพื้นที่ (kWh/วัน)</td><td style="text-align:right">${fmt(point.daily_kwh)}</td></tr>`}
+        <tr><td>พิกัด</td><td style="text-align:right">${Number(point.lat).toFixed(6)}, ${Number(point.lon).toFixed(6)}</td></tr>
       </table>
       ${HeatCells.corridorInfo(point.corridor)}
-      <div class="note">${recommendation.note}</div>
-      ${point.forecast_available === false ? '<div class="note">ฐานคำนวณเชิงพื้นที่ 1 กม.</div>' : ''}
+
       ${point.competition_unknown_count ? '<div class="note">คู่แข่งบางแห่งยังไม่ยืนยันประเภท กำลัง หรือจำนวนหัวชาร์จ แรงแข่งขันอาจสูงกว่าที่แสดง</div>' : ''}
       <div class="note">${evidenceText(point)}</div>
       <div class="popup-actions">
@@ -1129,7 +1084,7 @@ function renderDistrictList(data) {
   root.innerHTML = summaries.map((item, index) => `
     <div class="list-item" data-index="${index}">
       <strong>${item.district_name}</strong>
-      <span>Heat score ${fmt(item.heat_score)} | ${item.point_count} cells</span>
+      <span>${item.point_count} กริด</span>
     </div>
   `).join("");
   root.querySelectorAll(".list-item").forEach(node => {
@@ -1162,7 +1117,6 @@ async function showPhayaoRoads(province, requestId) {
   trafficToggle.addTo(map);
 }
 
-
 function drawDistrictSummaries(data) {
   districtLayer.clearLayers();
   const counts = new Map();
@@ -1183,7 +1137,7 @@ function drawDistrictSummaries(data) {
     marker.bindPopup(`
       <div>
         <h3>${summary.district_name}</h3>
-        ${supported ? `<div>คะแนนสูงสุดในอำเภอ ${fmt(summary.max_heat_score ?? summary.heat_score)}</div>
+        ${supported ? `
           <div>จำนวนช่องข้อมูล ${count}</div>` :
           "<div>ข้อมูลยังไม่พอประเมิน ควรสำรวจเพิ่มก่อนสรุปดีมานด์</div>"}
       </div>
@@ -1263,7 +1217,7 @@ async function loadHeatmap() {
     HeatCells.describeScale(data);
     showTraffic(Boolean(data.metadata?.traffic));
     latestHeatmapData = data;
-    $("score-guide").textContent = (metricLabel().includes("%") ? "คะแนน % คือสัดส่วนในพื้นที่ที่คัดกรอง" : "Demand คือคะแนนความต้องการ ส่วน Net Opportunity คิดผลจากคู่แข่งแล้ว") + " · ใช้เทียบภายในจังหวัดและความละเอียดเดียวกัน คะแนนไม่ใช่จำนวนรถเข้าชาร์จ ห้ามเทียบข้ามจังหวัด";
+    $("score-guide").textContent = "สีใช้เปรียบเทียบพื้นที่ในแผนที่เดียวกัน คลิกพิกัดเพื่อดูรถเข้าชาร์จต่อวันตามขนาดสถานี DC";
     showPhayaoRoads(data.province, requestId).catch(console.warn);
     (data.points || []).forEach(point => attachCell(point, data));
     if (!heatmapLayer.getLayers().length) throw new Error("ไม่มีพื้นที่สีสำหรับตัวเลือกนี้ กรุณาลองเปลี่ยนมุมมองหรือความละเอียด");
@@ -1278,10 +1232,8 @@ async function loadHeatmap() {
     await mapLayers.setProvince(province);
     await loadTeamShortlist();
     if (requestId !== activeHeatmapRequestId) return;
-    const maxMetric = metric === "net"
-      ? Number(data.max_heat_score || 0)
-      : Number(data.max_scores?.demand ?? data.layer_max_scores?.demand ?? data.max_heat_score ?? 0);
-    $("status").textContent = `โหลดแล้ว ${data.point_count} cells | Max ${metricLabel(metric)} ${fmt(maxMetric)}`;
+    $("status").textContent = `โหลดแล้ว ${data.point_count} กริด · ${resolution} กม. · คลิกเพื่อดูคัน/วัน`;
+
   } catch (err) {
     if (err.name === "AbortError" || requestId !== activeHeatmapRequestId) return;
     latestHeatmapData = null;

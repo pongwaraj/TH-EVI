@@ -198,7 +198,7 @@ body[data-workspace-mode="planning"] [data-planning-hide="true"] { display: none
       </label>
     </div>
     <div class="grid-3">
-      <label data-planning-hide="true"><span data-i18n="kwhSession">kWh/ครั้ง</span><input id="avg_kwh" type="number" min="1" step="0.5" value="32"></label>
+      <label data-planning-hide="true"><span data-i18n="kwhSession">kWh/ครั้ง</span><input id="avg_kwh" type="number" min="1" step="0.5" value="30"></label>
       <label><span data-i18n="year">ปีที่วิเคราะห์</span><input id="year" type="number" min="2025" max="2050" value="2026"></label>
       <label><span data-i18n="scenario">ฉากทัศน์</span>
         <select id="scenario">
@@ -213,7 +213,7 @@ body[data-workspace-mode="planning"] [data-planning-hide="true"] { display: none
           <option value="classic" data-i18n-option="classicView">Classic Heat</option>
         </select>
       </label>
-      <label><span data-i18n="heatmapMetric">ชั้นคะแนน Heat Map</span>
+      <label><span data-i18n="heatmapMetric">ชั้นข้อมูล Heat Map</span>
         <select id="heatmap_metric">
           <option value="demand" selected data-i18n-option="demandLayer">ดีมานด์</option>
           <option value="net" data-i18n-option="netOpportunity">โอกาสสุทธิ</option>
@@ -522,7 +522,7 @@ const translations = {
     loadHeatmap: "โหลด Heat Map",
     heatmapMode: "รูปแบบ Heat Map",
     heatmapView: "มุมมอง Heat Map",
-    heatmapMetric: "ชั้นคะแนน Heat Map",
+    heatmapMetric: "ชั้นข้อมูล Heat Map",
     heatmapResolution: "ความละเอียด Heat Map",
     urbanHotZones: "พื้นที่เมืองและการค้า",
     communityCoverage: "พื้นที่บริการชุมชน",
@@ -1343,7 +1343,7 @@ function addDistrictSummaryMarkers(data) {
     }).bindPopup(
       `<b>${district.name || district.district_name}</b><br>` +
       `${t("districtPotential")}: ${potentialPct}%<br>` +
-      `${t("heatScore")}: ${fmt(district.max_heat_score)}`
+      `${district.point_count ?? ""} กริด`
     ).addTo(heatmapLayer);
   });
 }
@@ -1490,28 +1490,17 @@ function heatmapPopupActionButtons(lat, lon, includeCandidate = true) {
 function showAreaDemandPopup(lat, lon, summary) {
   if (estimateMarker) estimateMarker.remove();
   estimateMarker = L.marker([lat, lon]).addTo(map);
-  const metric = summary.metric || currentHeatmapMetric();
-  const areaScore = Number(summary.area_score ?? summary.heat_score ?? summary.gross_area_demand_sessions ?? 0);
   const cellLabel = summary.cell_label || `${fmt(summary.resolution_km || latestHeatmapData?.resolution_km || 1.0)} km`;
-  const scoreLabel = heatmapMetricLabel(metric);
-  const scoreFmt = value => summary.eligibility_status === "outside_support" ? '—' : summary.score_semantics === "normalized_screening_share_percent"
-    ? Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 3 }) : fmt(value);
-  const demandScore = Number(summary.demand_score ?? 0);
-  const competitionScore = Number(summary.competition_score ?? 0);
-  const netScore = Number(summary.net_opportunity_score ?? areaScore);
+
   const popupContent =
     '<div style="font-size:13px;min-width:190px">' +
     '<div data-site-forecast></div>' +
     '<h3 style="margin:0 0 8px;color:#12395b;font-size:14px">' + t("areaDemandHeat") + '</h3>' +
     '<table style="width:100%;margin-bottom:8px">' +
-    '<tr><td style="padding:4px 0"><b>' + t("locationLabel") + ':</b></td><td style="text-align:right"><b>' + lat.toFixed(4) + ', ' + lon.toFixed(4) + '</b></td></tr>' +
-    '<tr style="background:#f0f0f0"><td style="padding:4px">' + scoreLabel + ':</td><td style="text-align:right"><b style="color:#7b2cbf">' + scoreFmt(areaScore) + '</b></td></tr>' +
-    '<tr><td style="padding:4px">' + t("demandScoreLabel") + ':</td><td style="text-align:right">' + scoreFmt(demandScore) + '</td></tr>' +
-    '<tr style="background:#f0f0f0"><td style="padding:4px">' + t("competitionScoreLabel") + ':</td><td style="text-align:right">' + scoreFmt(competitionScore) + '</td></tr>' +
-    '<tr><td style="padding:4px">' + t("netOpportunityLabel") + ':</td><td style="text-align:right">' + scoreFmt(netScore) + '</td></tr>' +
+    '<tr><td style="padding:4px 0"><b>' + t("locationLabel") + ':</b></td><td style="text-align:right"><b>' + lat.toFixed(6) + ', ' + lon.toFixed(6) + '</b></td></tr>' +
     '<tr><td style="padding:4px">' + t("cellLabel") + ':</td><td style="text-align:right">' + cellLabel + '</td></tr>' +
     '</table>' +
-    '<div class="muted" style="margin-bottom:8px">' + (summary.eligibility_status === "outside_support" ? 'พิกัดนี้อยู่นอกพื้นที่ที่มีข้อมูลรองรับ ยังไม่สามารถสรุปได้ว่าไม่มีดีมานด์' : summary.score_semantics === "normalized_screening_share_percent" ? 'หน่วย: สัดส่วนคะแนนในพื้นที่คัดกรอง (%) ฐานคำนวณ 1 กม. ไม่ใช่คัน/วันหรือยอดขายของสถานี' : t("scoreNotForecast")) + '</div>' +
+
     HeatCells.corridorInfo(summary.corridor) +
     (summary.competition_unknown_count ? '<div class="muted">คู่แข่งบางแห่งยังไม่ยืนยันประเภท กำลัง หรือจำนวนหัวชาร์จ แรงแข่งขันอาจสูงกว่าที่แสดง</div>' : '') +
     heatmapPopupActionButtons(lat, lon, true) +
@@ -1593,7 +1582,7 @@ let activeClickRequestId = 0;
 async function quickEstimate(lat, lon, heatPoint = null) {
   const requestId = ++activeClickRequestId;
   const year = num("year") || new Date().getFullYear();
-  const avgKwh = num("avg_kwh") || 32;
+  const avgKwh = num("avg_kwh") || 30;
   const price = num("price") || 6.8;
   const scenario = $("scenario").value || "base";
   const province = apiProvinceValue() || "Chiang Mai";
@@ -1719,7 +1708,7 @@ async function quickEstimate(lat, lon, heatPoint = null) {
       '<div style="font-size:13px;min-width:200px">' +
       '<h3 style="margin:0 0 8px;color:#0066cc;font-size:14px">&#128202; Quick Estimate</h3>' +
       '<table style="width:100%;margin-bottom:8px">' +
-      '<tr><td style="padding:4px 0"><b>Location:</b></td><td style="text-align:right"><b>' + lat.toFixed(4) + ', ' + lon.toFixed(4) + '</b></td></tr>' +
+      '<tr><td style="padding:4px 0"><b>Location:</b></td><td style="text-align:right"><b>' + lat.toFixed(6) + ', ' + lon.toFixed(6) + '</b></td></tr>' +
       '<tr style="background:#f0f0f0"><td style="padding:4px">Sessions/day:</td><td style="text-align:right"><b style="color:#d7191c">' + fmt(sessions) + '</b></td></tr>' +
       '<tr><td style="padding:4px">Area demand:</td><td style="text-align:right"><b style="color:#805ad5">' + fmt(data.gross_area_demand_sessions) + '</b></td></tr>' +
       '<tr><td style="padding:4px">Base:</td><td style="text-align:right">' + fmt(data.base_sessions) + '</td></tr>' +
@@ -2131,9 +2120,8 @@ async function loadHeatMap() {
     const modeLabel = mode === "district" ? "District" : (mode === "community" ? "Community" : "Urban");
     const effectiveView = view === "classic" && Number(data?.metadata?.heatmap_exclusion_count || 0) > 0 ? "grid" : view;
     const viewLabel = effectiveView === "classic" ? t("classicView") : t("gridView");
-    const maxScores = data.max_scores || {};
-    const layerMax = Number(maxScores[metric] ?? data.max_heat_score ?? 0);
-    const metaText = `${data.point_count} cells | ${resolution.toFixed(2)} km | ${heatmapMetricLabel(metric)} max ${fmt(layerMax)} | ${modeLabel} | ${viewLabel} | ${data.year} ${t(data.scenario)}`;
+
+    const metaText = `${data.point_count} cells | ${resolution.toFixed(2)} km | ${modeLabel} | ${viewLabel} | ${data.year} ${t(data.scenario)}`;
     $("heatmap-meta").textContent = metaText + (["นนทบุรี", "Nonthaburi"].includes(province) ? " | ข้อมูลนำร่องเฉพาะบางตะลาด ยังไม่ครอบคลุมทั้งจังหวัด และไม่ใช่การพยากรณ์จำนวนรถ" : "");
     $("heatmap-meta").style.color = "#2c7bb6";
     $("status").textContent = effectiveView !== view
