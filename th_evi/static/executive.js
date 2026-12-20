@@ -572,6 +572,7 @@ async function init() {
     useSpec(result.recommendation);
   };
   $("download").onclick=download;
+  checkCoverage();
   const coords = new URLSearchParams(location.search).get("coords");
   ready();
   if (coords) {

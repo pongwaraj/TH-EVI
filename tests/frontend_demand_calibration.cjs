@@ -22,6 +22,7 @@ const base = process.env.TH_EVI_BASE_URL || "http://127.0.0.1:8000";
     console.log("Planning", sessions);
     assert.equal(sessions, "12.76");
     await page.goto(base+"/executive", {waitUntil:"domcontentloaded"});
+    await page.waitForSelector("#province option:nth-child(2)", {state:"attached"});
     await page.fill("#coords","18.803613, 99.030278");
     await page.click("#find");
     await page.waitForFunction(() => document.querySelector('[name=kw]').value);
