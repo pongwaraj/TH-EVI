@@ -90,14 +90,15 @@ def test_published_lake_category(monkeypatch):
 
 def test_origin_and_access():
     m = estimate(origin_weights={"เชียงใหม่": 1})["assumptions"]["tourism"]
-    assert m["traveller_bev_share"] == pytest.approx(17538 / 461068)
+    assert m["traveller_bev_share"] == pytest.approx(18190 / 462249)
     assert m["origins"][0]["km"] == 149.6
     assert m["arrival_soc"] == pytest.approx(.9 - 149.6 * .18 / 60)
     def amount(**opts):
         return estimate(**opts)["scenarios"][0]["estimated_charging_visits_per_day"]
     assert amount(access_mode="one") < amount() < amount(access_mode="both")
     assert amount(overlap=0) > amount()
-    assert amount(area_share=0) == pytest.approx(1.5536079)
+    share = estimate(area_share=0)["scenarios"][0]["choice_share"]
+    assert amount(area_share=0) == pytest.approx(15385 * .5 * (610 / 51745) * .08 * share * .97)
     assert amount(access_mode="detour", detour_km=5) < amount(access_mode="detour", detour_km=.5)
 
 

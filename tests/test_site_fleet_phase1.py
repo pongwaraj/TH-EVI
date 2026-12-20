@@ -23,12 +23,12 @@ class SiteFleetTests(unittest.TestCase):
                 self.assertEqual(site_fleet(year, en), (share, source))
                 self.assertTrue(0 <= share <= 1)
             cars, bev = stocks[name]
-            if name not in {"เชียงใหม่", "พิษณุโลก"}:
+            if name not in {"เชียงใหม่", "พิษณุโลก", "พะเยา"}:
                 self.assertEqual(site_fleet(2026, name)[0], bev / cars)
 
     def test_phayao(self):
-        self.assertEqual(site_fleet(2026, "Phayao")[0], 571 / 51599)
-        self.assertGreater(site_fleet(2030, "พะเยา")[0], 571 / 51599)
+        self.assertEqual(site_fleet(2026, "Phayao")[0], 610 / 51745)
+        self.assertGreater(site_fleet(2030, "พะเยา")[0], 610 / 51745)
         self.assertEqual(site_fleet(2026, "เชียงใหม่")[0], 18190 / 462249)
 
     def test_origin_year(self):
