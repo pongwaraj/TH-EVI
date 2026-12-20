@@ -97,6 +97,9 @@ def apply_mix(result, values, options):
     a = result["assumptions"]
     a["tourism"] = mix
     station = values["station"]
+    if options.get("model_return"):
+        from .return_trip import return_trip
+        return_trip(mix, options, station)
     kwh = a["average_session_kwh"]
     capacity = station.connector_capacity(kwh) / kwh
     cars = mix["visitor_cars_daily"] * 365 / days

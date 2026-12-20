@@ -1,7 +1,8 @@
 (function (root) {
   'use strict';
   const storageKey = 'th-evi.site-visit-assumptions.v1';
-  const defaults = { areaShare: '', accessMode: 'auto', detour: 1, overlap: 100,
+  const defaults = { modelReturn: false, nextStop: 150, returnCapture: 50,
+    dayDwell: 60, overnight: 30, hotel: 50, areaShare: '', accessMode: 'auto', detour: 1, overlap: 100,
     originWeights: '', startSoc: 90, battery: 60, efficiency: 18, holiday: 1.5,
     festival: 3, festivalDates: '01-01,01-02,04-13,04-14,04-15,12-31', carShare: 70, occupancy: 2.5, touristCharge: 20, enabled: true, power: 120, cabinets: 1, bays: 2, hours: 24,
     availability: 97, activeKw: 60, overhead: 5, sessionKwh: 30, acPower: 7, acMinutes: 60, acCars: "", radius: 3,
@@ -57,6 +58,17 @@
         ${input('festivalDates','วันเทศกาล (เดือน-วัน คั่นด้วยจุลภาค)','text','')}
         ${input('originWeights','น้ำหนักต้นทาง (ว่าง = จำลองตามทะเบียนรถและระยะทาง)','text','placeholder="เชียงใหม่:60,เชียงราย:40"')}
         <div class="sf-detail">ค่าทดสอบใช้กับทุกหมุดจนกว่าจะเปลี่ยน เลือกแหล่งเดียวเมื่อวงซ้อนกัน ส่วนแบ่งเริ่มต้น 30% สำหรับกว๊านพะเยา 10% สำหรับแหล่งทั่วไป 5% สำหรับตลาดและพิพิธภัณฑ์ ปรับไม่ให้รวมเกิน 100% ในโหมดอัตโนมัติ</div>
+      </details>
+      <details><summary>จำลองขากลับและการพักค้างคืน</summary>
+        <label class="sf-toggle"><input type="checkbox" data-sf="modelReturn">ใช้กับรถนักท่องเที่ยว</label>
+        <div class="sf-detail">ค่าตัวอย่างสำหรับทดสอบทุกหมุด ยังไม่มีผลสำรวจยืนยัน ระบบใช้ระยะที่สั้นกว่าระหว่างทางกลับและจุดชาร์จถัดไป พร้อมสำรองแบตเตอรี่ 15%</div>
+        <div class="sf-grid">
+          ${input('nextStop','จุดชาร์จถัดไป (กม.)','number','min="0.1" max="2000" step="0.1"')}
+          ${input('returnCapture','ผู้ที่แบตไม่พอและเลือกชาร์จก่อนกลับ (%)','number','min="0" max="100"')}
+          ${input('dayDwell','เวลาจอดของผู้มาเช้าเย็นกลับ (นาที)','number','min="0" max="1440"')}
+          ${input('overnight','นักท่องเที่ยวที่ค้างคืน (%)','number','min="0" max="100"')}
+          ${input('hotel','ผู้ค้างคืนที่ใช้ที่ชาร์จโรงแรมแทน DC (%)','number','min="0" max="100"')}
+        </div>
       </details>
       <details><summary>คำนวณ AC แยกจาก DC</summary>
         <div class="sf-grid">
@@ -125,7 +137,11 @@
     }
     const hours = number('hours', 1, 24);
     return { allow_traffic_scenario: true, province: context.province, lat: context.lat, lon: context.lon, year: context.year,
-      tourism: {area_share: settings.areaShare === '' ? null : number('areaShare', 0, 100)/100,
+      tourism: {model_return: settings.modelReturn,
+        ...(settings.modelReturn ? {next_stop_km: number('nextStop', .1, 2000),
+          return_capture: number('returnCapture', 0, 100)/100, day_dwell_minutes: number('dayDwell', 0, 1440),
+          overnight_share: number('overnight', 0, 100)/100, hotel_substitution: number('hotel', 0, 100)/100} : {}),
+        area_share: settings.areaShare === '' ? null : number('areaShare', 0, 100)/100,
         origin_weights: origins, battery_kwh: number('battery',10,250), start_soc: number('startSoc',15,100)/100,
         kwh_per_km: number('efficiency',5,60)/100, overlap: number('overlap',0,100)/100,
         access_mode: settings.accessMode, detour_km: number('detour',0,100),
@@ -220,6 +236,10 @@
       if (mix) {
         detail(`แหล่งท่องเที่ยว · ${mix.name} ห่าง ${mix.distance_km.toFixed(2)} กม. ในรัศมี ${mix.radius_km} กม.`);
         detail(`ผู้เยี่ยมเยือนทั้งจังหวัด ปี ${mix.year_be} เฉลี่ย ${Math.round(mix.annual_visitors/365).toLocaleString('th-TH')} คน/วัน รวมเทศกาล`);
+        if (mix.model_return) {
+          detail(`จำลองขากลับ · แบตไม่พอถึงจุดถัดไป ${(100*mix.return_shortfall_share).toFixed(1)}% ของรถ EV นักท่องเที่ยว`);
+          detail(`โอกาสชาร์จ DC ก่อนและหลังรวมขากลับกับที่พัก ${(100*mix.arrival_charge_rate).toFixed(1)}% → ${(100*mix.charge_rate).toFixed(1)}%`);
+        }
         const dayLabel = {weekday:'วันธรรมดา', holiday:'วันหยุด', festival:'เทศกาล'};
         detail(Object.entries(row.day_types).map(([k,v]) => dayLabel[k]+' ('+v.days+' วัน) '+v.visits.toFixed(2)).join(' · ')+' ครั้ง/วัน');
         const notes = document.createElement('details');
