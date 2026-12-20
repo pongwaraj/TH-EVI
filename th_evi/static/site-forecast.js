@@ -7,6 +7,16 @@
     festival: 3, festivalDates: '01-01,01-02,04-13,04-14,04-15,12-31', carShare: 70, occupancy: 2.5, touristCharge: 20, enabled: true, power: 120, cabinets: 1, bays: 2, hours: 24,
     availability: 97, activeKw: 60, overhead: 5, sessionKwh: 30, acPower: 7, acMinutes: 60, acCars: "", radius: 3,
     outside: 1, access: 1, openShare: 100, publicAccess: true };
+  const months = 'ม.ค. ก.พ. มี.ค. เม.ย. พ.ค. มิ.ย. ก.ค. ส.ค. ก.ย. ต.ค. พ.ย. ธ.ค.'.split(' ');
+  const tripFields = [
+    ['weight','น้ำหนักกลุ่ม',0,100], ['capacity','แบตเตอรี่ (kWh)',10,250],
+    ['initial','ออกเดินทาง (%)',15,100], ['target','ชาร์จระหว่างทางถึง (%)',30,100],
+    ['use','kWh ต่อ 100 กม.',5,60]
+  ];
+  const examples = [[25,40,75,75,16],[50,60,90,80,18],[25,80,95,85,20]];
+  defaults.multiTrip = defaults.seasonal = false;
+  examples.forEach((row,i) => tripFields.forEach(([key],j) => { defaults[key+i] = row[j]; }));
+  months.forEach((_,i) => { defaults['month'+i] = 1; });
   let settings = { ...defaults }, active = null;
   const cache = new Map();
   try { settings = { ...defaults, ...JSON.parse(localStorage.getItem(storageKey) || '{}') }; } catch (_) {}
@@ -58,6 +68,16 @@
         ${input('festivalDates','วันเทศกาล (เดือน-วัน คั่นด้วยจุลภาค)','text','')}
         ${input('originWeights','น้ำหนักต้นทาง (ว่าง = จำลองตามทะเบียนรถและระยะทาง)','text','placeholder="เชียงใหม่:60,เชียงราย:40"')}
         <div class="sf-detail">ค่าทดสอบใช้กับทุกหมุดจนกว่าจะเปลี่ยน เลือกแหล่งเดียวเมื่อวงซ้อนกัน ส่วนแบ่งเริ่มต้น 30% สำหรับกว๊านพะเยา 10% สำหรับแหล่งทั่วไป 5% สำหรับตลาดและพิพิธภัณฑ์ ปรับไม่ให้รวมเกิน 100% ในโหมดอัตโนมัติ</div>
+      </details>
+      <details><summary>กลุ่มรถและการชาร์จระหว่างทาง</summary>
+        <label class="sf-toggle"><input data-sf="multiTrip" type="checkbox">จำลองรถหลายกลุ่ม</label>
+        <div class="sf-detail">ใช้ค่าตัวอย่างแทนรถแบบเดียวสำหรับนักท่องเที่ยวทุกหมุด ปรับน้ำหนักได้ตามสัดส่วน ใส่ 0 เพื่อตัดกลุ่มออก คิดจุดชาร์จเมื่อแบตเหลือ 15%</div>
+        ${examples.map((_,i)=>`<details><summary>กลุ่มที่ ${i+1}</summary><div class="sf-grid">${tripFields.map(([key,label,min,max])=>input(key+i,label,'number',`min="${min}" max="${max}" step="0.1"`)).join('')}</div></details>`).join('')}
+      </details>
+      <details><summary>ฤดูกาลท่องเที่ยวรายเดือน</summary>
+        <label class="sf-toggle"><input data-sf="seasonal" type="checkbox">ปรับน้ำหนักรายวันตามเดือน</label>
+        <div class="sf-detail">เริ่มที่ 1 ทุกเดือน ตัวอย่างเช่น 2 เพิ่มน้ำหนักเป็นสองเท่า รวมวันหยุดและเทศกาลแล้วปรับให้ยอดทั้งปีเท่าเดิม</div>
+        <div class="sf-grid">${months.map((label,i)=>input('month'+i,label,'number','min="0" max="100" step="0.1"')).join('')}</div>
       </details>
       <details><summary>จำลองขากลับและการพักค้างคืน</summary>
         <label class="sf-toggle"><input type="checkbox" data-sf="modelReturn">ใช้กับรถนักท่องเที่ยว</label>
@@ -135,9 +155,21 @@
         origins[pair[0]] = Number(pair[1]);
       }
     }
+    const profiles = [];
+    if (settings.multiTrip) {
+      examples.forEach((_,i) => {
+        const weight = number('weight'+i, 0, 100);
+        if (weight) profiles.push({weight, battery_kwh:number('capacity'+i,10,250),
+          start_soc:number('initial'+i,15,100)/100, stop_soc:number('target'+i,30,100)/100,
+          kwh_per_km:number('use'+i,5,60)/100});
+      });
+      if (!profiles.length) throw new Error('ระบุน้ำหนักรถอย่างน้อยหนึ่งกลุ่ม');
+    }
+    const monthWeights = settings.seasonal ? months.map((_,i)=>number('month'+i,0,100)) : null;
+    if (monthWeights && !monthWeights.some(Boolean)) throw new Error('ระบุน้ำหนักอย่างน้อยหนึ่งเดือน');
     const hours = number('hours', 1, 24);
     return { allow_traffic_scenario: true, province: context.province, lat: context.lat, lon: context.lon, year: context.year,
-      tourism: {model_return: settings.modelReturn,
+      tourism: {trip_profiles: profiles, month_weights: monthWeights, model_return: settings.modelReturn,
         ...(settings.modelReturn ? {next_stop_km: number('nextStop', .1, 2000),
           return_capture: number('returnCapture', 0, 100)/100, day_dwell_minutes: number('dayDwell', 0, 1440),
           overnight_share: number('overnight', 0, 100)/100, hotel_substitution: number('hotel', 0, 100)/100} : {}),
@@ -240,6 +272,7 @@
           detail(`จำลองขากลับ · แบตไม่พอถึงจุดถัดไป ${(100*mix.return_shortfall_share).toFixed(1)}% ของรถ EV นักท่องเที่ยว`);
           detail(`โอกาสชาร์จ DC ก่อนและหลังรวมขากลับกับที่พัก ${(100*mix.arrival_charge_rate).toFixed(1)}% → ${(100*mix.charge_rate).toFixed(1)}%`);
         }
+        if (mix.profile_results) detail(`รถ ${mix.profile_results.length} กลุ่ม · แวะชาร์จขามาเฉลี่ย ${mix.enroute_stops.toFixed(2)} ครั้ง/คัน`);
         const dayLabel = {weekday:'วันธรรมดา', holiday:'วันหยุด', festival:'เทศกาล'};
         detail(Object.entries(row.day_types).map(([k,v]) => dayLabel[k]+' ('+v.days+' วัน) '+v.visits.toFixed(2)).join(' · ')+' ครั้ง/วัน');
         const notes = document.createElement('details');
@@ -247,6 +280,17 @@
         summary.textContent = 'ดูต้นทาง แบตเตอรี่ และทางเข้า';
         notes.append(summary);
         const add = text => { const line = document.createElement('div'); line.className='sf-detail'; line.textContent=text; notes.append(line); };
+        if (mix.profile_results) mix.profile_results.forEach((v,i) => {
+          const car = mix.trip_profiles[i];
+          add(`${car.battery_kwh} kWh · สัดส่วน ${(100*v.share).toFixed(1)}% · SOC เมื่อถึง ${(100*v.arrival_soc).toFixed(1)}% · โอกาสชาร์จ ${(100*v.charge_rate).toFixed(1)}%`);
+        });
+        if (row.months) {
+          summary.textContent = 'ดูผลรายเดือน ต้นทาง และแบตเตอรี่';
+          months.forEach((label,i) => {
+            const cell = row.months[i+1];
+            add(`${label} · ${cell.visits.toFixed(2)} ครั้ง/วัน · ${cell.kwh.toFixed(1)} kWh/วัน`);
+          });
+        }
         add('ต้นทาง '+(Object.keys(mix.origin_weights).length ? 'ตามน้ำหนักที่ระบุ' : 'จำลองจากทะเบียน รย.1 ต.ค. 2569 และระยะทาง'));
         add(mix.origins.slice(0,3).map(o=>o.province+' '+(o.weight*100).toFixed(1)+'%').join(' · '));
         add(`BEV ปี ${mix.fleet_year ?? context.year} ${(100*mix.traveller_bev_share).toFixed(2)}% · ระยะเฉลี่ย ${mix.distance_km_mean.toFixed(0)} กม. (${mix.mapped_route?'OSRM':'ประมาณจากระยะตรง × 1.25'})`);
