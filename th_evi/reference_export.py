@@ -11,6 +11,7 @@ from fastapi.responses import Response
 
 from . import spatial
 from .phayao_water import on_water
+from .phayao_sales import prioritize
 from .phayao_destination import ALIASES, LEAD_FIELDS, destination_surface, enrich, hotels
 from .poi_groups import LABELS, business_group
 from .db import get_session_factory, POIReference, ChargerCompetitor
@@ -57,7 +58,9 @@ def map_pois(province, *, fresh=False):
             merged["category"] = "shopping_mall"
         result.append(merged)
     result.extend(r for key, r in inventory.items() if key.startswith(("phayao_osm_", "phayao_stay_")))
-    return [enrich(r) for r in result]
+    reviews = {r["poi_id"]: r for r in spatial._read_csv(spatial.DATA_DIR / "phayao_hotel_review.csv")}
+    stations = spatial.load_competitors_for_province(province, include_nationwide_kml=False)
+    return prioritize([enrich(r) for r in result], reviews, stations)
 
 
 @router.get("/api/heatmap/phayao-destination")
@@ -68,19 +71,30 @@ def overnight(resolution_km: float = 0.5, hours: int = Query(8, ge=1, le=24)):
 
 
 @router.get("/api/phayao/hotel-leads.csv")
-def hotel_leads():
+def hotel_leads(sort: str = Query("ac", pattern="^(ac|dc)$")):
     out = io.StringIO(newline="")
     writer = csv.writer(out)
-    writer.writerow(["ชื่อที่พัก", "อำเภอ", "ที่อยู่", "ละติจูด", "ลองจิจูด", "โทรศัพท์", "เว็บไซต์",
-                     *LEAD_FIELDS.values(), "Google Maps", "แหล่งพิกัด", "รหัส POI", "สถานะข้อมูล",
-                     "ผู้รับผิดชอบ", "ผลสำรวจ", "วันที่ติดตาม", "จำนวนช่องที่ใช้ได้", "ชั่วโมงจอดจริง"])
-    for row in sorted(hotels(map_pois("Phayao", fresh=True)), key=lambda r: r["shore_m"]):
-        fields = [row.get(k) for k in ("name", "district", "address", "lat", "lon", "phone", "website", *LEAD_FIELDS)]
-        maps = "https://www.google.com/maps/search/?" + urlencode({"api":1, "query":f"{row['lat']},{row['lon']}"})
-        fields.extend([maps, row.get("source_url"), row["poi_id"], row.get("verification_status"), "", "", "", "", ""])
-        writer.writerow([safe(v) for v in fields])
+    first = [f"{sort}_rank", f"{sort}_tier"]
+    columns = {
+        **{k: LEAD_FIELDS[k] for k in first},
+        "name": "ชื่อที่พัก", "district": "อำเภอ", "phone": "โทรศัพท์",
+        "next_step": "แนวทางติดตาม", f"{sort}_reason": LEAD_FIELDS[f"{sort}_reason"],
+        "rooms": LEAD_FIELDS["rooms"], "parking": LEAD_FIELDS["parking"],
+        "parking_spaces": LEAD_FIELDS["parking_spaces"], "ev_status": LEAD_FIELDS["ev_status"],
+        "ev_report": LEAD_FIELDS["ev_report"], "sales_note": LEAD_FIELDS["sales_note"],
+        "address": "ที่อยู่", "lat": "ละติจูด", "lon": "ลองจิจูด", "maps": "Google Maps",
+        "website": "เว็บไซต์", **LEAD_FIELDS, "source_url": "แหล่งพิกัด", "poi_id": "รหัส POI",
+        "verification_status": "สถานะข้อมูล", "reviewed_on": "วันที่ทบทวนข้อมูล",
+    }
+    follow_up = ["ผู้รับผิดชอบ", "ผลสำรวจ", "วันที่ติดตาม", "จำนวนช่องที่ใช้ได้", "ชั่วโมงจอดจริง",
+                 "ห้องเปิดขายจริง", "หัว AC ที่ใช้งานได้", "หัว DC ที่ใช้งานได้", "กำลังไฟที่เหลือ", "การรับรถภายนอก"]
+    writer.writerow([*columns.values(), *follow_up])
+    leads = hotels(map_pois("Phayao", fresh=True))
+    for row in sorted(leads, key=lambda r: r.get(sort+"_rank", math.inf)):
+        row["maps"] = "https://www.google.com/maps/search/?" + urlencode({"api":1, "query":f"{row['lat']},{row['lon']}"})
+        writer.writerow([safe(row.get(k)) for k in columns] + [""] * len(follow_up))
     return Response(out.getvalue().encode("utf-8-sig"), media_type="text/csv",
-                    headers={"Content-Disposition": 'attachment; filename="TH-EVI-Phayao-Hotel-Leads.csv"',
+                    headers={"Content-Disposition": f'attachment; filename="TH-EVI-Phayao-Hotel-Leads-{sort}.csv"',
                              "Cache-Control": "no-store"})
 
 

@@ -38,9 +38,9 @@ def test_stay_grid(size):
     points = data["points"]
     assert max(p["intensity"] for p in points) == 1
     ids = [i for p in points for i in p["ids"]]
-    assert len(set(ids)) == len(ids) >= 64
+    assert len(set(ids)) == len(ids) >= 63
     assert sum(p["hotels"] for p in points) == len(ids)
-    assert len(ids) == len([r for r in map_pois("Phayao") if r.get("shore_m") is not None])
+    assert len(ids) == len([r for r in map_pois("Phayao") if r.get("shore_m") is not None and not r.get("hold")])
     for p in points:
         assert p["room_hours"] == p["known_rooms"]*8
         (y,x),(v,u) = p["bounds"]

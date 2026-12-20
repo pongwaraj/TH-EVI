@@ -139,7 +139,10 @@
         </select></label>
         <div role="status"></div>
       </div>
-      <a href="/api/phayao/hotel-leads.csv" download>ดาวน์โหลด Sales Lead ที่พักพะเยา</a>`;
+      <div>Sales Lead ที่พัก · เรียงคิวสำรวจ</div>
+      <div class="stay-downloads"><a href="/api/phayao/hotel-leads.csv?sort=ac" download>โหลด AC</a>
+      <a href="/api/phayao/hotel-leads.csv?sort=dc" download>โหลด DC</a></div>
+      <small>A นัดสำรวจ · B โทรคัดกรอง · C เก็บข้อมูล</small>`;
     const stayCheck = overnight.querySelector('input');
     const stayInfo = overnight.querySelector('.stay-info');
     const stayStatus = overnight.querySelector('[role=status]');
@@ -265,12 +268,18 @@
       if (key === 'pois') line(labels[row.business_group]?.[language] || row.category || 'POI');
       if (key === 'pois' && row.district) line(row.district);
       if (key === 'pois' && row.shore_m != null) {
+        if (row.hold) line('พักการเสนอขาย');
+        else if (row.ac_rank) line('AC ' + row.ac_tier + ' (#' + row.ac_rank + ') · DC ' + row.dc_tier + ' (#' + row.dc_rank + ')');
         if (row.address) line(row.address);
         if (row.phone) line('โทร ' + row.phone);
         if (row.rooms) line(row.rooms + ' ห้อง');
         line('ถึงขอบกว๊าน ' + row.shore_m.toLocaleString() + ' ม. (เส้นตรง)');
         if (row.parking) line(row.parking);
-        if (row.ev_report) line(row.ev_report);
+        if (row.parking_spaces) line('รองรับรถตามรายงาน ' + row.parking_spaces + ' คัน');
+        line(row.ev_report || row.ev_status);
+        if (row.sales_note) line(row.sales_note);
+        if (row.dc_near) line('DC ในฐานใกล้สุด ' + row.dc_near + ' · ' + row.dc_km + ' กม.');
+        if (!row.hold) line(row.dc_reason);
         line(row.next_step);
       }
       if (key === 'competitors') {

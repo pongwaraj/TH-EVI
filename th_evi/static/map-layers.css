@@ -25,5 +25,6 @@
 .phayao-stays label { display:flex; align-items:center; flex-direction:row; gap:6px; margin:0; cursor:pointer; font:inherit; }
 .phayao-stays input[type=checkbox] { width:16px; height:16px; min-height:0; margin:0; accent-color:#008d91; }
 .phayao-stays select { width:auto; min-height:26px; padding:2px; font:inherit; }
+.stay-downloads { display:flex; gap:16px; font-weight:600; }
 .phayao-stays a { display:block; margin-top:4px; color:#075763; text-decoration:underline; }
 .stay-ramp { margin:5px 0; height:6px; background:linear-gradient(90deg,#58d9c6 33%,#008d91 33% 66%,#064e65 66%); }

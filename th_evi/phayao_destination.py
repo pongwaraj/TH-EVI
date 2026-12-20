@@ -8,12 +8,14 @@ from shapely.geometry import Point
 
 from .phayao_water import lake, land_cell, on_water
 from .poi_groups import business_group
+from .phayao_sales import FIELDS
 
 # Reviewed OSM duplicates. Suppress the alternate node during live tile refresh.
 ALIASES = {"130383126391": "5578553302", "54050118301": "54049911321"}
 LEAD_FIELDS = {
     "rooms": "จำนวนห้องตามแหล่งข้อมูล", "parking": "ที่จอดรถ", "ev_report": "ข้อมูลจุดชาร์จเดิม",
     "shore_m": "ระยะตรงถึงขอบกว๊าน (เมตร)", "next_step": "แนวทางติดตาม", "charger_fit": "แนวทาง AC/DC",
+    **FIELDS,
     "contact_source": "ที่มาข้อมูลติดต่อ", "facility_source": "ที่มาข้อมูลห้องพักและที่จอด",
 }
 
@@ -28,16 +30,6 @@ def enrich(row):
         return row
     result = dict(row)
     result["shore_m"] = round(shoreline().distance(Point(float(row["lon"])*105200, float(row["lat"])*110700)))
-    parking = row.get("parking") or ""
-    if row.get("ev_report"):
-        action = "ตรวจหัวชาร์จเดิมและการใช้งานก่อนเสนอเพิ่ม"
-    elif "นอกพื้นที่" in parking:
-        action = "ตรวจเจ้าของลานและสิทธิ์ติดตั้ง"
-    elif "ในพื้นที่" in parking:
-        action = "นัดสำรวจช่องจอดค้างคืนและกำลังไฟ"
-    else:
-        action = "ยืนยันลานจอดและสิทธิ์ใช้ข้ามคืน"
-    result.update(next_step=action, charger_fit="ประเมิน AC ค้างคืน · DC ต้องสำรวจรถแวะระยะสั้น")
     return result
 
 
@@ -51,6 +43,8 @@ def destination_surface(rows, resolution_km, hours):
     dy, dx = resolution_km/111, resolution_km/(111*math.cos(math.radians(19.17)))
     cells = defaultdict(list)
     for row in hotels(rows):
+        if row.get("hold"):
+            continue
         key = (math.floor((float(row["lat"])-19)/dy), math.floor((float(row["lon"])-100)/dx))
         cells[key].append(row)
     points = []
