@@ -38,5 +38,9 @@ def mix_with_evidence(result, values, options, groups):
     evidence["volume_sensitivity"] = [
         dict(name=row["name"],low=lo,base=row["estimated_charging_visits_per_day"],high=hi)
         for row,lo,hi in zip(result["scenarios"],low,high)]
+    from .paired_reference import scenario
+    comparison = scenario(values, result)
+    if comparison is not None:
+        evidence["paired_reference"] = comparison
     result["evidence"] = evidence
     return result
