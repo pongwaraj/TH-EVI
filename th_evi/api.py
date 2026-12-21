@@ -13,7 +13,7 @@ from typing import Any, Literal
 
 from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import Response, FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import or_, text
@@ -69,6 +69,7 @@ from .owner_area_report import (
     create_owner_area_analysis_pdf,
     create_owner_area_analysis_report,
 )
+from .owner_project import Plan, render as render_plan
 from .spatial import analyze_click_location
 from .temporal import analyze_station
 from .sales_catalog import overlay
@@ -1157,6 +1158,24 @@ def click_analysis(req: ClickAnalysisRequest):
         method=req.method,
         resolution_km=req.resolution_km,
     )
+
+
+@app.post("/api/owner-project.{fmt}")
+def owner_project(fmt: str, point: ClickAnalysisRequest, plan: Plan):
+    types = {"pdf": "application/pdf",
+             "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+    if fmt not in types:
+        raise HTTPException(404, "Unknown format")
+    analysis = click_analysis(point)
+    net = None if analysis.get("forecast_available") is False else analysis.get("net_sessions_per_day")
+    try:
+        data = render_plan(plan, point, net, fmt)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return Response(data, media_type=types[fmt], headers={
+        "Content-Disposition": f'attachment; filename="Owner-Project.{fmt}"',
+        "Cache-Control": "no-store",
+    })
 
 
 @app.post("/api/owner-area-analysis.docx")

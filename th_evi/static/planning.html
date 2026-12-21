@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="/static/owner-proposal.css">
 <script defer src="/static/owner-proposal.js"></script>
 <script defer src="/static/proposal-heatmap.js"></script>
+<script defer src="/static/owner-project.js"></script>
 <style>
 * { box-sizing: border-box; }
 :root {
@@ -233,6 +234,15 @@ button:disabled { opacity:.5; cursor:default }
 #sales-list button{text-align:left}
 #sales-panel [hidden]{display:none}
 #sales-history{white-space:pre-line;font-size:13px;overflow-wrap:anywhere}
+#project-choice {background:#edf6f6;padding:12px;border-radius:10px}
+#project-choice input[type=checkbox] {width:auto}
+#project-form label {display:grid;gap:4px;font-size:13px;min-width:0}
+#project-form input,#project-form textarea {width:100%;box-sizing:border-box;min-width:0;padding:8px;border:1px solid #bcced7;border-radius:6px;font:inherit}
+#project-form .fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:12px 0}
+#project-form legend {color:#006d63;font-weight:bold}
+#project-form fieldset {min-width:0;border:0;padding:8px 0}
+#project-form img {max-width:48%;max-height:160px}
+#project-status {color:#a44219}
 </style>
 </head>
 <body>
@@ -519,6 +529,21 @@ button:disabled { opacity:.5; cursor:default }
           <strong>Investor Case</strong>
           <span>เน้นกระแสเงินสด CAPEX และจุดคุ้มทุนของนักลงทุน</span>
         </button>
+      </div>
+      <div id="project-choice">
+        <label><input type="checkbox" id="project-toggle"> แผนลงทุน 10 ปี พร้อมภาพจำลองและระยะคืนทุน</label>
+        <form id="project-form" hidden>
+          <p class="note">ตัวเลขตั้งต้นจากกรณีสหกรณ์เมืองพะเยา ปรับให้ตรงกับโครงการก่อนดาวน์โหลด</p>
+          <label>ชื่อโครงการ<input name="name" required maxlength="48"></label>
+          <label>ที่อยู่<input name="address" required maxlength="85"></label>
+          <label>ทำเลและกลุ่มผู้ใช้บริการ<textarea name="location" required maxlength="175" rows="3"></textarea></label>
+          <label>เหตุผลที่รองรับเป้าหมายปีแรก<textarea name="rationale" required maxlength="145" rows="2" placeholder="เช่น จำนวนสมาชิก การเข้าถึงจากถนนหลัก และการเปิดให้บุคคลทั่วไปใช้บริการ"></textarea></label>
+          <fieldset><legend>สถานีและการให้บริการ</legend><div class="fields" id="project-equipment"></div></fieldset>
+          <fieldset><legend>สมมติฐานทางการเงิน</legend><div class="fields" id="project-finance"></div></fieldset>
+          <label>ภาพจำลองสถานี JPG หรือ PNG ไม่เกิน 12 MB แนะนำ 16:9<input type="file" required id="project-image" accept="image/jpeg,image/png"></label>
+          <img id="project-preview" hidden alt="ภาพจำลองสถานี"> <img id="project-map" hidden alt="Heat Map พร้อมหมุด">
+          <div id="project-status" role="status"></div>
+        </form>
       </div>
       <section id="pin-options" hidden>
         <div id="pin-model" class="note"></div>
@@ -956,6 +981,8 @@ function closeReportChooser() {
 }
 
 function setReportChooserTemplate(template) {
+  $("project-choice").hidden = template !== "owner-area-analysis";
+  updateProjectMode();
   reportSelectionTemplate = template;
   if (reportSelectionPoint?.pinName) updatePinOptions();
   $("report-template").value = template;
@@ -1045,6 +1072,7 @@ function openReportChooser(point) {
   $("pin-progress").textContent = "";
   $("pin-options").hidden = !point.pinName;
   reportSelectionPoint = point;
+  resetProject(point);
   const options = reportOptions();
   setReportChooserTemplate(point.pinName ? "owner-area-analysis" : options.template || "owner-area-analysis");
   $("report-modal-subtitle").textContent = `${reportSiteName(point)} | เลือกประเภทเอกสาร แล้วดาวน์โหลดเป็น Word หรือ PDF ได้ทันที`;
@@ -1322,11 +1350,13 @@ $("report-modal-backdrop").addEventListener("click", (event) => {
 });
 $("report-modal-word").addEventListener("click", async () => {
   if (!reportSelectionPoint) return;
+  if (!$("project-form").hidden) return exportProject("docx");
   await downloadOwnerAreaAnalysis(reportSelectionPoint, "docx", reportSelectionTemplate);
   if (!reportSelectionPoint.pinName) closeReportChooser();
 });
 $("report-modal-pdf").addEventListener("click", async () => {
   if (!reportSelectionPoint) return;
+  if (!$("project-form").hidden) return exportProject("pdf");
   await downloadOwnerAreaAnalysis(reportSelectionPoint, "pdf", reportSelectionTemplate);
   if (!reportSelectionPoint.pinName) closeReportChooser();
 });

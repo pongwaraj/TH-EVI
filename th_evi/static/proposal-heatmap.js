@@ -1,10 +1,15 @@
 window.ProposalHeatmap = {
-  capture(map, heatmapLayer, point, info) {
+  capture(map, heatmapLayer, point, info, square = false) {
     const container = map.getContainer();
     const rect = container.getBoundingClientRect();
     const {x, y} = map.latLngToContainerPoint([point.lat, point.lon]);
-    const width = Math.min(rect.width, 1000);
-    const height = Math.min(rect.height, 700);
+    const side = Math.floor(Math.min(rect.width, rect.height, 760));
+    if (square && (x < 8 || y < 8 || x > rect.width-8 || y > rect.height-8 ||
+        !container.querySelector(".leaflet-tile-loaded"))) {
+      throw new Error("เลื่อนหมุดให้อยู่กลางแผนที่และรอแผนที่โหลดเสร็จ");
+    }
+    const width = square ? side : Math.min(rect.width, 1000);
+    const height = square ? side : Math.min(rect.height, 700);
     const left = Math.max(0, Math.min(rect.width - width, x - width / 2));
     const top = Math.max(0, Math.min(rect.height - height, y - height / 2));
     const canvas = document.createElement("canvas");
@@ -51,12 +56,22 @@ window.ProposalHeatmap = {
     });
     ctx.globalAlpha = 1;
     ctx.beginPath();
-    ctx.arc(x, y, 7, 0, 2 * Math.PI);
+    if (square) {
+      ctx.moveTo(x,y);
+      ctx.arc(x,y-23,14,Math.PI*.8,Math.PI*2.2);
+      ctx.closePath();
+    } else ctx.arc(x, y, 7, 0, 2 * Math.PI);
     ctx.fillStyle = "#167cc1";
     ctx.fill();
     ctx.strokeStyle = "white";
     ctx.lineWidth = 2;
     ctx.stroke();
+    if (square) {
+      ctx.beginPath();
+      ctx.arc(x,y-23,5,0,2*Math.PI);
+      ctx.fillStyle = "white";
+      ctx.fill();
+    }
     ctx.font = "12px sans-serif";
     const credit = "© OpenStreetMap contributors";
     const creditWidth = ctx.measureText(credit).width + 12;
@@ -64,6 +79,6 @@ window.ProposalHeatmap = {
     ctx.fillRect(left + width - creditWidth, top + height - 18, creditWidth, 18);
     ctx.fillStyle = "#172a3d";
     ctx.fillText(credit, left + width - creditWidth + 6, top + height - 5);
-    return {...info, png_base64: canvas.toDataURL("image/png").split(",", 2)[1]};
+    return {...info, png_base64: (square ? canvas.toDataURL("image/jpeg", .93) : canvas.toDataURL("image/png")).split(",", 2)[1]};
   },
 };
