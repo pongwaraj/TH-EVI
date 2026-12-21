@@ -28,3 +28,7 @@
 .site-forecast-result .sf-segments :is(td,th) { padding:5px 4px; border-bottom:1px solid #dce4eb; text-align:right; }
 .site-forecast-result .sf-segments :is(td,th):first-child { text-align:left; }
 .sf-segments tbody tr:last-child { font-weight:700; background:#edf5fa; }
+.sf-market table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin-top: 8px; }
+.sf-market td { font-size: 12px; padding: 4px; border-bottom: 1px solid #d6e1e7; text-align: right; }
+.sf-market td:first-child { text-align: left; }
+.sf-market tr:first-child, .sf-market tr:last-child { background: #e4f1f5; color: #12395b; font-weight: 700; }

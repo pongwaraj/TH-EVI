@@ -245,7 +245,16 @@ class PinTraffic(BaseModel):
     accessible: int = Field(strict=True, ge=0, le=10**9)
 
 
+class MarketOptions(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    daily_km: float = Field(35, ge=0, le=300)
+    public_dc_share: float = Field(.25, ge=0, le=1)
+    transfer: float = Field(1, ge=0, le=1)
+    through_share: float = Field(.5, ge=0, le=1)
+
+
 class SiteDemandPreviewRequest(BaseModel):
+    market: MarketOptions | None = None
     pin_traffic: PinTraffic | None = None
     venue_radius_m: int | None = Field(None, ge=50, le=1000, strict=True)
     hotel_scenario: HotelScenario | None = None
@@ -731,6 +740,8 @@ def _duplicate_reference_values(config: dict[str, Any], row: Any) -> dict[str, A
 
 
 def _clear_reference_caches() -> None:
+    from .market import calibration
+    calibration.cache_clear()
     from .area_engine import clear_caches
     from .place_search import clear_cache
     clear_cache()
@@ -1018,6 +1029,7 @@ def charging_site_preview(req: SiteDemandPreviewRequest):
                 raise ValueError("Overlap cannot exceed direct attempts")
         weights = values.pop("competitor_weights")
         mode = values.pop("rival_distance")
+        market = values.pop("market")
         if fallback and not (profile_for_province(req.province) or {}).get("site_demand_reference"):
             result = traffic_preview(**values, competitor_weights=weights, rival_distance=mode, groups=groups,
                                      direct=direct, pin_traffic=pin_traffic)
@@ -1041,7 +1053,10 @@ def charging_site_preview(req: SiteDemandPreviewRequest):
                 result = mix_with_evidence(result, values, tourism, groups)
             else:
                 result = apply_mix(result, values, tourism)
-            return with_wait(split_served(result, tourism), values["station"])
+            result = with_wait(split_served(result, tourism), values["station"])
+            if market is not None and req.year == 2026:
+                from .market import market_preview
+                return market_preview(result, values, market)
         return result
     except (KeyError, TypeError, ValueError, OverflowError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

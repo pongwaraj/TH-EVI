@@ -1,0 +1,197 @@
+"""Fixed vintage 2026 catchment comparison. See docs/market_calibration.md."""
+import csv
+from functools import lru_cache
+from pathlib import Path
+from math import cos, radians, sqrt, isfinite
+import numpy as np
+
+from .competition import competitor_evidence, distance_km
+from .spatial import load_competitors_for_province
+
+DATA = Path(__file__).resolve().parent.parent / "data"
+META = (18.8222883, 99.0424964)
+META_ID = "tce_ev_meta_mall"
+
+
+def read(name):
+    with (DATA / name).open(encoding="utf-8-sig") as stream:
+        return list(csv.DictReader(stream))
+
+
+@lru_cache(maxsize=1)
+def grid():
+    with np.load(DATA / "market_2025.npz", allow_pickle=False) as archive:
+        x, y, zones, raw, labels = (archive[k] for k in ("x","y","zones","weights","labels"))
+    census = {r["province"]: r for r in read("evhub_dopa_population_2568.csv") if r["area_type"]=="province"}
+    fleet = {r["province"]: r for r in read("visitor_origins_256910.csv")}
+    for row in read("evhub_dlt_fleet_2569_11.csv"):
+        if row["vehicle_segment"] == "ror1_passenger_car":
+            fleet[row["province"]] = row
+    totals = np.bincount(zones.ravel(), weights=raw.ravel())
+    factors = np.zeros((len(labels), 3))
+    for code, name in enumerate(labels[1:], 1):
+        factors[code] = np.array([float(census[name]["population"]), float(census[name]["households"]),
+                                  float(fleet[name]["bev"])]) / totals[code]
+    return x, y, zones, raw, factors, labels
+
+
+def population(lat, lon):
+    x, y, zones, raw, factors, labels = grid()
+    scale = 111.195 * cos(radians(lat))
+    iy, ix = np.nonzero((np.hypot((x-lon)*scale, (y[:,None]-lat)*111.195) <= 10) & (raw>0))
+    code = zones[iy,ix]
+    quantities = raw[iy,ix,None] * factors[code]
+    return x[ix], y[iy], quantities, sorted(set(labels[code].tolist()))
+
+
+def utility(kw, guns):
+    return kw / 120 * sqrt(guns)
+
+
+def inventory(lat, lon, provinces, exclude=None):
+    sites = []
+    seen = set()
+    for province in provinces:
+        for r in load_competitors_for_province(province):
+            try:
+                a, b = float(r["lat"]), float(r["lon"])
+            except (KeyError, ValueError, TypeError):
+                continue
+            if not isfinite(a+b) or abs(a-lat)>.19 or abs(b-lon)>.21:
+                continue
+            d = distance_km(lat,lon,a,b)
+            if d>19 or (exclude and r.get("station_id")==exclude):
+                continue
+            e = competitor_evidence(r)
+            key = (r.get("station_id") or (a,b,e["network"]))
+            if not e["direct_dc_eligible"] or key in seen:
+                continue
+            seen.add(key)
+            if any(n==e["network"] and distance_km(a,b,i,j)<.06 for i,j,n,_,_ in sites):
+                continue
+            sites.append((a,b,e["network"],d,utility(e["pressure_kw_per_head"],e["compatible_guns"] or 1)))
+    return sites
+
+
+def field(lat, lon, radius=3., outside=1., exclude=None):
+    x,y,quantities,provinces = population(lat,lon)
+
+    scale = 111.195*cos(radians(lat))
+    def km(a,b):
+        return np.hypot((x-b)*scale,(y-a)*111.195)
+    distance = km(lat,lon)
+    sites = inventory(lat,lon,provinces,exclude)
+    other = np.full(len(x),float(outside))
+    for a,b,_,_,strength in sites:
+        other += strength*np.exp(-(km(a,b)/radius)**2)
+    return distance, quantities, sites, np.exp(-(distance/radius)**2)/other
+
+
+def capture(surface, appeal):
+    distance, quantities, sites, odds = surface
+    candidate = appeal*odds
+    probability = candidate/(candidate+1)
+    rings=[]
+    for limit in (5,10):
+        mask=distance<=limit
+        people, homes, cars = quantities[mask].sum(axis=0)
+        reach = float(np.dot(quantities[mask,2],probability[mask]))
+        rings.append(dict(radius=limit,population=round(people),households=round(homes),
+                          bev=float(cars), rivals=sum(int(s[3]<=limit) for s in sites),
+                          effective_bev=reach, share=reach/float(cars) if cars else 0.))
+    return rings
+
+
+@lru_cache(maxsize=1)
+def calibration():
+    from datetime import date, timedelta
+    import json
+    from .site_demand import reference_evidence
+    observed = json.loads((DATA/"meta_mall_market_counts.json").read_text())
+    dates = [str(date(2026,11,13)+timedelta(days=i)) for i in range(35)]
+    counts = [observed[k] for k in dates]
+    train, test = sum(counts[:21])/21, sum(counts[21:])/14
+    energy = reference_evidence("เชียงใหม่")[2]["mean_connector_kwh_per_order"]
+    # Fit one choice coefficient to aggregate daily energy, not individual vehicles.
+    surface = field(*META, exclude=META_ID)
+    ref_power = utility(720/6,6)
+    def solve(orders):
+        target = orders*energy
+        lo,hi = 0.,1e6
+        for _ in range(50):
+            mid = (lo+hi)/2
+            delivered = capture(surface, ref_power*mid)[1]["effective_bev"] * 1.75
+            if delivered < target:
+                lo = mid
+            else:
+                hi = mid
+        if abs(delivered-target) > .01:
+            raise ValueError("Meta Mall calibration outside reference market")
+        return mid
+    train_factor = solve(train)
+    prediction = capture(surface, ref_power*train_factor)[1]["effective_bev"] * 1.75 / energy
+    return dict(orders=sum(counts), days=len(counts), mean_orders=sum(counts)/35,
+                observed_kwh_per_order=energy, train_factor=train_factor,
+                holdout_actual=test, holdout_prediction=prediction,
+                holdout_error_pct=100*(prediction-test)/test,
+                multiplier=solve(sum(counts)/len(counts)))
+
+
+def market_preview(result, values, options):
+    """Attach an independent market scenario. Do not sum the nested disks."""
+    from .traffic_preview import queue, sizing
+    lat,lon = values["lat"],values["lon"]
+    station = values["station"]
+    kwh = result["assumptions"]["average_session_kwh"]
+    ref = calibration()
+    surface = field(lat, lon, values["kernel_radius_km"], values["outside_option_weight"],
+                    META_ID if distance_km(lat,lon,*META)<.075 else None)
+    if not len(surface[0]):
+        return result
+    per_car = options["daily_km"]*.18*options["public_dc_share"]/.90
+    strength = utility(min(station.max_kw_per_gun,station.total_site_kw/station.guns),station.guns)
+    has_traffic = result["method"] == "traffic_scenario"
+    a = result["assumptions"]
+    mix = a.get("tourism") or {}
+    capacity = station.connector_capacity(kwh)/kwh
+    for row,case in zip(result["scenarios"], values["scenarios"]):
+        appeal = strength*case["relative_access_attractiveness"]
+        operating = station.availability*station.demand_in_open_hours_share
+        factor = case["market_multiplier"]
+        visitor = mix.get("visitor_pool",0.) if has_traffic else 0.
+        traffic = max(0.,a["pool"]-visitor) if has_traffic else 0.
+        road_share = row.get("choice_share",0.)
+        through = traffic*options["through_share"]
+        road = (through+visitor)*road_share*operating*factor
+        rings = capture(surface, appeal*ref["multiplier"]**options["transfer"])
+        raw = capture(surface, appeal)
+        for ring,baseline in zip(rings,raw):
+            home = ring["bev"]*per_car/kwh*factor
+            local = home*ring["share"]*operating
+            ring.update(resident_visits=home, resident_energy=home*kwh,
+                        resident_captured=local, raw_captured=home*baseline["share"]*operating,
+                        market_visits=home+(through+visitor)*factor,
+                        station_visits=min(local+road,capacity))
+        # Road flow at the pin belongs to both cumulative disks exactly once.
+        local = rings[-1]["resident_captured"]
+        day_types = row.get("day_types") or {"average":dict(days=365,factor=1.)}
+        periods = {}
+        for name,day in day_types.items():
+            other = (through+visitor*day["factor"])*road_share*operating*factor
+            periods[name] = dict(days=day["days"],visits=min(local+other,capacity))
+        visits = sum(v["days"]*v["visits"] for v in periods.values())/sum(v["days"] for v in periods.values())
+        for ring in rings:
+            ring["station_visits"] = sum(
+                min(capacity, ring["resident_captured"] + (through + visitor*d["factor"])*road_share*operating*factor)
+                * d["days"] for d in day_types.values()) / sum(d["days"] for d in day_types.values())
+        row["market"] = dict(rings=rings, through_visits=through*factor, visitor_visits=visitor*factor,
+                             station_visits=visits, energy=visits*kwh, day_types=periods,
+                             resident_captured=local, road_captured=road,
+                             zero_through=min(capacity,local+visitor*road_share*operating*factor),
+                             all_through=min(capacity,local+(traffic+visitor)*road_share*operating*factor),
+                             no_transfer=min(capacity,rings[-1]["raw_captured"]+road),
+                             wait_minutes=queue(station,kwh,local+road),
+                             minimum_spec=sizing(station,kwh,local+road) if local+road else None)
+    result["market_basis"] = dict(calibration=ref, includes_traffic=has_traffic,
+                                  resident_kwh_per_car=per_car, **options)
+    return result

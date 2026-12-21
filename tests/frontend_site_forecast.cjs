@@ -64,6 +64,7 @@ fs.mkdirSync(output, { recursive: true });
       assert.equal(requests[0].station.total_site_kw, 120);
       assert.equal(requests[0].station.guns, 2);
       assert.equal(requests[0].average_session_kwh, 30);
+      assert.equal(requests[0].market.public_dc_share, 0.25);
       assert.equal(requests[0].allow_traffic_scenario, true);
       assert.doesNotMatch(await page.locator('.leaflet-popup-content').innerText(), /Demand score|คะแนนดีมานด์|Starter/);
       assert.match(await page.locator('[data-ac-result]').textContent(), /7.0 kWh/);

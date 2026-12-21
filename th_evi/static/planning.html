@@ -643,11 +643,12 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
 }).addTo(map);
 
 const heatmapLayer = L.layerGroup().addTo(map);
+const tourismLayer = L.layerGroup().addTo(map);
 const showTraffic = TrafficLayer(map);
 const districtLayer = L.layerGroup().addTo(map);
 const competitorLayer = L.layerGroup().addTo(map);
 const poiLayer = L.layerGroup();
-const mapLayers = THEVIMapLayers.mount({ map, heatLayers: [heatmapLayer, districtLayer], poiLayer, competitorLayer });
+const mapLayers = THEVIMapLayers.mount({ map, heatLayers: [heatmapLayer, tourismLayer, districtLayer], poiLayer, competitorLayer });
 ReferenceExport.mount(map, () => apiProvinceValue());
 let latestHeatmapData = null;
 let selectedPlanningPoint = null;
@@ -719,6 +720,7 @@ function checkProvinceCoverage() {
     latestHeatmapData = selectedPlanningPoint = null;
     map.closePopup();
     heatmapLayer.clearLayers();
+    tourismLayer.clearLayers();
     HeatCells.describeScale(null);
     districtLayer.clearLayers();
     renderDistrictList({district_summaries:[]});
@@ -1202,6 +1204,7 @@ async function loadHeatmap() {
   $("status").className = "status";
   $("load-btn").disabled = true;
   heatmapLayer.clearLayers();
+  tourismLayer.clearLayers();
   HeatCells.describeScale(null);
   districtLayer.clearLayers();
   try {
@@ -1221,7 +1224,7 @@ async function loadHeatmap() {
     showPhayaoRoads(data.province, requestId).catch(console.warn);
     (data.points || []).forEach(point => attachCell(point, data));
     if (!heatmapLayer.getLayers().length) throw new Error("ไม่มีพื้นที่สีสำหรับตัวเลือกนี้ กรุณาลองเปลี่ยนมุมมองหรือความละเอียด");
-    THEVISiteForecast.showTourism(heatmapLayer, data);
+    THEVISiteForecast.showTourism(tourismLayer, data);
     renderDistrictList(data);
     if (mode === "district") drawDistrictSummaries(data);
     if (data.bounds && !coordinateSearch.getTarget()) {

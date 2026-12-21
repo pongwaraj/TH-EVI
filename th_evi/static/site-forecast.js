@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
   const storageKey = 'th-evi.site-visit-assumptions.v1';
-  const defaults = { areaMode: false, poiOverlap: 100, modelReturn: false, nextStop: 150, returnCapture: 50,
+  const defaults = { dailyKm: 35, publicDC: 25, throughShare: 50, transfer: 100, areaMode: false, poiOverlap: 100, modelReturn: false, nextStop: 150, returnCapture: 50,
     dayDwell: 60, overnight: 30, hotel: 50, areaShare: '', accessMode: 'auto', detour: 1, overlap: 100,
     originWeights: '', startSoc: 90, battery: 60, efficiency: 18, holiday: 1.5,
     festival: 3, festivalDates: '01-01,01-02,04-13,04-14,04-15,12-31', carShare: 70, occupancy: 2.5, touristCharge: 20, enabled: true, power: 120, cabinets: 1, bays: 2, hours: 24,
@@ -64,6 +64,15 @@
         ${input('outside','น้ำหนักทางเลือกอื่น (1 = มาตรฐาน)','number','min="0.1" max="100" step="0.1"')}
         ${input('openShare','สัดส่วนดีมานด์ในเวลาเปิด (%)','number','min="0" max="100" step="1"')}
       </div><label class="sf-toggle" style="margin-top:10px"><input data-sf="publicAccess" type="checkbox">เปิดให้บุคคลทั่วไปเข้าชาร์จ</label></details>
+      <details><summary>ตลาด 5 และ 10 กม. · Meta Mall ปี 2569</summary>
+        <div class="sf-grid">
+          ${input('dailyKm','ระยะขับเฉลี่ย (กม./วัน)','number','min="0" max="300"')}
+          ${input('publicDC','พลังงานจาก DC สาธารณะ (%)','number','min="0" max="100"')}
+          ${input('throughShare','รถผ่านทางนอกพื้นที่ หลังแยกนักท่องเที่ยว (%)','number','min="0" max="100"')}
+          ${input('transfer','น้ำหนักการปรับเทียบ Meta Mall (%)','number','min="0" max="100"')}
+        </div>
+        <div class="sf-detail">จำลองพลังงานรถนั่ง BEV ที่ 18 kWh/100 กม. ประสิทธิภาพ 90% ส่วนที่เหลือชาร์จที่บ้าน ที่ทำงาน หรือ AC ปรับน้ำหนักเป็น 0 เพื่อดูผลก่อนปรับเทียบ</div>
+      </details>
       <details><summary>แยกผู้ชาร์จ 5 กลุ่ม</summary>
         <label class="sf-toggle"><input data-sf="splitRoad" type="checkbox">ทดลองแยกกลุ่มในโมเดลจราจร</label>
         <div class="sf-detail">ตัวอย่างสัดส่วนรถหลังหักนักท่องเที่ยวที่ซ้ำแล้ว รถเชิงพาณิชย์นับเฉพาะที่อยู่ในยอดจราจรเดิม ใช้กับทุกหมุดจนกว่าจะปิด</div>
@@ -284,6 +293,9 @@
       }
     }
     return { pin_traffic: pinCounts.get(pinKey(context)), venue_radius_m, hotel_scenario, direct_visits, road_groups, allow_traffic_scenario: true, province: context.province, lat: context.lat, lon: context.lon, year: context.year,
+      market: Number(context.year) === 2026 ? { daily_km: number('dailyKm',0,300),
+        public_dc_share: number('publicDC',0,100)/100, through_share: number('throughShare',0,100)/100,
+        transfer: number('transfer',0,100)/100 } : null,
       tourism: {...(settings.splitRoad ? {overnight_share:number('overnight',0,100)/100} : {}),
         area_mode:settings.areaMode,
         poi_overlap: settings.areaMode && settings.areaShare === '' ? number('poiOverlap',0,100)/100 : 1,
@@ -490,13 +502,17 @@
       if (active !== current || !container.isConnected) return;
       const row = result.scenarios?.[0];
       if (!result.estimate_available || !Number.isFinite(row?.estimated_charging_visits_per_day)) throw new Error('ยังไม่มีผลประเมินรถเข้าชาร์จสำหรับจุดนี้');
-      const visits = row.estimated_charging_visits_per_day;
+      const market = row.market, basis = result.market_basis;
+      // The segmented view reconciles to served traffic, including direct visits.
+      const primary = market && basis?.includes_traffic && !request.road_groups;
+      const visits = primary ? market.station_visits : row.estimated_charging_visits_per_day;
+      const energy = primary ? market.energy : row.site_served_connector_kwh_per_day;
       container.innerHTML = '<div>จำนวนครั้งชาร์จโดยประมาณ</div><div class="sf-number"><strong data-sf-visits></strong><span>ครั้ง/วัน</span></div><div class="sf-detail" data-sf-spec></div><div class="sf-detail" data-sf-energy></div><div class="sf-detail sf-warning" data-sf-limit></div><div class="sf-detail">ยังไม่ยืนยันความแม่นยำรายทำเล รถคันเดิมที่กลับมาชาร์จจะนับอีกครั้ง</div>';
       container.querySelector('[data-sf-visits]').textContent = visits > 0 && visits < 0.05
-        ? '< 0.1' : visits.toLocaleString('th-TH', {maximumFractionDigits: result.assumptions.tourism && result.method === 'traffic_scenario' ? 2 : 1});
+        ? '< 0.1' : visits.toLocaleString('th-TH', {maximumFractionDigits: (primary || result.assumptions.tourism) && result.method === 'traffic_scenario' ? 2 : 1});
       container.querySelector('[data-sf-spec]').textContent = `${request.station.max_kw_per_gun} kW × ${settings.cabinets} ตู้ | ${request.station.guns} ช่องจอด | ${request.station.operating_hours} ชม./วัน`;
       if (request.station.operating_hours < 24) container.querySelector('[data-sf-spec]').textContent += ` | สมมติลูกค้าอยู่ในเวลาเปิด ${Math.round(request.station.demand_in_open_hours_share * 100)}%`;
-      container.querySelector('[data-sf-energy]').textContent = `${row.site_served_connector_kwh_per_day.toLocaleString('th-TH', {maximumFractionDigits: 1})} kWh/วัน | เฉลี่ย ${result.assumptions.average_session_kwh} kWh/ครั้ง`;
+      container.querySelector('[data-sf-energy]').textContent = `${energy.toLocaleString('th-TH', {maximumFractionDigits: 1})} kWh/วัน | เฉลี่ย ${result.assumptions.average_session_kwh} kWh/ครั้ง`;
       container.querySelector('[data-sf-limit]').textContent = row.capacity_limited ? 'จำนวนที่ให้บริการถูกจำกัดด้วยกำลังไฟและช่องจอด' : 'อ้างอิงการใช้งานสถานีจริงและแบบจำลองส่วนแบ่งลูกค้า';
       const detail = text => {
         const line = document.createElement('div');
@@ -504,12 +520,42 @@
         line.textContent = text;
         container.append(line);
       };
+      const mix = result.assumptions.tourism;
+      if (mix?.area_mode) detail(`ทดลองหลายจุด · ${mix.matched_sites.length} แหล่ง · รถนักท่องเที่ยว ${mix.visitor_cars_daily.toFixed(1)} คัน/วัน ก่อนปรับทางเข้า`);
+      if (market) {
+        const ref = basis.calibration;
+        if (primary) container.querySelector('[data-sf-limit]').textContent = 'กรณีจำลองตลาด 10 กม. ปรับเทียบจากสถานีเดียว ยังไม่มีการทดสอบกับยอดขายของจุดนี้';
+        const box = document.createElement('div');
+        box.className = 'sf-market';
+        const table = document.createElement('table');
+        const line = (...items) => {
+          const tr = table.insertRow();
+          items.forEach(item => { tr.insertCell().textContent = item; });
+        };
+        const [near, far] = market.rings;
+        line('รัศมีสะสม','5 กม.','10 กม.');
+        for (const [label,key,digits] of [['ประชากร','population',0],['ครัวเรือน','households',0],['รถนั่ง BEV','bev',0],['คู่แข่ง DC','rivals',0],['คนในพื้นที่ (ครั้ง/วัน)','resident_visits',2],['ตลาดรวม (ครั้ง/วัน)','market_visits',2],['เข้าสถานี (ครั้ง/วัน)','station_visits',2]]) {
+          line(label,...market.rings.map(r=>r[key].toLocaleString('th-TH',{maximumFractionDigits:digits})));
+        }
+        box.append(table);
+        container.append(box);
+        detail('วง 10 กม. รวมวง 5 กม. แล้ว · ประชากรและครัวเรือนจัดสรรจาก DOPA ด้วย WorldPop ปี 2568 · DLT รย.1 ต.ค.–พ.ย. 2569');
+        if (primary) {
+          detail(`ตลาด 10 กม. · ในพื้นที่ ${far.resident_visits.toFixed(2)} + ผ่านทางนอกพื้นที่ ${market.through_visits.toFixed(2)} + ท่องเที่ยว ${market.visitor_visits.toFixed(2)} ครั้ง/วัน`);
+          detail(`ส่วนแบ่งลูกค้าท้องถิ่นจำลอง ${(100*far.share).toFixed(1)}% ก่อนหักเวลาเปิด · หากไม่ปรับเทียบ ${market.no_transfer.toFixed(2)} ครั้ง/วัน`);
+          detail(`เมื่อรถผ่านทางนอกพื้นที่อยู่ที่ 0–100% ยอดสถานีอยู่ที่ ${market.zero_through.toFixed(2)}–${market.all_through.toFixed(2)} ครั้ง/วัน`);
+        } else if (basis.includes_traffic) {
+          detail('แสดงยอดหลักจากโมเดลจราจรแยกกลุ่ม ตารางตลาดแยกต่างหาก ไม่รวมการเข้าชาร์จโดยตรง ห้ามบวกสองยอดเข้าด้วยกัน');
+        } else detail('ตารางนี้เปรียบเทียบเฉพาะตลาดผู้พักอาศัย ยอดหลักใช้สถานีอ้างอิง ห้ามบวกสองยอดเข้าด้วยกัน');
+        detail(`Meta Mall · ${ref.orders.toLocaleString()} รายการใน ${ref.days} วัน · ทดสอบ 14 วันท้าย คาด ${ref.holdout_prediction.toFixed(1)} จริง ${ref.holdout_actual.toFixed(1)} ครั้ง/วัน`);
+      }
       if (result.method === 'traffic_scenario') {
         const a = result.assumptions;
         const source = a.source === 'user_pin_counts' ? 'ยอดที่กรอก '+a.pin_traffic.full_days+' วัน เฉลี่ย'
           : a.source === 'doh_2568_passenger_1301' ? 'รถยนต์นั่ง ทล.1 กม.836+967 ปี 2568'
           : a.source === 'location_type_default' ? 'ค่าจราจรสมมติตามประเภทพื้นที่' : 'จราจรอ้างอิงของแนวถนน';
-        container.querySelector('[data-sf-limit]').textContent = 'ใช้คัดกรองเบื้องต้น • ยังไม่เทียบยอดชาร์จจริงของหมุดนี้';
+        if (primary) detail(`โมเดลจราจรสำหรับเปรียบเทียบ · ${row.estimated_charging_visits_per_day.toFixed(2)} ครั้ง/วัน · ช่วงความไวด้านล่างใช้ฐานจราจร`);
+        else container.querySelector('[data-sf-limit]').textContent = 'ใช้คัดกรองเบื้องต้น • ยังไม่เทียบยอดชาร์จจริงของหมุดนี้';
         const e = result.evidence;
         if (e) {
           const band = e.volume_sensitivity[0];
@@ -543,10 +589,8 @@
         detail('จุดนี้ใช้ยอดขายอ้างอิง จึงยังแยกผู้ชาร์จตามจราจรไม่ได้');
       }
       if (result.method === 'traffic_scenario') compareCompetition(current, request, result, row);
-      const mix = result.assumptions.tourism;
       if (mix) {
         if (mix.area_mode) {
-          detail(`ทดลองหลายจุด · ${mix.matched_sites.length} แหล่ง · รถนักท่องเที่ยว ${mix.visitor_cars_daily.toFixed(1)} คัน/วัน ก่อนปรับทางเข้า`);
           for (const site of mix.matched_sites) {
             const area = site.shore_km ? 'แนวฝั่ง ' + site.shore_km.toFixed(2) + ' กม.' : site.name;
             detail(`${area} · ห่าง ${site.distance_km.toFixed(2)} กม. · น้ำหนักตามระยะ ${(site.factor*100).toFixed(1)}%`);
@@ -559,7 +603,7 @@
         }
         if (mix.profile_results) detail(`รถ ${mix.profile_results.length} กลุ่ม · แวะชาร์จขามาเฉลี่ย ${mix.enroute_stops.toFixed(2)} ครั้ง/คัน`);
         const dayLabel = {weekday:'วันธรรมดา', holiday:'วันหยุด', festival:'เทศกาล'};
-        detail(Object.entries(row.day_types).map(([k,v]) => dayLabel[k]+' ('+v.days+' วัน) '+v.visits.toFixed(2)).join(' · ')+' ครั้ง/วัน');
+        detail(Object.entries(primary ? market.day_types : row.day_types).map(([k,v]) => dayLabel[k]+' ('+v.days+' วัน) '+v.visits.toFixed(2)).join(' · ')+' ครั้ง/วัน');
         const notes = document.createElement('details');
         const summary = document.createElement('summary');
         summary.textContent = 'ดูต้นทาง แบตเตอรี่ และทางเข้า';
@@ -587,14 +631,15 @@
         if (mix.observed_reference) detail('ใช้ยอดจากสถานีอ้างอิงที่รวมผู้เดินทางแล้ว จึงไม่บวกยอดท่องเที่ยวซ้ำ');
         else {
           detail(`${mix.area_mode ? 'ส่วนแบ่งสุทธิหลังปรับระยะและจุดซ้ำ' : 'ส่วนแบ่งก่อนลดตามระยะ'} ${(100*mix.allocated_share).toFixed(1)}% · รถท่องเที่ยวฝั่งเข้าถึง ${mix.accessible_cars.toFixed(1)} คัน/วัน`);
-          detail(`การชาร์จของนักท่องเที่ยว ${row.tourist_visits.toFixed(3)} ครั้ง/วัน รวมในยอดแล้ว · ผลสุทธิ ${row.tourism_delta > 0 ? '+' : ''}${row.tourism_delta.toFixed(3)} ครั้ง/วัน`);
+          if (!primary) detail(`การชาร์จของนักท่องเที่ยว ${row.tourist_visits.toFixed(3)} ครั้ง/วัน รวมในยอดแล้ว · ผลสุทธิ ${row.tourism_delta > 0 ? '+' : ''}${row.tourism_delta.toFixed(3)} ครั้ง/วัน`);
         }
       }
       if ('wait_minutes' in row) {
         const minutes = n => n < 1 ? 'ต่ำกว่า 1' : n.toFixed(1);
-        detail(row.wait_minutes == null ? 'ปริมาณรถถึงขีดจำกัด ควรเพิ่มช่องจอดหรือกำลังไฟ'
-          : `รอคิวเฉลี่ย ${minutes(row.wait_minutes)} นาที เมื่อรถเข้ากระจายสม่ำเสมอ`);
-        const alt = row.minimum_spec;
+        const service = primary ? market : row;
+        detail(service.wait_minutes == null ? 'ปริมาณรถถึงขีดจำกัด ควรเพิ่มช่องจอดหรือกำลังไฟ'
+          : `รอคิวเฉลี่ย ${minutes(service.wait_minutes)} นาที เมื่อรถเข้ากระจายสม่ำเสมอ`);
+        const alt = service.minimum_spec;
         if (alt) detail(`ขนาดขั้นต่ำที่ทดสอบสำหรับยอดรถเท่ากันและรอเฉลี่ยไม่เกิน 5 นาที · ${alt.kw} kW รวม ${alt.bays} ช่องจอด (รอ ${minutes(alt.wait_minutes)} นาที)`);
         else if (visits > 0) detail('ควรประเมินขนาดสถานีเพิ่มเติม');
       }

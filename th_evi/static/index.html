@@ -827,7 +827,8 @@ const candidateLayer = L.layerGroup().addTo(map);
 const chargerLayer = L.layerGroup().addTo(map);
 const landmarkLayer = L.layerGroup().addTo(map);
 const heatmapLayer = L.layerGroup().addTo(map);
-const mapLayers = THEVIMapLayers.mount({ map, heatLayers: [heatmapLayer], poiLayer: landmarkLayer,
+const tourismLayer = L.layerGroup().addTo(map);
+const mapLayers = THEVIMapLayers.mount({ map, heatLayers: [heatmapLayer, tourismLayer], poiLayer: landmarkLayer,
   competitorLayer: chargerLayer, candidateLayer });
 ReferenceExport.mount(map, () => apiProvinceValue());
 let draftMarker = null;
@@ -2101,6 +2102,7 @@ async function loadHeatMap() {
     if (requestId !== activeHeatmapRequestId) return;
     latestHeatmapData = data;
     heatmapLayer.clearLayers();
+    tourismLayer.clearLayers();
     HeatCells.describeScale(null);
 
     if (view === "classic") {
@@ -2108,7 +2110,7 @@ async function loadHeatMap() {
     } else {
       drawGridHeat(data);
     }
-    THEVISiteForecast.showTourism(heatmapLayer, data);
+    THEVISiteForecast.showTourism(tourismLayer, data);
     if (mode === "district") addDistrictSummaryMarkers(data);
 
     if (!data.point_count) {
@@ -2139,6 +2141,7 @@ async function loadHeatMap() {
     if (err && err.name === "AbortError") return;
     if (requestId !== activeHeatmapRequestId) return;
     heatmapLayer.clearLayers();
+    tourismLayer.clearLayers();
     HeatCells.describeScale(null);
     latestHeatmapData = null;
     $("heatmap-meta").textContent = t("heatmapUnavailable");

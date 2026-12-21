@@ -1,0 +1,33 @@
+# 2026 market comparison
+
+The Planning and Analysis popups send market options to the site preview. The 2026 traffic model displays the 10 km market scenario as the headline. When road groups are enabled, the headline, energy, queues and daily breakdown stay on the segmented traffic scenario, including eligible direct visits. The market table remains a separate comparison without direct visits. The original traffic output remains available in the API. In observed-transfer regions the residential market is a separate comparator only. Do not add two transfers to one site. Later and earlier years retain their existing estimates.
+
+## Spatial inputs
+
+Rebuild with python scripts/build_market_grid.py raster.tif thailand.json data/market_2025.npz from the repository root using Pillow with BigTIFF support, Shapely 2 and NumPy. Cell centers determine inclusion. The archive contains the source grid and rasterized boundaries. Use the source attribution and applicable license when redistributing.
+
+- WorldPop, University of Southampton, Global project R2025A 2025 Thailand constrained, UN-adjusted 1 km. https://data.worldpop.org/GIS/Population/Global_2015_2030/R2025A/2025/THA/v1/1km_ua/constrained/tha_pop_2025_CN_1km_R2025A_UA_v1.tif
+- Provincial boundaries from https://github.com/apisit/thailand.json (license below).
+- Normalize mapped weights separately within each province to the 2568 DOPA population and household totals. Use the same distribution to allocate DLT Ror.1 BEVs, October 2569 with November data where available. Registration and residence differ. These are fractional spatial allocations, not household or vehicle observations. No motorcycle, HEV or PHEV is treated as a BEV.
+- Inventory includes eligible DC rows from intersecting provinces. Collapse repeated IDs and same-network points within 60 m. Unknown access, nearby provinces outside the intersected set, incomplete power data and road barriers remain sources of uncertainty.
+
+## Markets and reference
+
+Use nested disks, never sum the two. Default public DC energy per resident BEV is 35 km/day × 0.18 kWh/km × 25% public DC / 90% efficiency. These are adjustable scenario assumptions, not local trip-survey results. Only the selected nonlocal fraction of road demand remains after removing the visitor component. Add visitor demand once. The same site road flow belongs to each cumulative disk. Market volumes use 30 kWh per charge by default. Each transaction counts as a visit.
+
+Each cell divides local demand among a proposed station, known DC sites and an outside option. Relative weights equal shared kW per outlet / 120 × sqrt(outlets) × exp(−(distance/scale)^2). The reference uses 3 km scale, outside 1 and the 10 km population disk, removing Meta Mall itself. Candidate visitor and through flows keep the separate traffic choice model. Opening, availability and service capacity apply to daily site visits before calendar averaging.
+
+ChargeX daily totals extracted from the local aggregate outputs/chargex_20261217/daily.csv, Meta Mall only. See scripts/backtest_chargex_december.py. First 21 days fit one multiplicative choice weight to daily sales at the 720 kW six-outlet site. Estimate energy with 27.418 kWh per order from the separate Jul–Sep operation sample. Compare to the next 14 days before refitting all 35 days. Predicting the later mean from the earlier mean tests temporal stability only. It does not validate cross-site transfer.
+
+A single site cannot identify local customers separately from long-distance sales. Fitting all observed sales as local attraction can materially overstate the impact of a new station. The multiplier is a scenario, applied to candidate local choice odds, not to the market size. Set transfer to zero for no transfer, or interpolate in log odds. The through share is a scenario too. Values at 0 and 100% are sensitivity cases rather than confidence bounds.
+
+## Boundary license
+
+The MIT License (MIT)
+Copyright (c) 2012 Apisit Toompakdee.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
