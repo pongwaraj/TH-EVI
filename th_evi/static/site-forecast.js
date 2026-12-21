@@ -102,7 +102,11 @@
         </div></details>`).join('')}
       </details>
       <details><summary>นักท่องเที่ยวเฉลี่ยตลอดปี</summary>
-        <div class="sf-detail">ขอบเขตเส้นประสีเขียว ใช้ยอดทั้งปีรวมวันหยุดและเทศกาล ไม่บวกจำนวนรถซ้ำกับ AADT</div>
+        <div class="sf-detail">ใช้ยอดทั้งปีรวมวันหยุดและเทศกาล ไม่บวกจำนวนรถซ้ำกับ AADT</div>
+        <div data-phayao-outline hidden>
+          <label class="sf-toggle"><input type="checkbox" data-show-tourism>แสดงขอบเขตแหล่งท่องเที่ยวพะเยาบนแผนที่</label>
+          <div class="sf-detail">เส้นประสีเขียวแสดงพื้นที่อ้างอิง การเปิดหรือปิดเส้นไม่มีผลต่อคะแนน</div>
+        </div>
         <div class="sf-grid">
           <label class="sf-toggle"><input data-sf="areaMode" type="checkbox">ทดลองแนวฝั่งและหลายจุด</label>
           ${input('poiOverlap','ผู้มาเยือนซ้ำระหว่างจุด (%)','number','min="0" max="100"')}
@@ -683,9 +687,18 @@
   }
 
   let redrawTourism = () => {};
+  function clearTourism(layer) {
+    layer.clearLayers();
+    redrawTourism = () => {};
+    const panel = document.querySelector('[data-phayao-outline]');
+    if (panel) panel.hidden = true;
+  }
   function showTourism(layer, data) {
+    const phayao = ['phayao', 'พะเยา'].includes(String(data.province).trim().toLowerCase());
+    const toggle = document.querySelector('[data-show-tourism]');
     const shapes = [];
     function draw() {
+      if (phayao && !toggle?.checked) return;
       for (const site of data.tourism_sites || []) {
         const style = {color:'#00785c', dashArray:'6 5', weight:2, fill:false, interactive:false};
         if (settings.areaMode && site.shore_area && site.frontage) {
@@ -698,11 +711,14 @@
     }
     draw();
     redrawTourism = () => {
-      if (!shapes.some(shape=>layer.hasLayer(shape))) return;
       shapes.splice(0).forEach(shape=>layer.removeLayer(shape));
       draw();
     };
+    if (toggle) {
+      toggle.closest('[data-phayao-outline]').hidden = !phayao || !data.tourism_sites?.length;
+      toggle.onchange = redrawTourism;
+    }
   }
 
-  root.THEVISiteForecast = { showTourism, mountSettings, renderInto, enabled: () => Boolean(settings.enabled), payload };
+  root.THEVISiteForecast = { clearTourism, showTourism, mountSettings, renderInto, enabled: () => Boolean(settings.enabled), payload };
 })(window);

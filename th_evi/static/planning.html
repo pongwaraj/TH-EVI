@@ -14,7 +14,7 @@
 <script src="/static/map-coordinates.js?v=63"></script>
 <link rel="stylesheet" href="/static/site-forecast.css">
 <script src="/static/demand-calibration.js"></script>
-<script src="/static/site-forecast.js"></script>
+<script src="/static/site-forecast.js?v=phayao-outline-1"></script>
 <link rel="stylesheet" href="/static/map-layers.css">
 <script src="/static/map-layers.js?v=63"></script>
 <script src="/static/reference-export.js"></script>
@@ -720,7 +720,7 @@ function checkProvinceCoverage() {
     latestHeatmapData = selectedPlanningPoint = null;
     map.closePopup();
     heatmapLayer.clearLayers();
-    tourismLayer.clearLayers();
+    THEVISiteForecast.clearTourism(tourismLayer);
     HeatCells.describeScale(null);
     districtLayer.clearLayers();
     renderDistrictList({district_summaries:[]});
@@ -1204,7 +1204,7 @@ async function loadHeatmap() {
   $("status").className = "status";
   $("load-btn").disabled = true;
   heatmapLayer.clearLayers();
-  tourismLayer.clearLayers();
+  THEVISiteForecast.clearTourism(tourismLayer);
   HeatCells.describeScale(null);
   districtLayer.clearLayers();
   try {

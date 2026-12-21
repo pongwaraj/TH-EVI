@@ -12,7 +12,7 @@
 <script src="/static/map-coordinates.js"></script>
 <link rel="stylesheet" href="/static/site-forecast.css">
 <script src="/static/demand-calibration.js"></script>
-<script src="/static/site-forecast.js"></script>
+<script src="/static/site-forecast.js?v=phayao-outline-1"></script>
 <link rel="stylesheet" href="/static/map-layers.css">
 <script src="/static/map-layers.js"></script>
 <script src="/static/reference-export.js"></script>
@@ -2102,7 +2102,7 @@ async function loadHeatMap() {
     if (requestId !== activeHeatmapRequestId) return;
     latestHeatmapData = data;
     heatmapLayer.clearLayers();
-    tourismLayer.clearLayers();
+    THEVISiteForecast.clearTourism(tourismLayer);
     HeatCells.describeScale(null);
 
     if (view === "classic") {
@@ -2141,7 +2141,7 @@ async function loadHeatMap() {
     if (err && err.name === "AbortError") return;
     if (requestId !== activeHeatmapRequestId) return;
     heatmapLayer.clearLayers();
-    tourismLayer.clearLayers();
+    THEVISiteForecast.clearTourism(tourismLayer);
     HeatCells.describeScale(null);
     latestHeatmapData = null;
     $("heatmap-meta").textContent = t("heatmapUnavailable");
