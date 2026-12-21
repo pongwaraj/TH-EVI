@@ -1,6 +1,7 @@
 """Lamphun evidence gates: source fidelity, not a station-forecast accuracy test."""
 import csv
 import hashlib
+import os
 import json
 from pathlib import Path
 
@@ -69,12 +70,21 @@ def test_dlt_observed_passenger_anchor_replaces_generic_fleet(province):
     assert int(passenger["bev"]) != 501  # All vehicle classes must not replace Ror.1.
 
 
+@pytest.mark.parametrize("source", evidence("dlt_new_car_flow_verification.json")["sources"],
+                         ids=lambda source: source["file"])
+def test_dlt_original_workbook_checksum(source):
+    # The source workbooks are external and excluded by the repository's *.xlsx rule.
+    path = EVIDENCE / source["file"]
+    if not path.exists() and os.environ.get("TH_EVI_REQUIRE_DLT_ORIGINALS") != "1":
+        pytest.skip(f"Original workbook absent: {path.name}. Set TH_EVI_REQUIRE_DLT_ORIGINALS=1 for audit.")
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == source["sha256"]
+
+
 @pytest.mark.parametrize("province", ["Lamphun", "ลำพูน"])
 def test_dlt_new_car_flow_uses_lamphun_observations(province):
     flow = evidence("dlt_new_car_flow_verification.json")
     previous, current = flow["sources"]
     for source in (previous, current):
-        assert hashlib.sha256((EVIDENCE / source["file"]).read_bytes()).hexdigest() == source["sha256"]
         assert sum(source["months"].values()) == source["total"]
         assert source["vehicle_class"] == "รย.1" and source["province"] == "ลำพูน"
     trailing = previous["months"]["Nov"] + previous["months"]["Dec"] + current["total"]
@@ -87,7 +97,10 @@ def test_dlt_new_car_flow_uses_lamphun_observations(province):
 def test_drr_rural_traffic_inventory_is_attributable_and_totals_reconcile():
     meta = evidence("drr_aadt_2568_verification.json")
     path = EVIDENCE / meta["extract"]
-    assert hashlib.sha256(path.read_bytes()).hexdigest() == meta["extract_sha256"]
+    # The reference digest was made with CRLF. Git may check out LF.
+    raw = path.read_bytes()
+    canonical = raw.replace(b"\n", b"\r\n") if b"\r" not in raw else raw
+    assert hashlib.sha256(canonical).hexdigest() == meta["extract_sha256"]
     with path.open(encoding="utf-8-sig", newline="") as handle:
         data = list(csv.DictReader(handle))
     assert len(data) == meta["row_count"] == 64

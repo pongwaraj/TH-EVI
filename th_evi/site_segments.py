@@ -36,8 +36,17 @@ def split_served(result, options):
         served = row["estimated_charging_visits_per_day"]
         visitors = min(served, row.get("tourist_visits", 0.))
         road = served - visitors
+        # Both nonvisitor streams are constant across periods. Proportional
+        # capacity allocation preserves their ratio even on festival days.
+        if "direct_visits" in a:
+            base = row["nonvisitor_potential"]
+            fraction = a["direct_visits"]["potential_per_day"] / base if base else 0.
+            direct_served = road * fraction
+            road -= direct_served
         sessions = {k: road * g["contribution"] / total if total else 0. for k, g in groups.items()}
         sessions.update(day_trip=visitors * (1-night), overnight=visitors * night)
+        if "direct_visits" in a:
+            sessions["direct"] = direct_served
         row["served_segments"] = {
             k: dict(sessions=v, kwh=v*a["average_session_kwh"]) for k, v in sessions.items()
         }

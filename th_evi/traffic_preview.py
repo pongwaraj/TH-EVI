@@ -40,7 +40,7 @@ def sizing(station, kwh, visits):
 
 def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
                     kernel_radius_km, outside_option_weight, scenarios, public_access_assumed,
-                    competitor_weights=None, rival_distance="straight", groups=None):
+                    competitor_weights=None, rival_distance="straight", groups=None, direct=None, pin_traffic=None):
     from .spatial import load_competitors_for_province
     from .heatmap import generate_province_heatmap
     if not public_access_assumed:
@@ -65,6 +65,13 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
             # A nearby side street must not inherit the cooperative's flow.
             flow, source = LocationDemandModel(province)._aadt_with_source(lat, lon, kind)
     direction = 1 if source.startswith("doh_passenger_direction") else .5
+    if pin_traffic is not None:
+        original = dict(flow=flow, direction=direction, source=source)
+        if pin_traffic["accessible"] > pin_traffic["total"]:
+            raise ValueError("Accessible count exceeds total traffic")
+        flow = pin_traffic["total"] / pin_traffic["full_days"]
+        direction = pin_traffic["accessible"] / pin_traffic["total"]
+        source = "user_pin_counts"
     fleet, fleet_source = site_fleet(year, province)
     probability = LocationDemandModel.CHARGE_PROB.get(kind, .05)
     if groups:
@@ -97,12 +104,17 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
     appeal = max(min(station.max_kw_per_gun, station.total_site_kw / count)
                  / 120 * sqrt(count) for count in range(1, station.guns + 1))
     rows = []
+    extra = 0.
+    if direct is not None:
+        net = direct["attempts_per_day"] - direct["already_in_road_or_tourism"]
+        extra = net * station.availability * station.demand_in_open_hours_share
     for case in scenarios:
         weight = appeal * case["relative_access_attractiveness"]
         share = weight / (outside_option_weight + effective + weight)
         demand = (pool * share * station.availability * station.demand_in_open_hours_share
                   * case["market_multiplier"])
         capacity = station.connector_capacity(kwh) / kwh
+        demand += extra
         visits = min(demand, capacity)
         rows.append(dict(name=case["name"], estimated_charging_visits_per_day=visits,
                          potential_charging_visits_per_day=demand,
@@ -114,6 +126,14 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
                                  pool=pool, competition=effective, competitors=candidates, rival_routes=routes,
                                  baseline_competition=pressure["pressure"]),
                 missing_competitor_evidence=pressure["unknown_station_ids"], scenarios=rows)
+    if pin_traffic is not None:
+        result["assumptions"].update(pin_traffic=pin_traffic, original_traffic=original)
+    if direct is not None:
+        result["assumptions"]["direct_visits"] = dict(
+            **direct, incremental_attempts=net, potential_per_day=extra,
+            source="user_scenario", overlap_verified=False)
+        for row in rows:
+            row["nonvisitor_potential"] = row["potential_charging_visits_per_day"]
     if groups:
         result["assumptions"]["road_groups"] = groups
     return result

@@ -23,13 +23,18 @@ def test_thasala_site_remains_a_screening_score_not_a_customer_forecast():
 
 
 @pytest.mark.parametrize('include_kml', [False, True])
-def test_don_chan_pluz_is_one_station_without_invented_power(include_kml):
+def test_don_chan_pluz_is_one_station_with_reviewed_directory_power(include_kml):
     aliases = {'ptt_ev_station_don_jan', 'chiang_mai_kml_09fc8e737fb2'}
     rows = load_competitors_for_province('Chiang Mai', include_nationwide_kml=include_kml)
     selected = [row for row in rows if row.get('station_id') in aliases]
     assert len(selected) == 1
     assert selected[0]['station_id'] == 'ptt_ev_station_don_jan'
     evidence = competitor_evidence(selected[0])
-    assert evidence['max_kw'] is None
-    assert evidence['guns'] is None
-    assert evidence['direct_dc_eligible'] is False
+    # The December directory review supersedes the original unverified seed.
+    assert evidence['verification_status'] == 'directory_dc'
+    assert evidence['reviewed_on'] == '2026-12-13'
+    assert evidence['source_url'] == 'https://evnavth.com/province/chiang-mai'
+    assert evidence['total_site_kw'] is None
+    assert evidence['max_kw'] == 120
+    assert evidence['guns'] == 2
+    assert evidence['direct_dc_eligible'] is True

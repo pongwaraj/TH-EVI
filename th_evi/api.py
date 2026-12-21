@@ -219,7 +219,37 @@ class RoadGroups(BaseModel):
     commercial: RoadGroup
 
 
+class DirectVisits(BaseModel):
+    """Site-specific daily attempts before uptime, hours and capacity, after site choice."""
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    attempts_per_day: float = Field(ge=0, le=100000)
+    already_in_road_or_tourism: float = Field(ge=0, le=100000)
+
+
+class HotelScenario(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    occupancy: float = Field(ge=0, le=1)
+    stay_nights: float = Field(ge=1, le=365)
+    cars_per_room: float = Field(ge=0, le=2)
+    bev_share: float = Field(ge=0, le=1)
+    eligible_parking: float = Field(ge=0, le=1)
+    choose_and_charge: float = Field(ge=0, le=1)
+    overlap: float = Field(ge=0, le=1)
+
+
+class PinTraffic(BaseModel):
+    """Both-direction passenger counts and accessible subset for the same full days."""
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    full_days: int = Field(strict=True, ge=1, le=366)
+    total: int = Field(strict=True, ge=1, le=10**9)
+    accessible: int = Field(strict=True, ge=0, le=10**9)
+
+
 class SiteDemandPreviewRequest(BaseModel):
+    pin_traffic: PinTraffic | None = None
+    venue_radius_m: int | None = Field(None, ge=50, le=1000, strict=True)
+    hotel_scenario: HotelScenario | None = None
+    direct_visits: DirectVisits | None = None
     road_groups: RoadGroups | None = None
     rival_distance: Literal["straight", "outbound", "inbound", "balanced"] = "straight"
     competitor_weights: dict[str, float] = Field(default_factory=dict, max_length=100)
@@ -963,11 +993,39 @@ def charging_site_preview(req: SiteDemandPreviewRequest):
         fallback = values.pop("allow_traffic_scenario")
         tourism = values.pop("tourism")
         groups = values.pop("road_groups")
+        direct = values.pop("direct_visits")
+        pin_traffic = values.pop("pin_traffic")
+        radius = values.pop("venue_radius_m")
+        hotel = values.pop("hotel_scenario")
+        area = None
+        if hotel is not None and (radius is None or direct is not None):
+            raise ValueError("Select a radius and disable manual direct visits")
+        if radius is not None:
+            from .constants import canonical_province_name
+            from .venue_screen import screen, hotel_attempts
+            if canonical_province_name(req.province) != "พะเยา" or not fallback:
+                raise ValueError("Venue screening requires Phayao traffic mode")
+            area = screen(req.lat, req.lon, radius)
+            if hotel is not None:
+                if not area["known_hotels"]:
+                    raise ValueError("No room data in radius")
+                direct = hotel_attempts(area, hotel)
+                area["hotel_scenario"] = hotel
+        if direct is not None:
+            if not (fallback and groups):
+                raise ValueError("Direct visits require traffic scenarios and road groups")
+            if direct["already_in_road_or_tourism"] > direct["attempts_per_day"]:
+                raise ValueError("Overlap cannot exceed direct attempts")
         weights = values.pop("competitor_weights")
         mode = values.pop("rival_distance")
         if fallback and not (profile_for_province(req.province) or {}).get("site_demand_reference"):
-            result = traffic_preview(**values, competitor_weights=weights, rival_distance=mode, groups=groups)
+            result = traffic_preview(**values, competitor_weights=weights, rival_distance=mode, groups=groups,
+                                     direct=direct, pin_traffic=pin_traffic)
         else:
+            if pin_traffic is not None:
+                raise ValueError("Pin counts require traffic mode without a sales reference")
+            if direct is not None:
+                raise ValueError("Direct visits cannot be added to observed sales")
             if weights or mode != "straight":
                 raise ValueError("Competitor scenarios require the traffic model")
             result = preview_site_demand(**values)
@@ -976,7 +1034,13 @@ def charging_site_preview(req: SiteDemandPreviewRequest):
         if fallback:
             from .tourism import apply_mix
             from .site_segments import split_served
-            result = apply_mix(result, values, tourism)
+            if area is not None:
+                result["assumptions"]["venue_screen"] = area
+            if result.get("method") == "traffic_scenario":
+                from .traffic_evidence import mix_with_evidence
+                result = mix_with_evidence(result, values, tourism, groups)
+            else:
+                result = apply_mix(result, values, tourism)
             return with_wait(split_served(result, tourism), values["station"])
         return result
     except (KeyError, TypeError, ValueError, OverflowError) as exc:

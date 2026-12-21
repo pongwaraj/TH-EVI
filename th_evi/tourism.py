@@ -132,6 +132,9 @@ def apply_mix(result, values, options):
             scale = (row["choice_share"] * station.availability * station.demand_in_open_hours_share
                      * case["market_multiplier"])
             resident, tourist = local * scale, visitor_pool * scale
+            if "direct_visits" in a:
+                resident += a["direct_visits"]["potential_per_day"]
+                row["nonvisitor_potential"] = resident
             demand = resident + tourist
         daily = {}
         served = tourist_served = 0.
