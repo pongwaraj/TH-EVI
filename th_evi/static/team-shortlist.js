@@ -106,6 +106,7 @@ async function sendTeamPoints(items) {
   const who = recorderName();
   if (!who) {
     $("send-result").textContent = $("status").textContent = "กรุณาใส่ชื่อผู้บันทึกก่อน";
+    if ($("map-settings")) $("map-settings").open = true;
     $("recorded-by").focus();
     return;
   }

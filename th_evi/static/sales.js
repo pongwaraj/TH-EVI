@@ -15,8 +15,24 @@
   }
   function filtered(){
     const q=$("sales-filter").value.trim().toLowerCase(), stage=$("sales-stage").value;
-    return rows.filter(r=>(!stage||r.stage===stage)&&[r.owner,r.name,r.district].join(" ").toLowerCase().includes(q));
+    return rows.filter(r=>(!$("my-leads").checked || (recorderName() && r.owner===recorderName())) && (!stage||r.stage===stage)&&[r.owner,r.name,r.district].join(" ").toLowerCase().includes(q));
   }
+  $("my-leads").onchange=()=>{
+    if ($("my-leads").checked && !recorderName()) {
+      $("map-settings").open=true;
+      $("recorded-by").focus();
+      notify("กรอกชื่อผู้บันทึกให้ตรงกับชื่อผู้รับผิดชอบ");
+    }
+    render();
+  };
+  $("recorded-by").addEventListener("input",()=>{if ($("my-leads").checked) render()});
+  $("sales-report").onclick=async()=>{
+    const pin={...current,name:form.elements.name.value,address:form.elements.address.value,category:form.elements.category.value};
+    dialog.close();
+    map.setView([pin.lat,pin.lon],16,{animate:false});
+    if (!coordinateHeatmapData()) await refreshHeatmap();
+    reportFromPin(pin);
+  };
   function render(){
     pins.clearLayers();
     const list=$("sales-list"), items=filtered();
@@ -87,7 +103,7 @@
     const prior=find(source());
     const lead=teamElement("button",prior?"ดู Lead · "+prior.owner:"+ เพิ่มเป็น Lead","sales-mini primary");
     lead.onclick=()=>window.startLead(source());
-    const short=teamElement("button","+ Shortlist","sales-mini");
+    const short=teamElement("button","☆ เก็บไว้ดู","sales-mini");
     short.onclick=()=>{
       const r=source(), cell=cellAtPin(r);
       if(r.province!==apiProvinceValue()){alert("เลือกจังหวัดให้ตรงกับหมุดก่อน");return}

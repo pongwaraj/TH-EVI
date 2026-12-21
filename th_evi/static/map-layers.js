@@ -308,6 +308,12 @@
       try { const url = new URL(row.source_url); if (['https:', 'http:'].includes(url.protocol)) link(t('source'), url.href); } catch (_) {}
       if (key === 'pois') {
         if (row.phone && row.shore_m == null) line('โทร ' + row.phone);
+        if (root.reportFromPin) {
+          const report = document.createElement("button");
+          report.textContent = "สร้างรายงาน";
+          report.onclick = () => root.reportFromPin(row);
+          host.append(report);
+        }
         root.salesActions?.(host, {...row, province, category:labels[row.business_group]?.[language] || row.category});
       }
       return host;

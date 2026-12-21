@@ -45,3 +45,29 @@ def test_invalid_plan():
         picture("bad-image", (10,10))
     with pytest.raises(ValueError):
         project(fee=101)
+
+
+def test_owner_preview_matches_export_calculation(monkeypatch):
+    from fastapi.testclient import TestClient
+    from th_evi import api
+
+    monkeypatch.setattr(api, "click_analysis", lambda _: {"net_sessions_per_day": 52.7})
+    client = TestClient(api.app)
+    payload = {"point": vars(point) | {"province": "Phayao"}, "plan": project().model_dump(mode="json")}
+    result = client.post("/api/owner-project/preview", json=payload)
+    assert result.status_code == 200
+    data = result.json()
+    assert (data["net"], data["share"], data["cash"], data["revenue"]) == (52.7, 56.9, "1,307,291", "3,027,675")
+    assert "2 ปี 7 เดือน" in data["payoff"]
+    payload["plan"]["cars"] = "3.27"
+    assert "ยังไม่คืนทุน" in client.post("/api/owner-project/preview", json=payload).json()["payoff"]
+    payload["plan"]["hours"] = 0
+    assert client.post("/api/owner-project/preview", json=payload).status_code == 422
+
+
+def test_package_reference_exposes_only_customer_prices():
+    from th_evi.api import owner_packages
+
+    packages = owner_packages()
+    assert all(set(p) == {"code", "kw", "bays", "investment"} for p in packages)
+    assert any(p["code"] == "INT-M-4-120" and p["bays"] == 4 for p in packages)

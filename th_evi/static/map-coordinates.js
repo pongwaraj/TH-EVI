@@ -257,6 +257,10 @@
         if (request !== generation) return true;
         loading = false;
         refresh();
+        if (onReport && marker?.openPopup) {
+          marker.bindPopup(popup(point));
+          marker.openPopup();
+        }
       } catch (error) {
         if (request !== generation) return true;
         loading = false;

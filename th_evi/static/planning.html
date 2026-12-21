@@ -11,17 +11,17 @@
 <script src="/static/heat-cells.js"></script>
 <script src="/static/traffic.js"></script>
 <script src="/static/heat-coverage.js"></script>
-<script src="/static/map-coordinates.js?v=63"></script>
+<script src="/static/map-coordinates.js?v=64"></script>
 <link rel="stylesheet" href="/static/site-forecast.css">
 <script src="/static/demand-calibration.js"></script>
 <script src="/static/site-forecast.js?v=phayao-outline-1"></script>
 <link rel="stylesheet" href="/static/map-layers.css">
-<script src="/static/map-layers.js?v=63"></script>
+<script src="/static/map-layers.js?v=64"></script>
 <script src="/static/reference-export.js"></script>
 <link rel="stylesheet" href="/static/owner-proposal.css">
 <script defer src="/static/owner-proposal.js"></script>
 <script defer src="/static/proposal-heatmap.js"></script>
-<script defer src="/static/owner-project.js"></script>
+<script defer src="/static/owner-project.js?v=64"></script>
 <style>
 * { box-sizing: border-box; }
 :root {
@@ -243,18 +243,29 @@ button:disabled { opacity:.5; cursor:default }
 #project-form fieldset {min-width:0;border:0;padding:8px 0}
 #project-form img {max-width:48%;max-height:160px}
 #project-status {color:#a44219}
+details > summary {cursor:pointer;font-weight:600;padding:8px 0;font-size:14px}
+.report-modal .template-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+.report-modal [hidden], #district-panel[hidden] {display:none!important}
+#project-form select {padding:8px;border:1px solid #bcced7;border-radius:6px;background:white}
+#project-summary {background:white;border-radius:10px;padding:12px;line-height:1.65;font-size:14px;margin-top:8px;white-space:pre-line}
+#project-extra {margin:8px 0}
+#project-form img {margin-top:8px}
+#project-main {grid-template-columns:repeat(2,minmax(0,1fr))}
+#project-form .note {margin:6px 0;font-size:13px}
+#legacy-options .field:has(#report-spec),#legacy-options .field:has(#report-template),#legacy-options label:has(#option-mode),#compare-wrap {display:none}
+#report-modal-pdf {order:-1}
 </style>
 </head>
 <body>
 <aside>
   <section class="section hero">
     <h1>TH-EVI Planning</h1>
-    <p>ดู Heat Map ระดับจังหวัดและอำเภอใหญ่ เพื่อคัดจุดที่ควรส่งทีมเซลส์หรือทีม Survey ไปตรวจพื้นที่ต่อได้ทันที</p>
+    <details><summary>เครื่องมือผู้จัดการ</summary>
     <div class="hero-links">
       <a href="/executive">รายงานผู้บริหาร</a>
       <a href="/analysis">Advanced Analysis</a>
       <a href="/admin">Data Admin</a>
-    </div>
+    </div></details>
   </section>
 
   <section class="section">
@@ -292,6 +303,7 @@ button:disabled { opacity:.5; cursor:default }
         <option value="จันทบุรี">จันทบุรี</option>
       </select>
     </div>
+    <details id="map-settings"><summary>ตั้งค่าแผนที่และผู้บันทึก</summary>
     <div class="control-grid">
       <div class="field">
         <label class="label" for="scope">มุมมอง</label>
@@ -313,7 +325,7 @@ button:disabled { opacity:.5; cursor:default }
       <label class="label" for="metric">ชั้นข้อมูล</label>
       <select id="metric">
         <option value="demand">ความต้องการในพื้นที่</option>
-        <option value="net">โอกาสหลังหักการแข่งขัน</option>
+        <option value="net" selected>โอกาสหลังหักการแข่งขัน</option>
       </select>
     </div>
     <div class="field">
@@ -325,9 +337,10 @@ button:disabled { opacity:.5; cursor:default }
       <input id="recorded-by" maxlength="120" type="text" placeholder="เช่น Aom / ฝ่ายขายเหนือ">
     </div>
     <div class="shortlist-actions">
-      <button class="btn btn-primary" id="load-btn" type="button">โหลด Heat Map</button>
+      <button class="btn btn-primary" id="load-btn" type="button">โหลดแผนที่ใหม่</button>
       <button class="btn btn-ghost" id="reset-btn" type="button">รีเซ็ตมุมมอง</button>
     </div>
+    </details>
     <p id="score-guide" class="note">สีเข้มแสดงความต้องการสูงกว่าในแผนที่นี้ ใช้เปรียบเทียบภายในจังหวัดเดียวกันที่ความละเอียดเดียวกัน</p>
     <div id="status" class="status">พร้อมใช้งาน</div>
   </section>
@@ -336,6 +349,7 @@ button:disabled { opacity:.5; cursor:default }
     <h2>Lead ทีมขาย <span id="sales-count"></span></h2>
     <div id="sales-auth"><input id="sales-key" type="password" placeholder="รหัสทีมขาย" autocomplete="off"><button id="sales-login" class="primary">เข้าใช้งาน Lead</button></div>
     <div id="sales-tools" hidden>
+      <label><input id="my-leads" type="checkbox" style="width:auto"> เฉพาะ Lead ของฉัน</label>
       <input id="sales-filter" placeholder="ค้นหาชื่อ อำเภอ หรือผู้รับผิดชอบ">
       <select id="sales-stage"><option value="">ทุกสถานะการขาย</option></select>
       <button id="sales-reload">โหลดใหม่</button> <button id="sales-export">ดาวน์โหลด CSV</button> <button id="sales-exit">ออก</button>
@@ -343,16 +357,12 @@ button:disabled { opacity:.5; cursor:default }
     </div>
     <div role="status" id="sales-msg"></div>
   </section>
-  <section class="section"><div id="site-forecast-settings"></div></section>
+  <details class="section"><summary>สมมติฐานการวิเคราะห์ขั้นสูง</summary><div id="site-forecast-settings"></div></details>
 
   <section class="section">
     <div class="summary-card">
-      <h2>วิธีใช้</h2>
-      <p>เลือกจังหวัด แล้วกดโหลด Heat Map จากนั้นคลิก cell ที่สนใจบนแผนที่เพื่อดูคำแนะนำขนาดสถานี พร้อมปุ่มเปิด Google Maps และ Street View</p>
-      <div class="metric-grid">
-        <div class="metric"><span>พลังงานเฉลี่ยตั้งต้น</span><strong>30 kWh/คัน</strong></div>
-        <div class="metric"><span>ประเภทสถานี</span><strong>DC</strong></div>
-      </div>
+      <details><summary>วิธีอ่านแผนที่</summary>
+      <p>เลือกจังหวัดแล้วค้นหาสถานที่หรือคลิกพื้นที่สีเพื่อดูข้อมูลและสร้างรายงาน</p>
       <div id="province-scale" hidden style="font-size:12px;color:#125578;background:#e9f6ff;padding:6px 9px;border-radius:6px"></div>
       <div class="legend">
         <div class="legend-row"><span class="legend-swatch" style="background:#fff3bf"></span> Low</div>
@@ -360,14 +370,12 @@ button:disabled { opacity:.5; cursor:default }
         <div class="legend-row"><span class="legend-swatch" style="background:#f8961e"></span> Good</div>
         <div class="legend-row"><span class="legend-swatch" style="background:#ef476f"></span> Strong</div>
         <div class="legend-row"><span class="legend-swatch" style="background:#7b2cbf"></span> Priority</div>
-      </div>
+      </div></details>
     </div>
   </section>
 
-  <section class="section">
+  <details id="legacy-options" hidden><summary>ปรับรายละเอียดรายงาน</summary>
     <div class="summary-card">
-      <h2>ตั้งค่ารายงาน</h2>
-      <p>ค่าชุดนี้จะถูกใช้เวลาคลิก <b>สร้างรายงาน</b> จากจุดบนแผนที่</p>
       <div class="field" style="margin-top:12px">
         <label class="label" for="report-template">Template</label>
         <select id="report-template">
@@ -443,7 +451,7 @@ button:disabled { opacity:.5; cursor:default }
       </div>
       <div class="field" style="margin-bottom:0">
         <label>รูปแบบรายงานผู้บริหารสำหรับตลาดสด
-          <select id="option-mode"><option value="standard">รายงานเดิม</option><option value="single">Single Option · เสนอขนาดเดียว</option><option value="comparison">Comparison Option · เปรียบเทียบสองขนาด</option></select>
+          <select id="option-mode"><option value="standard">วิเคราะห์ทำเล</option><option value="single">เสนอขนาดเดียวสำหรับตลาดสด</option><option value="comparison">Comparison Option · เปรียบเทียบสองขนาด</option></select>
         </label>
         <label id="compare-wrap" hidden>ขนาดที่นำมาเทียบกับสเปกหลัก (kW)
           <select id="compare-kw"><option>30</option><option>60</option><option selected>120</option><option>180</option></select>
@@ -460,9 +468,9 @@ button:disabled { opacity:.5; cursor:default }
         <textarea id="report-note" placeholder="เช่น จุดนี้ควรใช้มุมมอง owner / ต้องการเน้น retail destination / เป็น community mall"></textarea>
       </div>
     </div>
-  </section>
+  </details>
 
-  <section class="section list-card">
+  <section class="section list-card" id="district-panel" hidden>
     <h2>อำเภอใหญ่ / จุดหลัก</h2>
     <p id="district-note">เมื่อเลือกมุมมองอำเภอใหญ่ ระบบจะแสดงอำเภอที่เด่นที่สุดของจังหวัดนี้ให้กดโฟกัสได้ทันที</p>
     <div id="district-list" class="list"></div>
@@ -517,31 +525,38 @@ button:disabled { opacity:.5; cursor:default }
     </div>
     <div class="report-modal-body">
       <div class="template-grid">
+        <button type="button" class="template-card" data-template-card="investment"><strong>ลูกค้าลงทุนเอง</strong><span>แผน 10 ปี ภาพจำลองและระยะคืนทุน</span></button>
+        <button type="button" class="template-card" data-template-card="comparison"><strong>เปรียบเทียบขนาดตู้</strong><span>เปรียบเทียบสองขนาดสำหรับตลาดสด</span></button>
         <button type="button" class="template-card" data-template-card="owner-area-analysis">
-          <strong>Owner Area Analysis</strong>
+          <strong>วิเคราะห์ศักยภาพทำเล</strong>
           <span>ประเมินจำนวนครั้งที่จะแวะชาร์จ ผลของสถานีใกล้เคียง และแนวโน้มรายปี</span>
         </button>
         <button type="button" class="template-card" data-template-card="owner-gp-opportunity">
-          <strong>Owner GP Opportunity</strong>
+          <strong>เจ้าของพื้นที่รับส่วนแบ่ง</strong>
           <span>เน้นรายได้ GP สำหรับเจ้าของพื้นที่ที่ไม่ต้องลงทุนเอง</span>
         </button>
-        <button type="button" class="template-card" data-template-card="investor-case">
-          <strong>Investor Case</strong>
-          <span>เน้นกระแสเงินสด CAPEX และจุดคุ้มทุนของนักลงทุน</span>
-        </button>
       </div>
-      <div id="project-choice">
-        <label><input type="checkbox" id="project-toggle"> แผนลงทุน 10 ปี พร้อมภาพจำลองและระยะคืนทุน</label>
+      <details id="other-reports"><summary>รายงานอื่น</summary>
+        <button type="button" class="template-card" data-template-card="investor-case">กระแสเงินสดนักลงทุน</button>
+        <button type="button" class="template-card" id="old-proposal">ข้อเสนอเจ้าของพื้นที่</button>
+      </details>
+      <div id="project-choice" hidden>
         <form id="project-form" hidden>
-          <p class="note">ตัวเลขตั้งต้นจากกรณีสหกรณ์เมืองพะเยา ปรับให้ตรงกับโครงการก่อนดาวน์โหลด</p>
-          <label>ชื่อโครงการ<input name="name" required maxlength="48"></label>
-          <label>ที่อยู่<input name="address" required maxlength="85"></label>
-          <label>ทำเลและกลุ่มผู้ใช้บริการ<textarea name="location" required maxlength="175" rows="3"></textarea></label>
-          <label>เหตุผลที่รองรับเป้าหมายปีแรก<textarea name="rationale" required maxlength="145" rows="2" placeholder="เช่น จำนวนสมาชิก การเข้าถึงจากถนนหลัก และการเปิดให้บุคคลทั่วไปใช้บริการ"></textarea></label>
-          <fieldset><legend>สถานีและการให้บริการ</legend><div class="fields" id="project-equipment"></div></fieldset>
-          <fieldset><legend>สมมติฐานทางการเงิน</legend><div class="fields" id="project-finance"></div></fieldset>
+          <label>ชื่อสถานที่<input name="name" required maxlength="48"></label>
+          <div class="fields" id="project-main"></div>
+          <div id="price-source" class="note"></div>
+          <div id="visit-source" class="note"></div>
+          <div id="target-warning" role="status" style="color:#924211"></div>
           <label>ภาพจำลองสถานี JPG หรือ PNG ไม่เกิน 12 MB แนะนำ 16:9<input type="file" required id="project-image" accept="image/jpeg,image/png"></label>
           <img id="project-preview" hidden alt="ภาพจำลองสถานี"> <img id="project-map" hidden alt="Heat Map พร้อมหมุด">
+          <details id="project-extra"><summary>ปรับสมมติฐานเพิ่มเติมและข้อความในรายงาน</summary>
+          <label>ที่อยู่หรือพิกัด<input name="address" required maxlength="85"></label>
+          <label>ทำเลและกลุ่มผู้ใช้บริการ<textarea name="location" required maxlength="175" rows="3"></textarea></label>
+          <label>เหตุผลที่รองรับเป้าหมายปีแรก<textarea name="rationale" required maxlength="145" rows="3"></textarea></label>
+          <div class="fields" id="project-equipment"></div>
+          <div class="fields" id="project-finance"></div>
+          </details>
+          <div id="project-summary" aria-live="polite"></div>
           <div id="project-status" role="status"></div>
         </form>
       </div>
@@ -554,6 +569,7 @@ button:disabled { opacity:.5; cursor:default }
         <div id="pin-basis" class="note"></div>
         <div id="pin-progress" role="status"></div>
       </section>
+      <div id="legacy-slot"></div>
       <div class="report-modal-actions">
         <button type="button" class="word-btn" id="report-modal-word">ดาวน์โหลด Word</button>
         <button type="button" class="pdf-btn" id="report-modal-pdf">ดาวน์โหลด PDF</button>
@@ -707,6 +723,7 @@ const coordinateSearch = MapCoordinates.mount({
       $("province").value = match[0]; $("province-search").value = match[0]; loadTeamShortlist();
     }
     syncProvinceSearch();
+    if (pendingHeatmap) await pendingHeatmap;
     if (!coordinateHeatmapData()) await loadHeatmap();
   }
 });
@@ -763,8 +780,8 @@ function syncProvinceSearch() {
   if (match) {
     const changed = $("province").value !== match.value;
     $("province").value = match.value;
-    if (changed) loadTeamShortlist();
     $("province-search").value = match.value;
+    if (changed) { coordinateSearch.clear(); refreshHeatmap(); }
   } else {
     $("province-search").value = $("province").value;
   }
@@ -912,7 +929,7 @@ async function downloadOwnerAreaAnalysis(point, format = "docx", templateOverrid
   }
   const fromPin = Boolean(point.pinName);
   if (fromPin) {
-    options.siteName = point.pinName;
+    options.siteName = $("report-site-name").value.trim() || point.pinName;
     options.spec = $("pin-spec").value === "auto" ? null : $("pin-spec").value;
   }
   const optionMode = (templateOverride || options.template) === "owner-area-analysis" ? $(fromPin ? "pin-mode" : "option-mode").value : "standard";
@@ -993,15 +1010,20 @@ function closeReportChooser() {
 }
 
 function setReportChooserTemplate(template) {
-  $("project-choice").hidden = template !== "owner-area-analysis";
-  updateProjectMode();
-  reportSelectionTemplate = template;
-  if (reportSelectionPoint?.pinName) updatePinOptions();
-  $("report-template").value = template;
-  saveReportOptions();
+  const investment = template === "investment";
+  const comparison = template === "comparison";
+  reportSelectionTemplate = investment || comparison ? "owner-area-analysis" : template;
+  $("project-choice").hidden = $("project-form").hidden = !investment;
+  $("legacy-options").hidden = investment;
+  $("pin-options").hidden = investment;
+  $("pin-mode").value = comparison ? "comparison" : "standard";
+  updatePinOptions();
+  $("pin-mode").parentElement.hidden = comparison || template !== "owner-area-analysis";
+  $("pin-mode").querySelector('[value="comparison"]').hidden = true;
   document.querySelectorAll("[data-template-card]").forEach(node => {
     node.classList.toggle("active", node.dataset.templateCard === template);
   });
+  if (investment) startProject();
 }
 
 function cellAtPin(pin) {
@@ -1025,7 +1047,6 @@ function reportFromPin(pin) {
   }
   const name = pin.name || location.map(n => n.toFixed(6)).join(", ");
   const fresh = /ตลาดสด|ตลาดเช้า|fresh market|wet market/i.test(name);
-  $("pin-mode").value = fresh ? "single" : "standard";
   $("pin-spec").value = fresh ? "120 kW | 2 หัวชาร์จ" : "auto";
   $("pin-compare").value = "60";
   const profile = pin.profile;
@@ -1034,7 +1055,7 @@ function reportFromPin(pin) {
     : (fresh ? "แนะนำรายงานตลาดสดตามชื่อสถานที่" : "แนะนำรายงานทั่วไป");
   $("pin-model").textContent = summary;
 
-  const selected = {...cell, lat: pin.lat, lon: pin.lon, pinName:name, pois:[name]};
+  const selected = {...cell, lat: pin.lat, lon: pin.lon, pinName:name, address:pin.address, category:pin.category, pois:[name]};
   openReportChooser(selected);
   showDemandSegments(selected, data.year);
 }
@@ -1067,7 +1088,7 @@ for (const [dest, source] of [["pin-mode","option-mode"], ["pin-spec","report-sp
 function updatePinOptions() {
   const owner = reportSelectionTemplate === "owner-area-analysis";
   const market = owner && $("pin-mode").value !== "standard";
-  $("pin-mode").parentElement.hidden = !owner;
+  $("pin-mode").parentElement.hidden = !owner || $("pin-mode").value === "comparison";
   $("pin-other").hidden = !market || $("pin-mode").value !== "comparison";
   const specs = $("pin-spec");
   for (const item of specs.options) item.disabled = market && !/^(30|60|120|180) kW \| [12] หัว/.test(item.value);
@@ -1085,9 +1106,11 @@ function openReportChooser(point) {
   $("pin-options").hidden = !point.pinName;
   reportSelectionPoint = point;
   resetProject(point);
-  const options = reportOptions();
-  setReportChooserTemplate(point.pinName ? "owner-area-analysis" : options.template || "owner-area-analysis");
-  $("report-modal-subtitle").textContent = `${reportSiteName(point)} | เลือกประเภทเอกสาร แล้วดาวน์โหลดเป็น Word หรือ PDF ได้ทันที`;
+  $("legacy-options").open = $("other-reports").open = false;
+  $("report-site-name").value = point.pinName || reportSiteName(point);
+  setReportChooserTemplate("investment");
+  $("report-modal-subtitle").textContent = "เลือกตามความต้องการของลูกค้า";
+  document.querySelector(".report-modal").scrollTop = 0;
   $("report-modal-backdrop").classList.add("open");
   $("report-modal-backdrop").setAttribute("aria-hidden", "false");
 }
@@ -1106,11 +1129,10 @@ function popupHtml(point) {
       <div class="note">${evidenceText(point)}</div>
       <div class="popup-actions">
         ${point.forecast_available === false ? '' : `<button class="popup-primary" onclick="window.phase1OpenReportChooser(${point.lat}, ${point.lon})">สร้างรายงาน...</button>`}
-        <button type="button" class="popup-primary" onclick="window.openPlanningProposal(${point.lat}, ${point.lon})">สร้าง Proposal เจ้าของพื้นที่</button>
-        <button class="popup-primary" onclick="window.phase1AddToShortlist(${point.lat}, ${point.lon})">เพิ่มลง Shortlist</button>
+        <details><summary>เพิ่มเติม</summary>
         <button class="popup-primary" onclick="window.phase1SaveTeamPoint(${point.lat}, ${point.lon})">บันทึกให้ทีม</button>
         <button class="popup-maps" onclick="window.phase1OpenGoogleMaps(${point.lat}, ${point.lon})">เปิด Google Maps</button>
-        <button class="popup-street" onclick="window.phase1OpenStreetView(${point.lat}, ${point.lon})">Street View</button>
+        <button class="popup-street" onclick="window.phase1OpenStreetView(${point.lat}, ${point.lon})">Street View</button></details>
       </div>
     </div>
   `;
@@ -1203,6 +1225,7 @@ function attachCell(point, data) {
     selectedPlanningPoint = selected;
     const content = document.createElement('div');
     content.innerHTML = popupHtml(selected);
+    window.salesActions(content.querySelector(".popup-actions"), {...selected, name:reportSiteName(selected),province:data.province});
     const popup = L.popup({ maxWidth: Math.min(360, Math.max(180, map.getSize().x - 90)),
       maxHeight: Math.min(440, Math.max(160, map.getSize().y - 110)) })
       .setLatLng(event.latlng)
@@ -1227,7 +1250,15 @@ function attachCell(point, data) {
   });
 }
 
+let pendingHeatmap;
+function refreshHeatmap() {
+  const task = loadHeatmap();
+  pendingHeatmap = task;
+  task.finally(() => { if (pendingHeatmap === task) pendingHeatmap = null; });
+  return task;
+}
 async function loadHeatmap() {
+  $("district-panel").hidden = $("scope").value !== "district";
   map.closePopup();
   selectedPlanningPoint = null;
   syncProvinceSearch();
@@ -1267,7 +1298,7 @@ async function loadHeatmap() {
     THEVISiteForecast.showTourism(tourismLayer, data);
     renderDistrictList(data);
     if (mode === "district") drawDistrictSummaries(data);
-    if (data.bounds && !coordinateSearch.getTarget()) {
+    if (data.bounds && (!coordinateSearch.getTarget() || !cellAtPin(coordinateSearch.getTarget()))) {
       map.fitBounds([
         [data.bounds.lat_min, data.bounds.lon_min],
         [data.bounds.lat_max, data.bounds.lon_max]
@@ -1281,6 +1312,7 @@ async function loadHeatmap() {
   } catch (err) {
     if (err.name === "AbortError" || requestId !== activeHeatmapRequestId) return;
     latestHeatmapData = null;
+    $("map-settings").open = true;
     $("status").textContent = `โหลด Heat Map ไม่สำเร็จ: ${err.message}`;
     $("status").className = "status error";
   } finally {
@@ -1317,10 +1349,9 @@ window.phase1DownloadOwnerReportPdf = (lat, lon) => {
 };
 window.phase1OpenReportChooser = (lat, lon) => {
   const point = selectedPlanningPointAt(lat, lon);
-  if (point) openReportChooser(point);
+  if (point) reportFromPin({...point, name:reportSiteName(point)});
 };
-window.openPlanningProposal = (lat, lon) => {
-  const point = selectedPlanningPointAt(lat, lon);
+window.openPlanningProposal = (lat, lon, point = selectedPlanningPointAt(lat, lon)) => {
   if (!point) return;
   try {
     const heatmap = ProposalHeatmap.capture(map, heatmapLayer, point, {
@@ -1345,16 +1376,21 @@ $("province-search").addEventListener("input", () => {
   if (Object.hasOwn(PROVINCE_API_VALUES, $("province-search").value)) syncProvinceSearch();
 });
 $("province-search").addEventListener("blur", syncProvinceSearch);
-$("province").addEventListener("change", () => { $("province-search").value = $("province").value; loadTeamShortlist(); mapLayers.setProvince(apiProvinceValue()); checkProvinceCoverage(); });
+$("province").addEventListener("change", () => { $("province-search").value = $("province").value; refreshHeatmap(); });
 $("recorded-by").addEventListener("input", saveRecorderName);
 ["report-template","report-site-name","report-start-year","report-end-year","report-avg-kwh","report-price","report-owner-gp","report-electricity-cost","report-cpo-gp-rate","report-capex","report-annual-om","report-perception-factor","report-spec","report-note"].forEach(id => {
   $(id).addEventListener("input", saveReportOptions);
   $(id).addEventListener("change", saveReportOptions);
 });
-$("metric").addEventListener("change", () => {
-  if (latestHeatmapData) loadHeatmap();
-});
-$("load-btn").addEventListener("click", loadHeatmap);
+for (const id of ["metric","scope","resolution"]) $(id).addEventListener("change", refreshHeatmap);
+$("load-btn").addEventListener("click", refreshHeatmap);
+$("legacy-slot").append($("legacy-options"));
+$("old-proposal").onclick = () => {
+  const point = reportSelectionPoint;
+  closeReportChooser();
+  window.openPlanningProposal(point.lat, point.lon, point);
+};
+window.addEventListener("DOMContentLoaded", refreshHeatmap);
 $("reset-btn").addEventListener("click", resetView);
 $("report-modal-cancel").addEventListener("click", closeReportChooser);
 $("report-modal-backdrop").addEventListener("click", (event) => {
@@ -1388,10 +1424,10 @@ document.querySelectorAll("[data-template-card]").forEach(node => {
     <label>ผลการติดต่อ<textarea name="note" maxlength="2000"></textarea></label>
     <details><summary>ประวัติการติดตาม</summary><div id="sales-history"></div></details>
     <div id="sales-error" role="alert"></div>
-    <button class="primary" id="sales-save">บันทึก Lead</button><button type="button" id="sales-cancel">ยกเลิก</button>
+    <button class="primary" id="sales-save">บันทึก Lead</button><button type="button" id="sales-report">สร้างรายงาน</button><button type="button" id="sales-cancel">ยกเลิก</button>
   </form></dialog>
-<script src="/static/team-shortlist.js?v=63"></script>
-<script src="/static/sales.js?v=63"></script>
+<script src="/static/team-shortlist.js?v=64"></script>
+<script src="/static/sales.js?v=64"></script>
 <script>
 renderProvinceOptions();
 mapLayers.setProvince(apiProvinceValue());

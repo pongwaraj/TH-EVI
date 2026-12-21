@@ -1160,6 +1160,31 @@ def click_analysis(req: ClickAnalysisRequest):
     )
 
 
+@app.get("/api/owner-project/packages")
+def owner_packages():
+    from .data import load_evhub_sinexcel_prices
+    packages = load_evhub_sinexcel_prices()
+    return [dict(code=r.package_code, kw=int(r.charger_power_kw), bays=int(r.parking_stalls),
+                 investment=int(r.customer_capex_thb))
+            for r in packages.itertuples() if str(r.package_code).startswith("INT-")
+            and r.customer_capex_thb > 0]
+
+
+@app.post("/api/owner-project/preview")
+def preview_owner_project(point: ClickAnalysisRequest, plan: Plan):
+    from .owner_project import content, projection, money
+    analysis = click_analysis(point)
+    net = None if analysis.get("forecast_available") is False else analysis.get("net_sessions_per_day")
+    try:
+        values = content(plan, point, net)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    rows, _ = projection(plan)
+    return dict(net=net, share=round(float(plan.cars)*100/net, 1) if net else None,
+                revenue=money(rows[0][2]), cash=money(rows[0][3]), payoff=values["payoff"],
+                capacity=values["last"][4][0])
+
+
 @app.post("/api/owner-project.{fmt}")
 def owner_project(fmt: str, point: ClickAnalysisRequest, plan: Plan):
     types = {"pdf": "application/pdf",
