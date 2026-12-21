@@ -130,7 +130,9 @@ def calibration():
         return mid
     train_factor = solve(train)
     prediction = capture(surface, ref_power*train_factor)[1]["effective_bev"] * 1.75 / energy
-    return dict(orders=sum(counts), days=len(counts), mean_orders=sum(counts)/35,
+    return dict(rivals_5km=sum(int(s[3] <= 5) for s in surface[2]),
+                rivals_10km=sum(int(s[3] <= 10) for s in surface[2]),
+                orders=sum(counts), days=len(counts), mean_orders=sum(counts)/35,
                 observed_kwh_per_order=energy, train_factor=train_factor,
                 holdout_actual=test, holdout_prediction=prediction,
                 holdout_error_pct=100*(prediction-test)/test,
