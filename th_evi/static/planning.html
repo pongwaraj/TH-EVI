@@ -776,6 +776,18 @@ function currentMetric() {
   return $("metric")?.value || "demand";
 }
 
+// Sales and shortlist actions record the grid score, separate from site visits.
+function pointMetricValue(point, metric = currentMetric()) {
+  const score = metric === "net" ? point.net_opportunity_score : point.demand_score;
+  return Number(score ?? point.heat_score ?? 0);
+}
+
+function metricLabel(metric = currentMetric()) {
+  const label = metric === "net" ? "คะแนนโอกาสสุทธิ" : "คะแนนความต้องการ";
+  return latestHeatmapData?.metadata?.score_semantics === "normalized_screening_share_percent"
+    ? label + " (%)" : label;
+}
+
 function evidenceText(point) {
   const chunks = [];
   if ((point.zones || []).length) chunks.push(`Hot zone: ${point.zones.slice(0, 2).join(", ")}`);
