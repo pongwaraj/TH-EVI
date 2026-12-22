@@ -103,7 +103,7 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
             continue
         entry = {k: item[k] for k in ("station_id", "name", "network", "distance_km",
                   "pressure", "verification_status", "opening_hours", "access_scope",
-                  "compatible_guns", "max_kw")}
+                  "compatible_guns", "max_kw", "total_site_kw", "pressure_kw_per_head")}
         entry["weight"] = weights.get(entry["station_id"], 1.)
         candidates.append(entry)
     if (set(weights) - {c["station_id"] for c in candidates}

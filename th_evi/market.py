@@ -86,7 +86,8 @@ def utility(kw, guns):
     return kw / 120 * sqrt(guns)
 
 
-def inventory(lat, lon, provinces, exclude=None):
+def inventory(lat, lon, provinces, exclude=None, weights=None):
+    weights = weights or {}
     sites = []
     seen = set()
     for province in provinces:
@@ -107,18 +108,20 @@ def inventory(lat, lon, provinces, exclude=None):
             seen.add(key)
             if any(n==e["network"] and distance_km(a,b,i,j)<.06 for i,j,n,_,_ in sites):
                 continue
-            sites.append((a,b,e["network"],d,utility(e["pressure_kw_per_head"],e["compatible_guns"] or 1)))
+            strength = utility(e["pressure_kw_per_head"], e["compatible_guns"] or 1)
+            # Preserve the physical inventory (including zero-weight sites) for deduplication.
+            sites.append((a,b,e["network"],d,strength * weights.get(e["station_id"], 1.)))
     return sites
 
 
-def field(lat, lon, radius=3., outside=1., exclude=None, activity=False):
+def field(lat, lon, radius=3., outside=1., exclude=None, activity=False, weights=None):
     x,y,quantities,provinces = population(lat,lon,activity)
 
     scale = 111.195*cos(radians(lat))
     def km(a,b):
         return np.hypot((x-b)*scale,(y-a)*111.195)
     distance = km(lat,lon)
-    sites = inventory(lat,lon,provinces,exclude)
+    sites = inventory(lat,lon,provinces,exclude,weights)
     other = np.full(len(x),float(outside))
     for a,b,_,_,strength in sites:
         other += strength*np.exp(-(km(a,b)/radius)**2)
@@ -270,8 +273,12 @@ def market_preview(result, values, options, tourism):
     station = values["station"]
     kwh = result["assumptions"]["average_session_kwh"]
     ref = calibration()
+    # Access and shared power affect residents too. Pin-to-rival road distances
+    # do not describe routes from each resident grid cell.
+    weights = {r["station_id"]: r["weight"] for r in result["assumptions"].get("competitors", [])
+               if r.get("weight", 1.) != 1.}
     surface = field(lat, lon, values["kernel_radius_km"], values["outside_option_weight"],
-                    META_ID if distance_km(lat,lon,*META)<.075 else None)
+                    META_ID if distance_km(lat,lon,*META)<.075 else None, weights=weights)
     if not len(surface[0]):
         return result
     from .constants import canonical_province_name

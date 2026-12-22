@@ -50,3 +50,7 @@
 .site-forecast-result .sf-balance { margin: 8px 0; border-left: 3px solid #167568; background: #eef7f5; padding: 8px 10px; line-height: 1.55; color: #254658; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .sf-balance strong { display: block; color: #074d48; }
 .sf-balance strong:not(:first-child) { margin-top: 5px; }
+.sf-rivals .sf-audit select, .sf-rivals .sf-list select { width: 100%; min-width: 0; box-sizing: border-box; padding: 2px; }
+.sf-rivals .sf-audit input[type=checkbox] { width: 20px; height: 20px; justify-self: center; }
+.sf-rivals .sf-audit { margin-bottom: 6px; }
+.sf-rivals .sf-road select { box-sizing: border-box; }

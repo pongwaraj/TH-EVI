@@ -672,8 +672,34 @@
       list.before(panel);
     }
     const controls = [];
-    const describe = row => row.estimated_charging_visits_per_day.toFixed(2) + ' ครั้ง/วัน · ' +
-      row.site_served_connector_kwh_per_day.toFixed(1) + ' kWh/วัน · ส่วนแบ่ง ' + (100*row.choice_share).toFixed(2) + '%';
+    const primary = Boolean(base.market && !request.road_groups);
+    const visits = row => primary ? row.market.station_visits : row.estimated_charging_visits_per_day;
+    const describe = row => {
+      const energy = primary ? row.market.energy : row.site_served_connector_kwh_per_day;
+      const share = primary ? row.market.rings[1].station_fraction : row.choice_share;
+      return visits(row).toFixed(2) + ' ครั้ง/วัน · ' + energy.toFixed(1) + ' kWh/วัน · ' +
+        (primary ? 'ส่วนแบ่งตลาด 10 กม. หลังจำกัดบริการ ' : 'ส่วนแบ่งรถผ่านก่อนจำกัดบริการ ') +
+        (share == null ? 'ไม่มีตลาด' : (100*share).toFixed(2)+'%');
+    };
+    const unknownHours = r => !r.opening_hours || r.opening_hours.trim().toLowerCase() === 'unknown';
+    const canShare = r => !r.total_site_kw && r.compatible_guns > 1 && r.max_kw > 0;
+    const audit = document.createElement('div');
+    audit.className = 'sf-detail sf-audit';
+    audit.innerHTML = `<p>ทดลองเฉพาะสถานีในรายชื่อนี้ · รอยืนยันจากผู้ให้บริการ ${rivals.filter(r=>r.verification_status==='public_listing_needs_operator_verification').length} แห่ง · ไม่ทราบเวลาเปิด ${rivals.filter(unknownHours).length} แห่ง</p>
+      <label>สมมติเวลาเปิดเฉพาะสถานีที่ไม่ทราบเวลา<select data-rival-hours>
+      <option value="24">ไม่ลด</option><option value="16">16 ชม.</option><option value="12">12 ชม.</option><option value="8">8 ชม.</option></select></label>
+      <label>ทดลองให้กำลังสูงสุดเป็นกำลังรวม แบ่งเท่ากันทุกหัวที่รองรับ เฉพาะสถานีที่ไม่ทราบกำลังรวม (${rivals.filter(canShare).length} แห่ง)<input type="checkbox" data-rival-shared></label>
+      <small>สมมติรถกระจายเท่ากันตลอดวัน น้ำหนักการเข้าถึงรายแห่งคูณกับสัดส่วนเวลาเปิดและตัวคูณกำลัง ระวังหักข้อจำกัดเดียวกันซ้ำ</small>`;
+    const shared = audit.querySelector('[data-rival-shared]');
+    const hoursTrial = audit.querySelector('[data-rival-hours]');
+    shared.disabled = !rivals.some(canShare);
+    hoursTrial.disabled = !rivals.some(unknownHours);
+    shared.onchange = hoursTrial.onchange = refresh;
+    list.before(audit);
+    const scope = document.createElement('small');
+    scope.textContent = (primary ? 'เทียบกับยอดหลักตลาด 10 กม. รวมคนในพื้นที่ รถผ่าน และผู้เดินทาง' : 'เทียบกับยอดหลักแบบจำลองจราจร') +
+      (routes ? ' · ระยะขับใช้เฉพาะรถผ่านและผู้เดินทาง ระยะจากบ้านยังใช้เส้นตรง' : ' · ไม่มีเส้นทางขับที่จับคู่ได้ ใช้ระยะเส้นตรง');
+    audit.before(scope);
     const baseline = 'ค่าเดิม ' + describe(base);
     output.textContent = baseline;
     let pending;
@@ -681,7 +707,16 @@
       pending?.abort();
       pending = null;
       box.querySelector('.sf-segments')?.remove();
-      const weights = Object.fromEntries(controls.filter(c=>c.value !== '1').map(c=>[c.dataset.rival, Number(c.value)]));
+      const weights = {};
+      controls.forEach((control,index)=>{
+        const r = rivals[index];
+        const time = unknownHours(r) ? Number(hoursTrial.value)/24 : 1;
+        const power = shared.checked && canShare(r) ? 1/r.compatible_guns : 1;
+        const weight = Number(control.value)*time*power;
+        if (weight !== 1) weights[control.dataset.rival] = weight;
+        control.parentElement.querySelector('[data-effective]').textContent =
+          'น้ำหนักรวม ' + (100*weight).toFixed(1)+'%';
+      });
       const distance = mode?.value || 'straight';
       if (distance === 'straight' && !Object.keys(weights).length) {
         output.textContent = baseline;
@@ -702,7 +737,7 @@
         if (!res.ok) throw new Error();
         const trial = (await res.json()).scenarios[0];
         if (controller.signal.aborted || current !== active) return;
-        const delta = trial.estimated_charging_visits_per_day - base.estimated_charging_visits_per_day;
+        const delta = visits(trial) - visits(base);
         output.textContent = baseline + '\nทดลอง ' + describe(trial) + '\nเปลี่ยนแปลง ' +
           (delta > 0 ? '+' : '') + delta.toFixed(2) + ' ครั้ง/วัน';
         if (trial.served_segments) box.append(segmentTable(trial));
@@ -718,12 +753,19 @@
     for (const rival of rivals) {
       const label = document.createElement('label');
       const text = document.createElement('span');
-      const hours = rival.opening_hours && rival.opening_hours !== 'unknown' ? rival.opening_hours : 'ไม่ทราบเวลาเปิด';
+      const hours = unknownHours(rival) ? 'ไม่ทราบเวลาเปิด' : rival.opening_hours;
       text.textContent = rival.name;
       const note = document.createElement('small');
       note.textContent = rival.distance_km.toFixed(2) + ' กม. · ' + hours +
         (rival.verification_status === 'public_listing_needs_operator_verification' ? ' · รอยืนยันจากผู้ให้บริการ' : '');
-      text.append(note);
+      const power = document.createElement('small');
+      power.textContent = (rival.compatible_guns ? rival.compatible_guns+' หัวที่รองรับ' : 'ไม่ทราบจำนวนหัว') +
+        ' · กำลังในสูตร '+Number(rival.pressure_kw_per_head.toFixed(2))+' kW/หัว · '+
+        (rival.total_site_kw ? 'รวม '+rival.total_site_kw+' kW' : 'ไม่ทราบกำลังรวม');
+      const effective = document.createElement('small');
+      effective.dataset.effective = '';
+      effective.textContent = 'น้ำหนักรวม 100.0%';
+      text.append(note,power,effective);
       if (rival.drive) {
         const drive = document.createElement('small');
         const leg = (m, s) => (m/1000).toFixed(2) + ' กม. (' + (s/60).toFixed(1) + ' นาที)';
@@ -733,6 +775,7 @@
       }
       const select = document.createElement('select');
       select.dataset.rival = rival.station_id;
+      select.setAttribute('aria-label','น้ำหนักการเข้าถึง '+rival.name);
       for (const v of [1,.5,0]) select.add(new Option((v*100)+'%', String(v)));
       select.onchange = refresh;
       controls.push(select);
@@ -741,6 +784,8 @@
     }
     box.querySelector('button').onclick = () => {
       if (mode) mode.value = 'straight';
+      hoursTrial.value = '24';
+      shared.checked = false;
       controls.forEach(c=>{c.value='1';});
       pending?.abort();
       pending = null;
