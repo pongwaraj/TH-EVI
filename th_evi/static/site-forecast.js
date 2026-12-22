@@ -33,6 +33,67 @@
     defaults[key+'Ev'] = '';
     defaults[key+'Charge'] = '';
   }
+  const destinations = [
+    ['cafe','คาเฟ่',45], ['restaurant','ร้านอาหาร',90],
+    ['leisure','ท่องเที่ยว',120], ['hotel','ที่พัก',480]
+  ];
+  for (const [key,,minutes] of destinations) defaults['park_'+key] = minutes;
+
+  function drawDwell(host) {
+    const read = (key,min,max,integer=false) => {
+      const raw = settings[key];
+      const n = Number(raw);
+      return raw != null && String(raw).trim() && n >= min && n <= max &&
+        (!integer || Number.isInteger(n)) ? n : NaN;
+    };
+    const ac = read('acPower',0.1,43);
+    const power = read('power',1,960);
+    const dc = Math.min(read('activeKw',1,power),
+      power*read('cabinets',1,10,true)/read('bays',1,40,true));
+    const overhead = read('overhead',0,120);
+    const target = settings.sessionKwh === '' ? 30 : read('sessionKwh',1,200);
+    const hours = read('hours',1,24);
+    const rows = destinations.map(([key,label]) => [key,label,read('park_'+key,0,1440)]);
+    if (![ac,dc,overhead,target,hours,...rows.map(row=>row[2])].every(Number.isFinite)) {
+      host.textContent = 'ตรวจเวลาจอด 0–1,440 นาที กำลัง AC และสมมติฐานสถานี DC';
+      return;
+    }
+    const note = document.createElement('p');
+    const required = kw => Math.ceil(overhead + target*60/kw);
+    note.textContent = `เป้า ${target} kWh/ครั้ง รวมเวลาเข้าออก ${overhead} นาที · AC ${ac} kW ใช้ ${required(ac)} นาที · DC ${Number(dc.toFixed(2))} kW/คัน ใช้ ${required(dc)} นาที เมื่อใช้ทุกช่องพร้อมกัน`;
+    const table = document.createElement('table');
+    const header = table.createTHead().insertRow();
+    for (const title of ['ที่จอด','นาที','AC','DC','ถึงเป้า']) {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      th.textContent = title;
+      header.append(th);
+    }
+    const body = table.createTBody();
+    for (const [key,label,minutes] of rows) {
+      const usable = Math.max(0,Math.min(hours*60,minutes)-overhead);
+      const energy = kw => Math.min(target,kw*usable/60);
+      const fits = [];
+      if (energy(ac) >= target) fits.push('AC');
+      if (energy(dc) >= target) fits.push('DC');
+      const row = body.insertRow();
+      const count = host.dataset[key];
+      const display = kw => {
+        const value = energy(kw);
+        if (value === target) return String(target);
+        if (value > 0 && value < 0.05) return '<0.1';
+        return Number(value.toFixed(1)) >= target ? '<'+target : Number(value.toFixed(1)).toString();
+      };
+      for (const value of [label+(count == null ? '' : ' ('+count+')'),minutes,display(ac),display(dc),fits.join('/') || 'ไม่มี']) {
+        row.insertCell().textContent = value;
+      }
+    }
+    const footer = document.createElement('p');
+    footer.textContent = (host.dataset.hotel != null ? 'วงเล็บแสดงจำนวนสถานที่ใกล้หมุด · ' : '') +
+      'พลังงานที่หัวชาร์จ (kWh/ครั้ง) สมมติเริ่มจอดเมื่อเปิดบริการ มีช่องว่างและรถรับไฟได้ตามกำลังที่ตั้งไว้ เวลาจอดเป็นตัวอย่างที่แก้ไขได้ ผลนี้ไม่เพิ่มยอดรถเข้าชาร์จ';
+    host.replaceChildren(note,table,footer);
+  }
+
   let settings = { ...defaults }, active = null;
   const cache = new Map();
   try { settings = { ...defaults, ...JSON.parse(localStorage.getItem(storageKey) || '{}') }; } catch (_) {}
@@ -158,6 +219,12 @@
           ${input('hotel','ผู้ค้างคืนที่ใช้ที่ชาร์จโรงแรมแทน DC (%)','number','min="0" max="100"')}
         </div>
       </details>
+      <details><summary>เทียบ AC กับ DC ตามเวลาจอด</summary>
+        <div class="sf-grid">${destinations.map(([key,label]) =>
+          input('park_'+key,label+' (นาที)','number','min="0" max="1440"')).join('')}</div>
+        <p>ปรับกำลัง AC ในหัวข้อคำนวณ AC และปรับเป้าพลังงานต่อครั้งในสมมติฐานสถานี</p>
+        <div class="sf-dwell" aria-live="polite"></div>
+      </details>
       <details><summary>คำนวณ AC แยกจาก DC</summary>
         <div class="sf-grid">
           ${input('acPower','กำลังรับจริง (kW)','number','min="0.1" max="43" step="0.1"')}
@@ -176,6 +243,7 @@
         : 'ตรวจสอบกำลังและเวลาชาร์จ AC';
     }
     acEnergy();
+    drawDwell(container.querySelector(".sf-dwell"));
     function updateArea() {
       container.querySelector('[data-sf="poiOverlap"]').disabled = !settings.areaMode || settings.areaShare !== '';
     }
@@ -209,6 +277,8 @@
         }
         container.querySelector('[data-sf-fields]').hidden = !settings.enabled;
         try { localStorage.setItem(storageKey, JSON.stringify(settings)); } catch (_) {}
+        document.querySelectorAll('.sf-dwell').forEach(drawDwell);
+        if (key.startsWith('park_')) return;
         if (['acPower','acMinutes','acCars'].includes(key)) { acEnergy(); return; }
         cache.clear();
         if (active?.container.isConnected) renderInto(active.container, active.context, active.onUpdate);
@@ -629,6 +699,17 @@
         detail(`ต้องการชาร์จ ${a.pool.toFixed(1)} ครั้ง/วัน · ส่วนแบ่งจำลอง ${(row.choice_share*100).toFixed(1)}% ก่อนหักเวลาปิดและความพร้อม`);
       }
       const area = result.assumptions.venue_screen;
+      const dwell = document.createElement('details');
+      const title = document.createElement('summary');
+      title.textContent = 'เทียบ AC กับ DC ตามเวลาจอด';
+      const comparison = document.createElement('div');
+      comparison.className = 'sf-dwell';
+      if (area) {
+        for (const [key] of destinations) comparison.dataset[key] = area.counts[key];
+      }
+      drawDwell(comparison);
+      dwell.append(title,comparison);
+      container.append(dwell);
       if (area) {
         const c = area.counts;
         detail(`รัศมีเส้นตรง ${area.radius_m} ม. • ที่พัก ${c.hotel} แห่ง ทราบจำนวนห้อง ${area.known_hotels} แห่ง รวม ${area.rooms} ห้อง • ร้านอาหาร ${c.restaurant} • คาเฟ่ ${c.cafe} • สันทนาการ ${c.leisure} • ข้อมูลยังไม่ได้ยืนยันภาคสนาม`);

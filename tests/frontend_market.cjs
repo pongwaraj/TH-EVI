@@ -38,10 +38,39 @@ const base = process.env.TH_EVI_BASE_URL || 'http://127.0.0.1:8000';
         assert.equal(api.request().postDataJSON().market.transit_only,split);
         assert.match(await page.locator("[data-qa-market]").innerText(),/แยกยอดเข้าสถานี/);
         assert.match(await page.locator("[data-qa-market]").innerText(),/ทดลองกระจาย BEV/);
+        const rows = page.locator('[data-qa-market] .sf-dwell tbody tr');
+        assert.deepEqual(await rows.first().locator('td').allTextContents(),['คาเฟ่','45','4.7','30','DC']);
+        assert.equal(await rows.last().locator('td').last().textContent(),'AC/DC');
+        const change = (key,value) => page.locator('[data-sf="'+key+'"]').evaluate((el,v)=>{
+          el.value = v;
+          el.dispatchEvent(new Event('change'));
+        },value);
+        await change('park_cafe','5');
+        assert.deepEqual(await rows.first().locator('td').allTextContents(),['คาเฟ่','5','0','0','ไม่มี']);
+        await change('park_cafe','');
+        assert.equal(await rows.count(),0);
+        await change('park_cafe','45');
+        await change('acPower','0.1');
+        assert.equal(await rows.last().locator('td').last().textContent(),'DC');
+        await change('acPower','7');
+        assert.equal(await page.locator('[data-qa-market] [data-sf-visits]').textContent(),view.headline);
         const expected = split ? row.estimated_charging_visits_per_day : row.market.station_visits;
         assert.ok(Math.abs(Number(view.headline)-expected)<.0051);
         console.log(workspace, split ? 'segmented' : 'market', view.headline);
       }
+      await page.evaluate(()=>{
+        const panel = document.createElement('div');
+        panel.id = 'qa-dwell';
+        document.body.prepend(panel);
+        THEVISiteForecast.mountSettings(panel);
+        panel.querySelector('.sf-dwell').closest('details').open = true;
+        panel.querySelector('[data-sf="bays"]').value = '4';
+        panel.querySelector('[data-sf="bays"]').dispatchEvent(new Event('change'));
+      });
+      const panel = page.locator('#qa-dwell .sf-dwell');
+      assert.deepEqual(await panel.locator('tbody tr').first().locator('td').allTextContents(),
+        ['คาเฟ่','45','4.7','20','ไม่มี']);
+      assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
       assert.deepEqual(errors,[]);
       await page.close();
     }

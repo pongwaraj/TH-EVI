@@ -15,3 +15,9 @@ This reallocates resident charging opportunities, preserving the provincial stoc
 For the 2026 traffic market only, optional market.daytime replaces part of the nonlocal road stream on weekdays. Count accessible passages after the configured visitor overlap deduction. Use transit cars in transit-only mode. Otherwise assume through_share applies equally to traffic volume and charging demand. Multiply those passages by weekday_share, bev_share and charge_probability, removing the same weekday_share of original through demand first. Apply the existing scenario multiplier, station choice and opening assumptions. Share capacity before averaging over calendar cells. Holidays and festivals keep their original demand.
 
 The 10 km comparison uses the baseline resident grid independently of the business-area trial. The UI example percentages are illustrative. There are no measured origin-destination flows, hourly peaks or unique vehicle counts in this calculation. Trips on roads outside the traffic sample are excluded. Headline visits, sizing and financial inputs remain unchanged.
+
+## Destination dwell comparison
+
+The four editable parking examples (café, restaurant, leisure and lodging) compare connector energy for a single stop. Assume an available bay at opening, effective AC acceptance set by the user and simultaneous DC use of all bays. DC power per car is the lesser of mean active power and total site power divided by bays. For each option, cap parking by operating hours, subtract plug overhead once, floor usable minutes at zero and cap delivered energy at the session target. Target attainment uses unrounded energy.
+
+The example durations are scenarios without measured parking data. Venue counts, where available, provide context only. This comparison does not estimate arrivals, queueing, battery state, unique vehicles or revenue. It does not change market demand, the separate AC calculator or the DC forecast.
