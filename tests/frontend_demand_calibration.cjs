@@ -9,7 +9,9 @@ const base = process.env.TH_EVI_BASE_URL || "http://127.0.0.1:8000";
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));
     await page.goto(base+"/planning", {waitUntil:"domcontentloaded"});
-    await page.click("#load-btn");
+    // Planning defaults to net opportunity. Executive renders the demand layer.
+    await page.click("#map-settings > summary");
+    await page.selectOption("#metric", "demand");
     await page.waitForFunction(() => heatmapLayer.getLayers().length && !document.querySelector("#load-btn").disabled);
     await page.evaluate(() => {
       const pin = L.latLng(18.803613,99.030278);

@@ -20,6 +20,9 @@ const base = process.env.TH_EVI_BASE_URL || "http://127.0.0.1:8000";
     assert.ok(await page.locator("#load-btn").isDisabled());
     await page.locator("#province-search").fill("พิษณุโลก");
     assert.ok(await page.locator("#coverage-note").isHidden());
+    // Planning defaults to net opportunity. Executive renders the demand layer.
+    await page.click("#map-settings > summary");
+    await page.selectOption("#metric", "demand");
     await page.locator("#resolution").selectOption("0.5");
     await page.locator("#load-btn").click();
     await page.waitForFunction(() => heatmapLayer.getLayers().length > 0);
@@ -33,6 +36,7 @@ const base = process.env.TH_EVI_BASE_URL || "http://127.0.0.1:8000";
       const url = new URL(req.url());
       if (url.pathname === "/api/heatmap") heatRequests.push(url.searchParams.get("province"));
     });
+    await page.locator('details:has(a[href="/executive"]) > summary').click();
     await page.locator('a[href="/executive"]').click();
     const waitForSite = async () => {
       await page.waitForSelector("#download:enabled, #message.error");
