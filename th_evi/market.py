@@ -35,13 +35,51 @@ def grid():
     return x, y, zones, raw, factors, labels
 
 
-def population(lat, lon):
+PILOT_AREAS = {"เชียงใหม่":"chiang_mai", "พะเยา":"phayao"}
+
+
+def activity_weights(xs, ys, areas):
+    """Strongest urban catchment only, tapering to zero at its boundary."""
+    score = np.zeros(len(xs))
+    for area in areas:
+        if area["area_type"] != "urban_fringe":
+            continue
+        lat, lon, radius = (float(area[k]) for k in ("center_lat","center_lon","radius_km"))
+        if not (radius > 0 and all(map(isfinite,(lat,lon,radius)))):
+            raise ValueError("Invalid business area")
+        distance = np.hypot((xs-lon)*111.195*cos(radians(lat)),(ys-lat)*111.195)
+        score = np.maximum(score, 1-(distance/radius)**2)
+    return 1 + .5*score
+
+
+@lru_cache(maxsize=2)
+def activity_grid(name):
+    """Normalize over the province before slicing any 5/10 km market."""
+    x,y,zones,raw,factors,labels = grid()
+    code = labels.tolist().index(name)
+    iy,ix = np.nonzero((zones==code) & (raw>0))
+    base = raw[iy,ix].astype(float)*factors[code,2]
+    weights = activity_weights(x[ix], y[iy], read(f"business_areas_{PILOT_AREAS[name]}.csv"))
+    normalizer = np.average(weights,weights=base) if base.sum() else 1.
+    return code, normalizer
+
+
+def population(lat, lon, activity=False):
     x, y, zones, raw, factors, labels = grid()
     scale = 111.195 * cos(radians(lat))
     iy, ix = np.nonzero((np.hypot((x-lon)*scale, (y[:,None]-lat)*111.195) <= 10) & (raw>0))
     code = zones[iy,ix]
     quantities = raw[iy,ix,None] * factors[code]
-    return x[ix], y[iy], quantities, sorted(set(labels[code].tolist()))
+    provinces = sorted(set(labels[code].tolist()))
+    if activity:
+        for name in provinces:
+            if name in PILOT_AREAS:
+                key, norm = activity_grid(name)
+                selected = code==key
+                weights = activity_weights(x[ix[selected]], y[iy[selected]],
+                                           read(f"business_areas_{PILOT_AREAS[name]}.csv"))
+                quantities[selected,2] *= weights/norm
+    return x[ix], y[iy], quantities, provinces
 
 
 def utility(kw, guns):
@@ -73,8 +111,8 @@ def inventory(lat, lon, provinces, exclude=None):
     return sites
 
 
-def field(lat, lon, radius=3., outside=1., exclude=None):
-    x,y,quantities,provinces = population(lat,lon)
+def field(lat, lon, radius=3., outside=1., exclude=None, activity=False):
+    x,y,quantities,provinces = population(lat,lon,activity)
 
     scale = 111.195*cos(radians(lat))
     def km(a,b):
@@ -102,8 +140,8 @@ def capture(surface, appeal):
     return rings
 
 
-@lru_cache(maxsize=1)
-def calibration():
+@lru_cache(maxsize=2)
+def calibration(activity=False):
     from datetime import date, timedelta
     import json
     from .site_demand import reference_evidence
@@ -113,7 +151,7 @@ def calibration():
     train, test = sum(counts[:21])/21, sum(counts[21:])/14
     energy = reference_evidence("เชียงใหม่")[2]["mean_connector_kwh_per_order"]
     # Fit one choice coefficient to aggregate daily energy, not individual vehicles.
-    surface = field(*META, exclude=META_ID)
+    surface = field(*META, exclude=META_ID, activity=activity)
     ref_power = utility(720/6,6)
     def solve(orders):
         target = orders*energy
@@ -170,6 +208,12 @@ def market_preview(result, values, options):
                     META_ID if distance_km(lat,lon,*META)<.075 else None)
     if not len(surface[0]):
         return result
+    from .constants import canonical_province_name
+    compare = canonical_province_name(values["province"]) in PILOT_AREAS
+    if compare:
+        # Same grid, rivals and odds as baseline. Only resident allocation changes.
+        trial_surface = (surface[0], population(lat,lon,True)[2], *surface[2:])
+        trial_ref = calibration(True)
     per_car = options["daily_km"]*.18*options["public_dc_share"]/.90
     strength = utility(min(station.max_kw_per_gun,station.total_site_kw/station.guns),station.guns)
     has_traffic = result["method"] == "traffic_scenario"
@@ -223,6 +267,13 @@ def market_preview(result, values, options):
                              no_transfer=serve(rings[-1]["raw_captured"],through)[0],
                              wait_minutes=queue(station,kwh,local+road),
                              minimum_spec=sizing(station,kwh,local+road) if local+road else None)
+        if compare:
+            alt = capture(trial_surface,appeal*trial_ref["multiplier"]**options["transfer"])[-1]
+            home = alt["bev"]*per_car/kwh*factor
+            net = serve(home*alt["share"]*operating,through)[0]
+            row["market"]["activity_comparison"] = dict(
+                bev=alt["bev"],market_visits=home+(through+visitor)*factor,
+                station_visits=net,validated=False)
     result["market_basis"] = dict(calibration=ref, includes_traffic=has_traffic,
                                   resident_kwh_per_car=per_car, **options)
     return result

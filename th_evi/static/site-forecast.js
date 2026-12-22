@@ -545,6 +545,23 @@
         box.append(table);
         container.append(box);
         detail('วง 10 กม. รวมวง 5 กม. แล้ว · ประชากรและครัวเรือนจัดสรรจาก DOPA ด้วย WorldPop ปี 2568 · DLT รย.1 ต.ค.–พ.ย. 2569');
+        if (market.activity_comparison) {
+          const trial = market.activity_comparison;
+          const panel = document.createElement('details');
+          panel.className = 'sf-detail';
+          const title = document.createElement('summary');
+          title.textContent = 'ทดลองกระจาย BEV ตามย่านธุรกิจ · 10 กม.';
+          panel.append(title);
+          for (const [label,key] of [['รถนั่ง BEV ที่จัดสรร','bev'],['ตลาด (ครั้ง/วัน)','market_visits'],['เข้าสถานี (ครั้ง/วัน)','station_visits']]) {
+            const line = document.createElement('div');
+            line.textContent = label+' · ฐาน '+far[key].toFixed(2)+' → ทดลอง '+trial[key].toFixed(2);
+            panel.append(line);
+          }
+          const note = document.createElement('p');
+          note.textContent = 'ถ่วงน้ำหนักเพิ่มสูงสุด 50% ก่อนปรับให้ยอดรถทั้งจังหวัดคงเดิม และสอบเทียบ Meta Mall ใหม่ ยังไม่ยืนยันด้วยยอดจริงรายทำเล ห้ามบวกกับยอดหลัก';
+          panel.append(note);
+          container.append(panel);
+        }
         if (basis.includes_traffic && far.served) {
           const served = far.served;
           const fraction = far.station_fraction == null ? 'ไม่มีดีมานด์' : (100*far.station_fraction).toFixed(1)+'% ของตลาด';

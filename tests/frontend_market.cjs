@@ -34,6 +34,7 @@ const base = process.env.TH_EVI_BASE_URL || 'http://127.0.0.1:8000';
         assert.equal(view.segments,split);
         assert.equal(api.request().postDataJSON().market.transit_only,split);
         assert.match(await page.locator("[data-qa-market]").innerText(),/แยกยอดเข้าสถานี/);
+        assert.match(await page.locator("[data-qa-market]").innerText(),/ทดลองกระจาย BEV/);
         const expected = split ? row.estimated_charging_visits_per_day : row.market.station_visits;
         assert.ok(Math.abs(Number(view.headline)-expected)<.0051);
         console.log(workspace, split ? 'segmented' : 'market', view.headline);
