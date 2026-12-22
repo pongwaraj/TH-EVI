@@ -6,6 +6,7 @@ from .location import LocationDemandModel
 
 # Explicit links avoid assigning highway traffic to unrelated nearby venues.
 STOP_COUNTERS = {
+    "shell_mitre_chomphu": ("ลำปาง", 2568, 1, 1104, "697+942"),
     "mae_kachan_hot_spring": ("เชียงราย", 2568, 118, 201, "53+200"),
     "phufahsai_cafe_mae_chedi_mai": ("เชียงราย", 2568, 118, 201, "53+200"),
 }
@@ -32,11 +33,12 @@ def _counter(province, year, route, section, km):
 
 
 def stop_traffic(province, contributions):
-    if province.strip().lower() not in {"chiang rai", "เชียงราย"}:
+    canonical = {"chiang rai": "เชียงราย", "lampang": "ลำปาง"}.get(province.strip().lower(), province.strip())
+    if canonical not in {"เชียงราย", "ลำปาง"}:
         return None
     for item in sorted(contributions, key=lambda p: p["distance_km"]):
         key = STOP_COUNTERS.get(item.get("poi_id"))
-        if key and item["distance_km"] <= STOP_RADIUS_KM:
+        if key and key[0] == canonical and item["distance_km"] <= STOP_RADIUS_KM:
             return _counter(*key)
     return None
 

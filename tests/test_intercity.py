@@ -27,3 +27,16 @@ def test_stop_click_matches_heatmap(monkeypatch):
     assert cell["intensity_layers"]["net"] > 0
     assert cell["aadt_source"] == click["aadt_source"]
     assert any(p["location_type"] != "highway" and "corridor" not in p for p in heat["points"])
+
+def test_mitre_diesel_counter_and_rivals():
+    row = {"poi_id": "shell_mitre_chomphu", "distance_km": 0.1}
+    ref = stop_traffic("Lampang", [row])
+    assert (ref["section"], ref["km"], ref["total_aadt"], ref["passenger_aadt"]) == (1104, "697+942", 59929, 39590)
+    assert not stop_traffic("Chiang Rai", [row])
+    assert not stop_traffic("Lampang", [dict(row, distance_km=1)])
+    for include in (True, False):
+        rivals = spatial.load_competitors_for_province("Lampang", include_nationwide_kml=include)
+        ids = [r["station_id"] for r in rivals]
+        assert "lampang_kml_9092320a6fe0" not in ids
+        for sid in ("lampang_kml_208fd05ad325", "ptt_thavornchai_lampang_kmz", "lampang_kml_b258b85d6bd0"):
+            assert ids.count(sid) == 1

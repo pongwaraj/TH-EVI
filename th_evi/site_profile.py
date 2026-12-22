@@ -7,8 +7,9 @@ from .intercity import STOP_COUNTERS
 AREAS = {
     "Phayao/poi/mae_thong_kham_market_phayao": ("เมืองและชุมชน", "ตลาดในชุมชนแม่ต๋ำ อ.เมืองพะเยา"),
     "Lampang/poi/shell_tha_pha_thoen": ("ระหว่างจังหวัด", "จุดบริการริมทางหลวง 1 ช่วงเถิน"),
+    "Lampang/poi/shell_mitre_chomphu": ("ระหว่างจังหวัด", "จุดบริการทางหลวง 1 ช่วงเกาะคา–สามัคคี"),
     **{f"Chiang Rai/poi/{key}": ("ระหว่างจังหวัด", f"จุดแวะบนทางหลวง {counter[2]}")
-       for key, counter in STOP_COUNTERS.items()},
+       for key, counter in STOP_COUNTERS.items() if counter[0] == "เชียงราย"},
 }
 
 
