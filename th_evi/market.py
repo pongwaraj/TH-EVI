@@ -140,6 +140,21 @@ def capture(surface, appeal):
     return rings
 
 
+def fit_choice(surface, ref_power, orders, energy):
+    target = orders*energy
+    lo,hi = 0.,1e6
+    for _ in range(50):
+        mid = (lo+hi)/2
+        delivered = capture(surface, ref_power*mid)[1]["effective_bev"] * 1.75
+        if delivered < target:
+            lo = mid
+        else:
+            hi = mid
+    if abs(delivered-target) > .01:
+        raise ValueError("Meta Mall calibration outside reference market")
+    return mid
+
+
 @lru_cache(maxsize=2)
 def calibration(activity=False):
     from datetime import date, timedelta
@@ -154,26 +169,17 @@ def calibration(activity=False):
     surface = field(*META, exclude=META_ID, activity=activity)
     ref_power = utility(720/6,6)
     def solve(orders):
-        target = orders*energy
-        lo,hi = 0.,1e6
-        for _ in range(50):
-            mid = (lo+hi)/2
-            delivered = capture(surface, ref_power*mid)[1]["effective_bev"] * 1.75
-            if delivered < target:
-                lo = mid
-            else:
-                hi = mid
-        if abs(delivered-target) > .01:
-            raise ValueError("Meta Mall calibration outside reference market")
-        return mid
+        return fit_choice(surface, ref_power, orders, energy)
     train_factor = solve(train)
     prediction = capture(surface, ref_power*train_factor)[1]["effective_bev"] * 1.75 / energy
-    return dict(rivals_5km=sum(int(s[3] <= 5) for s in surface[2]),
+    from .market_validation import errors
+    return dict(daily_holdout=errors(counts[21:], [prediction]*14),
+                rivals_5km=sum(int(s[3] <= 5) for s in surface[2]),
                 rivals_10km=sum(int(s[3] <= 10) for s in surface[2]),
                 orders=sum(counts), days=len(counts), mean_orders=sum(counts)/35,
                 observed_kwh_per_order=energy, train_factor=train_factor,
                 holdout_actual=test, holdout_prediction=prediction,
-                holdout_error_pct=100*(prediction-test)/test,
+                holdout_error_pct=100*(prediction-test)/test if test else None,
                 multiplier=solve(sum(counts)/len(counts)))
 
 
@@ -322,6 +328,13 @@ def market_preview(result, values, options, tourism):
                              no_transfer=serve(rings[-1]["raw_captured"],through)[0],
                              wait_minutes=queue(station,kwh,local+road),
                              minimum_spec=sizing(station,kwh,local+road) if local+road else None)
+        if compare:
+            sensitivity = []
+            for weight in (0., .5, 1.):
+                choice = capture(surface, appeal*ref["multiplier"]**weight)[-1]["share"]
+                net = serve(rings[-1]["resident_visits"]*choice*operating, through)[0]
+                sensitivity.append(net)
+            row["market"]["transfer_sensitivity"] = sensitivity
         if destination:
             trial = destination_trial(destination, station, kwh, factor, local, through*scale,
                                       visitor*scale, capacity, day_types)
@@ -339,4 +352,7 @@ def market_preview(result, values, options, tourism):
                 station_visits=net,validated=False)
     result["market_basis"] = dict(calibration=ref, includes_traffic=has_traffic,
                                   resident_kwh_per_car=per_car, **options)
+    if compare:
+        from .market_validation import cross_site
+        result["market_basis"]["cross_site"] = cross_site()
     return result

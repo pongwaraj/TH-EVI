@@ -292,6 +292,45 @@
 
   const destinationPins = new Map();
 
+  function validationPanel(container, basis, market) {
+    const panel = document.createElement('details');
+    panel.className = 'sf-market sf-detail';
+    panel.dataset.marketValidation = '';
+    const title = document.createElement('summary');
+    title.textContent = 'ผลทดสอบเชียงใหม่และผลต่อตัวเลขที่หมุดนี้';
+    panel.append(title);
+    const note = text => {
+      const p = document.createElement('p');
+      p.textContent = text;
+      panel.append(p);
+    };
+    const daily = basis.calibration.daily_holdout;
+    if (daily) {
+      note(`Meta Mall · ใช้ 13 พ.ย.–3 ธ.ค. 2569 ปรับสูตร แล้วทดสอบ 4–17 ธ.ค. คลาดเคลื่อนสัมบูรณ์เฉลี่ย ${daily.mae.toFixed(2)} ครั้ง/วัน · คาดสูงหรือต่ำกว่าจริงเฉลี่ย ${daily.bias >= 0 ? '+' : ''}${daily.bias.toFixed(2)} ครั้ง/วัน`);
+    }
+    const scores = basis.cross_site?.scores;
+    if (scores) {
+      note('ทดสอบข้ามสถานี · ปรับสูตรจาก Meta Mall 23 ต.ค.–5 พ.ย. แล้วเทียบยอดเฉลี่ย 6–12 พ.ย. 2569 ที่สำนักงานและอพาร์ตเมนต์ ยิ่งคลาดเคลื่อนน้อยยิ่งดี');
+      const table = document.createElement('table');
+      const line = values => {
+        const row = table.insertRow();
+        for (const value of values) row.insertCell().textContent = value;
+      };
+      line(['น้ำหนักเชียงใหม่','0%','50%','100%']);
+      for (const [label,series] of [['คลาดเคลื่อนฐาน',scores.baseline],['คลาดเคลื่อนย่านธุรกิจ',scores.activity]]) {
+        line([label,...series.map(m=>m.mae.toFixed(2))]);
+      }
+      line(['ยอดที่หมุดนี้',...market.transfer_sensitivity.map(v=>v.toFixed(2))]);
+      panel.append(table);
+      note('หน่วยครั้ง/วัน · สองแถวแรกใช้ค่าเฉลี่ยของความคลาดเคลื่อนสัมบูรณ์รายสถานี เทียบแบบจำลองคนในพื้นที่กับยอดรวมจริงเพียง 2 สถานี จึงยังสรุปน้ำหนักที่เหมาะกับพะเยาไม่ได้');
+    } else {
+      note('ข้อมูลสำหรับทดสอบข้ามสถานีไม่ครบ');
+      note('ยอดที่หมุดนี้ เมื่อตั้งน้ำหนัก 0%, 50%, 100% ตามลำดับ (ครั้ง/วัน) · '+market.transfer_sensitivity.map(v=>v.toFixed(2)).join(' / '));
+    }
+    note(`ยอดที่หมุดเป็นกรณีจำลองตลาด 10 กม. ใช้ข้อมูล Meta Mall ทั้ง 35 วัน น้ำหนักที่ตั้งไว้ ${Number((100*basis.transfer).toFixed(2))}% · ยังไม่ได้ทดสอบกับยอดจริงในพะเยา`);
+    container.append(panel);
+  }
+
   function destinationPanel(container, context, onUpdate, market, config) {
     const key = pinKey(context);
     const panel = document.createElement('details');
@@ -750,6 +789,7 @@
           detail('แสดงยอดหลักจากโมเดลจราจรแยกกลุ่ม ตารางตลาดแยกต่างหาก ไม่รวมการเข้าชาร์จโดยตรง ห้ามบวกสองยอดเข้าด้วยกัน');
         } else detail('ตารางนี้เปรียบเทียบเฉพาะตลาดผู้พักอาศัย ยอดหลักใช้สถานีอ้างอิง ห้ามบวกสองยอดเข้าด้วยกัน');
         detail(`Meta Mall · ${ref.orders.toLocaleString()} รายการใน ${ref.days} วัน · ทดสอบ 14 วันท้าย คาด ${ref.holdout_prediction.toFixed(1)} จริง ${ref.holdout_actual.toFixed(1)} ครั้ง/วัน`);
+        if (market.transfer_sensitivity) validationPanel(container,basis,market);
       }
       if (result.method === 'traffic_scenario') {
         const a = result.assumptions;

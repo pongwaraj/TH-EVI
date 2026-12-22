@@ -39,6 +39,13 @@ const base = process.env.TH_EVI_BASE_URL || 'http://127.0.0.1:8000';
         assert.equal(api.request().postDataJSON().market.transit_only,split);
         assert.match(await page.locator("[data-qa-market]").innerText(),/แยกยอดเข้าสถานี/);
         assert.match(await page.locator("[data-qa-market]").innerText(),/ทดลองกระจาย BEV/);
+        const validation = page.locator('[data-qa-market] [data-market-validation]');
+        await validation.locator('summary').click();
+        assert.match(await validation.innerText(),/ยังไม่ได้ทดสอบกับยอดจริงในพะเยา/);
+        assert.equal(await validation.locator('tr').count(),4);
+        assert.deepEqual((await validation.locator('tr').last().locator('td').allTextContents()).slice(1),
+          row.market.transfer_sensitivity.map(v=>v.toFixed(2)));
+        assert.ok(await validation.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
         const rows = page.locator('[data-qa-market] .sf-dwell tbody tr');
         assert.deepEqual(await rows.first().locator('td').allTextContents(),['คาเฟ่','45','4.7','30','DC']);
         assert.equal(await rows.last().locator('td').last().textContent(),'AC/DC');
