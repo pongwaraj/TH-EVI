@@ -139,3 +139,8 @@ h1{font-size:21px}
 .result>div:nth-child(3),#download{grid-column:span 2}
 #download{width:100%}
 }
+
+#planning-comparison {margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:10px;background:#f7fcfb;min-width:0;overflow-wrap:anywhere}
+#planning-comparison summary {color:var(--teal);cursor:pointer;font-weight:700}
+#planning-comparison p {font-size:13px;color:var(--muted)}
+#planning-output {overflow-x:auto}

@@ -173,7 +173,27 @@ function resetPreview() {
   message("", false, "notice");
 }
 
+function clearComparison() {
+  const panel = $("planning-comparison");
+  panel.hidden = true;
+  panel.open = false;
+  // Detach any in-flight renderer before another pin can be selected.
+  $("planning-output").replaceChildren();
+}
+$("planning-comparison").addEventListener("toggle", () => {
+  const panel = $("planning-comparison"), output = $("planning-output");
+  if (!panel.open || panel.hidden || !point || !result || output.childElementCount) return;
+  if (!window.THEVISiteForecast?.enabled()) {
+    output.textContent = "ตรวจการเปิดใช้ประมาณการใน Planning แล้วโหลดหน้าใหม่";
+    return;
+  }
+  const node = document.createElement("div");
+  output.replaceChildren(node);
+  window.THEVISiteForecast.renderInto(node, {...point,year:result.year});
+});
+
 function invalidate(keepSurface=false) {
+  clearComparison();
   analysisId++;
   point = result = null;
   $("calibration").hidden = true;
@@ -344,6 +364,7 @@ async function overview() {
 async function analyze(example=false, keepPlan=false) {
   if (!checkCoverage()) return;
   $("jd-project").hidden = true;
+  clearComparison();
   const id = ++analysisId;
   point = result = null;
   $("calibration").hidden = true;
@@ -378,6 +399,7 @@ async function analyze(example=false, keepPlan=false) {
     $("jd-project").hidden = !data.planned_project;
     if (data.planned_project) $("jd-details").textContent = "แผนร้านค้า " + data.planned_project.retail_units + " ล็อก · " + data.planned_project.scenario_basis;
     point = {lat,lon,province:data.province,resolution_km};
+    $("planning-comparison").hidden = false;
     $("traffic-panel").hidden = !data.traffic_note;
     $("traffic-info").textContent = data.traffic_note || "";
     $("net").textContent = fmt(data.net);

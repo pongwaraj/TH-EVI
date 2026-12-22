@@ -16,6 +16,8 @@
 <script defer src="/static/map-layers.js"></script>
 <script defer src="/static/reference-export.js"></script>
 <script defer src="/static/demand-calibration.js"></script>
+<link rel="stylesheet" href="/static/site-forecast.css">
+<script defer src="/static/site-forecast.js"></script>
 <script defer src="/static/executive.js"></script>
 </head>
 <body>
@@ -47,13 +49,18 @@
         <label><input type="checkbox"> แนวถนนและจุดนับ AADT</label>
         <small></small>
       </div>
-      <div class="legend">ต่ำ<i></i>สูง <span>ความต้องการชาร์จ</span>
+      <div class="legend">ต่ำ<i></i>สูง <span>คะแนนทำเลเทียบในจังหวัด</span>
         <label for="resolution">กริด</label>
         <select id="resolution"><option value="0.5">500 ม.</option><option value="0.25">250 ม.</option></select></div>
       <div class="readout">
-        <div>ประมาณการสุทธิจากโมเดลพิกัด<div><strong id="net">—</strong> ครั้ง/วัน</div></div>
+        <div>ยอดสุทธิจากสูตรพิกัดเดิม<div><strong id="net">—</strong> ครั้ง/วัน</div></div>
         <div><b id="basis"></b><div id="source"></div></div>
       </div>
+      <details id="planning-comparison" hidden>
+        <summary>เทียบยอดชาร์จกับหน้า Planning</summary>
+        <p>ใช้หมุดและปีเดียวกันตามค่าที่บันทึกในเบราว์เซอร์เมื่อเปิดหน้า ค่าชั่วคราวรายหมุดไม่ข้ามหน้า ยอดนี้ไม่เปลี่ยนตัวเลขในแผนการเงิน</p>
+        <div id="planning-output" aria-live="polite"></div>
+      </details>
       <div id="jd-project" class="readout" hidden>
         <div><b>JD Plaza Community Mall · ข้อมูลตามแผนผู้พัฒนา</b><p id="jd-details"></p>
         <p>กรณีโครงการเปิดและมีร้านค้าตามแผน · สมมติฐาน Low 8 / Base 12 / Best 18 ครั้งต่อวัน</p>

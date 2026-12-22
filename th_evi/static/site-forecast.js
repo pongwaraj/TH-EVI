@@ -562,6 +562,10 @@
         else container.querySelector('[data-sf-limit]').textContent = 'ใช้คัดกรองเบื้องต้น • ยังไม่เทียบยอดชาร์จจริงของหมุดนี้';
         const e = result.evidence;
         if (e) {
+          if (e.paired_reference) {
+            detail(`ทดลองเทียบฐานเชียงใหม่ 120 kW และสัดส่วน BEV พะเยา • ${e.paired_reference.sessions.toFixed(2)} ครั้ง/วัน`);
+            detail('คำนวณจากฐานจราจรแยกจากตลาด 10 กม. ห้ามบวกยอด ยังไม่ยืนยันด้วยยอดจริงพะเยา');
+          }
           const band = e.volume_sensitivity[0];
           const basis = {default:'ค่าเริ่มต้นตามทำเล', road_proxy:'ข้อมูลถนนใช้แทนหน้าสถานี', pin_input:'ผู้ใช้กรอกเฉพาะหมุด ยังไม่ตรวจสอบ'}[e.traffic_basis];
           detail(`รถผ่าน −25% / ฐาน / +25% → ${[band.low,band.base,band.high].map(x=>x.toFixed(2)).join(' / ')} ครั้งต่อวัน`);
