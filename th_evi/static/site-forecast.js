@@ -14,6 +14,7 @@
     ['use','kWh ต่อ 100 กม.',5,60]
   ];
   const examples = [[25,40,75,75,16],[50,60,90,80,18],[25,80,95,85,20]];
+  Object.assign(defaults, {daytime:false, inboundShare:25, inboundBEV:4, inboundCharge:8});
   defaults.multiTrip = defaults.seasonal = false;
   examples.forEach((row,i) => tripFields.forEach(([key],j) => { defaults[key+i] = row[j]; }));
   months.forEach((_,i) => { defaults['month'+i] = 1; });
@@ -72,6 +73,13 @@
           ${input('transfer','น้ำหนักการปรับเทียบ Meta Mall (%)','number','min="0" max="100"')}
         </div>
         <label class="sf-toggle"><input data-sf="transitOnly" type="checkbox">เมื่อแยกกลุ่มรถ ใช้เฉพาะกลุ่มเดินทางผ่านแทนสัดส่วนข้างต้น</label>
+        <label class="sf-toggle"><input data-sf="daytime" type="checkbox">ทดลองรถเข้ามาทำงานหรือทำธุระในวันทำงาน</label>
+        <div class="sf-detail">ใช้กับแบบจำลองจราจรปี 2569 เท่านั้น ตัวเลขตั้งต้นเป็นตัวอย่าง แบ่งจากรถนอกพื้นที่ที่เข้าถึงสถานีได้หลังหักส่วนซ้ำกับนักท่องเที่ยว</div>
+        <div class="sf-grid">
+          ${input('inboundShare','มาทำงานหรือทำธุระ (% ของรถนอกพื้นที่)','number','min="0" max="100" step="any"')}
+          ${input('inboundBEV','BEV ในกลุ่มนี้ (%)','number','min="0" max="100" step="any"')}
+          ${input('inboundCharge','BEV ที่ต้องการชาร์จ DC ระหว่างเดินทาง (%)','number','min="0" max="100" step="any"')}
+        </div>
         <div class="sf-detail">จำลองพลังงานรถนั่ง BEV ที่ 18 kWh/100 กม. ประสิทธิภาพ 90% ส่วนที่เหลือชาร์จที่บ้าน ที่ทำงาน หรือ AC ปรับน้ำหนักเป็น 0 เพื่อดูผลก่อนปรับเทียบ</div>
       </details>
       <details><summary>แยกผู้ชาร์จ 5 กลุ่ม</summary>
@@ -299,6 +307,8 @@
     }
     return { pin_traffic: pinCounts.get(pinKey(context)), venue_radius_m, hotel_scenario, direct_visits, road_groups, allow_traffic_scenario: true, province: context.province, lat: context.lat, lon: context.lon, year: context.year,
       market: Number(context.year) === 2026 ? { daily_km: number('dailyKm',0,300),
+        ...(settings.daytime ? {daytime:{weekday_share:number('inboundShare',0,100)/100,
+          bev_share:number('inboundBEV',0,100)/100, charge_probability:number('inboundCharge',0,100)/100}} : {}),
         transit_only:Boolean(road_groups && settings.transitOnly), public_dc_share: number('publicDC',0,100)/100, through_share: number('throughShare',0,100)/100,
         transfer: number('transfer',0,100)/100 } : null,
       tourism: {...(settings.splitRoad ? {overnight_share:number('overnight',0,100)/100} : {}),
@@ -545,6 +555,15 @@
         box.append(table);
         container.append(box);
         detail('วง 10 กม. รวมวง 5 กม. แล้ว · ประชากรและครัวเรือนจัดสรรจาก DOPA ด้วย WorldPop ปี 2568 · DLT รย.1 ต.ค.–พ.ย. 2569');
+        if (market.daytime_comparison) {
+          const d = market.daytime_comparison;
+          detail(`ทดลองรถเข้ามาทำงานหรือทำธุระ · 10 กม. · ${d.weekday_trips.toFixed(1)} เที่ยวต่อวันทำงาน (${d.weekdays} วัน/ปี)`);
+          detail(`เฉลี่ยทั้งปี หักดีมานด์รถผ่าน ${d.replaced_visits.toFixed(2)} แล้วแทนด้วยกลุ่มเข้าเมือง ${d.daytime_visits.toFixed(2)} ครั้ง/วัน`);
+          detail(`ตลาดรวม ${far.market_visits.toFixed(2)} → ${d.market_visits.toFixed(2)} · เข้าสถานี ${far.station_visits.toFixed(2)} → ${d.station_visits.toFixed(2)} ครั้ง/วัน`);
+          detail('ผลจากสมมติฐาน ยังไม่มีข้อมูลยืนยันรายทำเล ห้ามบวกกับยอดหลักหรือผลทดลองย่านธุรกิจ');
+        } else if (basis.daytime) {
+          detail('ทำเลนี้ไม่มีฐานรถผ่านสำหรับทดลองรถเข้าเมือง');
+        }
         if (market.activity_comparison) {
           const trial = market.activity_comparison;
           const panel = document.createElement('details');

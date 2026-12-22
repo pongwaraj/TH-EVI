@@ -246,7 +246,15 @@ class PinTraffic(BaseModel):
     accessible: int = Field(strict=True, ge=0, le=10**9)
 
 
+class DaytimeOptions(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    weekday_share: float = Field(ge=0, le=1)
+    bev_share: float = Field(ge=0, le=1)
+    charge_probability: float = Field(ge=0, le=1)
+
+
 class MarketOptions(BaseModel):
+    daytime: DaytimeOptions | None = None
     transit_only: bool = False
     model_config = ConfigDict(extra="forbid")
     daily_km: float = Field(35, ge=0, le=300)
@@ -1058,7 +1066,7 @@ def charging_site_preview(req: SiteDemandPreviewRequest):
             result = with_wait(split_served(result, tourism), values["station"])
             if market is not None and req.year == 2026:
                 from .market import market_preview
-                return market_preview(result, values, market)
+                return market_preview(result, values, market, tourism)
         return result
     except (KeyError, TypeError, ValueError, OverflowError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

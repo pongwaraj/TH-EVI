@@ -19,6 +19,7 @@ const base = process.env.TH_EVI_BASE_URL || 'http://127.0.0.1:8000';
             document.querySelector('[data-qa-market]').remove();
             document.querySelector('[data-sf="splitRoad"]').click();
             document.querySelector('[data-sf="transitOnly"]').click();
+            document.querySelector('[data-sf="daytime"]').click();
           }
           host.dataset.qaMarket = '';
           await THEVISiteForecast.renderInto(host,{lat:19.166897,lon:99.910588,province:'Phayao',year:2026});
@@ -32,6 +33,8 @@ const base = process.env.TH_EVI_BASE_URL || 'http://127.0.0.1:8000';
         assert.equal(view.state, 'ready');
         assert.match(view.rings,/5 กม.*10 กม/);
         assert.equal(view.segments,split);
+        assert.equal(Boolean(row.market.daytime_comparison),split);
+        assert.equal((await page.locator("[data-qa-market]").innerText()).includes('เที่ยวต่อวันทำงาน'),split);
         assert.equal(api.request().postDataJSON().market.transit_only,split);
         assert.match(await page.locator("[data-qa-market]").innerText(),/แยกยอดเข้าสถานี/);
         assert.match(await page.locator("[data-qa-market]").innerText(),/ทดลองกระจาย BEV/);

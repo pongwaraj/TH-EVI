@@ -177,18 +177,19 @@ def calibration(activity=False):
                 multiplier=solve(sum(counts)/len(counts)))
 
 
-def serve_periods(local, through, visitor, capacity, calendar):
+def serve_periods(local, through, visitor, capacity, calendar, *, weekday_through=None):
     """Share capacity per calendar cell before averaging across months."""
     totals = dict(resident=0., through=0., visitor=0.)
     periods = {}
     days = sum(d["days"] for d in calendar.values())
     for key, day in calendar.items():
-        incoming = dict(resident=local, through=through, visitor=visitor*day["factor"])
+        label = key[1] if isinstance(key,tuple) else key
+        road = weekday_through if label == "weekday" and weekday_through is not None else through
+        incoming = dict(resident=local, through=road, visitor=visitor*day["factor"])
         total = sum(incoming.values())
         fraction = min(1., capacity/total) if total else 0.
         for k, amount in incoming.items():
             totals[k] += amount*fraction*day["days"]/days
-        label = key[1] if isinstance(key,tuple) else key
         group = periods.setdefault(label,dict(days=0, visits=0.))
         group["days"] += day["days"]
         group["visits"] += min(capacity,total)*day["days"]
@@ -197,7 +198,24 @@ def serve_periods(local, through, visitor, capacity, calendar):
     return sum(totals.values()), totals, periods
 
 
-def market_preview(result, values, options):
+def daytime_trial(config, cars, through, visitor, ring, factor, scale, capacity, calendar):
+    """Replace a subset of nonlocal trips on working days only."""
+    share = config["weekday_share"]
+    trips = cars * share
+    removed = through * share
+    added = trips * config["bev_share"] * config["charge_probability"]
+    visits, _, periods = serve_periods(
+        ring["resident_captured"], through*scale, visitor*scale, capacity, calendar,
+        weekday_through=(through-removed+added)*scale)
+    weekdays = periods.get("weekday", {}).get("days", 0)
+    weight = weekdays / sum(p["days"] for p in periods.values())
+    return dict(weekday_trips=trips, weekdays=weekdays,
+                replaced_visits=removed*factor*weight, daytime_visits=added*factor*weight,
+                market_visits=ring["market_visits"]+(added-removed)*factor*weight,
+                station_visits=visits, day_types=periods, validated=False)
+
+
+def market_preview(result, values, options, tourism):
     """Attach an independent market scenario. Do not sum the nested disks."""
     from .traffic_preview import queue, sizing
     lat,lon = values["lat"],values["lon"]
@@ -223,6 +241,14 @@ def market_preview(result, values, options):
     if segmented and not a.get("road_groups"):
         raise ValueError("Transit-only market requires traffic road groups")
     capacity = station.connector_capacity(kwh)/kwh
+    daytime = options.get("daytime") if has_traffic else None
+    if daytime:
+        from .visitor_travel import day_types as calendar_types
+        # The aggregate mode assumes equal trip and demand shares before replacement.
+        nonlocal_flow = (a["road_groups"]["transit"]["cars_per_day"] if segmented else
+                         mix.get("remaining_road_cars", a["flow"]) * options["through_share"])
+        accessible = nonlocal_flow * a["direction"]
+        calendar = calendar_types(values["year"], tourism, monthly=bool(mix.get("month_weights")))
     for row,case in zip(result["scenarios"], values["scenarios"]):
         appeal = strength*case["relative_access_attractiveness"]
         operating = station.availability*station.demand_in_open_hours_share
@@ -267,6 +293,9 @@ def market_preview(result, values, options):
                              no_transfer=serve(rings[-1]["raw_captured"],through)[0],
                              wait_minutes=queue(station,kwh,local+road),
                              minimum_spec=sizing(station,kwh,local+road) if local+road else None)
+        if daytime:
+            row["market"]["daytime_comparison"] = daytime_trial(
+                daytime, accessible, through, visitor, rings[-1], factor, scale, capacity, calendar)
         if compare:
             alt = capture(trial_surface,appeal*trial_ref["multiplier"]**options["transfer"])[-1]
             home = alt["bev"]*per_car/kwh*factor
