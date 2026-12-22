@@ -215,6 +215,32 @@ def daytime_trial(config, cars, through, visitor, ring, factor, scale, capacity,
                 station_visits=visits, day_types=periods, validated=False)
 
 
+def destination_trial(config, station, kwh, factor, local, road, visitor, capacity, calendar):
+    """Full-target DC sessions from one venue, using only spare bay time and energy."""
+    cars = config["arrivals"] * config["car_share"] / config["persons_per_car"]
+    bev = cars * config["bev_share"]
+    attempts = bev * config["charge_probability"] * config["capture"] * factor
+    duplicate = attempts * config["overlap"]
+    eligible = (attempts - duplicate) * station.demand_in_open_hours_share * station.availability
+    dwell = min(config["dwell_minutes"], 60 * station.operating_hours)
+    kw = min(station.mean_active_kw, station.total_site_kw / station.guns)
+    energy = min(kwh, kw * max(0., dwell - station.plug_overhead_minutes) / 60)
+    hours = station.operating_hours * station.availability
+    base_minutes = 60 * kwh / station.mean_active_kw + station.plug_overhead_minutes
+    days = sum(day["days"] for day in calendar.values())
+    extra = 0.
+    if energy >= kwh:
+        for day in calendar.values():
+            base = min(capacity, local + road + visitor * day["factor"])
+            # Assume cars remain in the bay for the entire stop, even after charging.
+            free_minutes = max(0., hours * 60 * station.guns - base * base_minutes)
+            free_energy = max(0., hours * station.total_site_kw - base * kwh)
+            extra += min(eligible, free_minutes / dwell, free_energy / kwh) * day["days"] / days
+    return dict(cars=cars, bev=bev, attempts=attempts, duplicate=duplicate,
+                eligible=eligible, available_kwh=energy, reaches_target=energy >= kwh,
+                extra_visits=extra, extra_kwh=extra*kwh, validated=False)
+
+
 def market_preview(result, values, options, tourism):
     """Attach an independent market scenario. Do not sum the nested disks."""
     from .traffic_preview import queue, sizing
@@ -241,6 +267,9 @@ def market_preview(result, values, options, tourism):
     if segmented and not a.get("road_groups"):
         raise ValueError("Transit-only market requires traffic road groups")
     capacity = station.connector_capacity(kwh)/kwh
+    destination = options.get("destination")
+    if destination and (not has_traffic or a.get("road_groups")):
+        raise ValueError("Destination comparison requires an unsegmented traffic market")
     daytime = options.get("daytime") if has_traffic else None
     if daytime:
         from .visitor_travel import day_types as calendar_types
@@ -293,6 +322,11 @@ def market_preview(result, values, options, tourism):
                              no_transfer=serve(rings[-1]["raw_captured"],through)[0],
                              wait_minutes=queue(station,kwh,local+road),
                              minimum_spec=sizing(station,kwh,local+road) if local+road else None)
+        if destination:
+            trial = destination_trial(destination, station, kwh, factor, local, through*scale,
+                                      visitor*scale, capacity, day_types)
+            row["market"]["destination_comparison"] = dict(
+                trial, station_visits=visits+trial["extra_visits"])
         if daytime:
             row["market"]["daytime_comparison"] = daytime_trial(
                 daytime, accessible, through, visitor, rings[-1], factor, scale, capacity, calendar)

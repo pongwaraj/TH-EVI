@@ -290,6 +290,84 @@
   const pinCounts = new Map();
   const pinKey = c => JSON.stringify([c.province,c.year,c.lat,c.lon]);
 
+  const destinationPins = new Map();
+
+  function destinationPanel(container, context, onUpdate, market, config) {
+    const key = pinKey(context);
+    const panel = document.createElement('details');
+    panel.className = 'sf-destination';
+    panel.open = Boolean(config);
+    const fields = [
+      ['arrivals','ผู้มาใช้บริการใหม่ (คน/วัน)',0,1000000],
+      ['car_share','เดินทางด้วยรถยนต์ (%)',0,100],
+      ['persons_per_car','คนต่อรถหนึ่งคัน',1,100],
+      ['bev_share','รถ BEV (%)',0,100],
+      ['charge_probability','BEV ที่ต้องการชาร์จ DC (%)',0,100],
+      ['capture','ผู้ที่เลือกสถานีนี้จากกลุ่มที่ต้องการชาร์จ (%)',0,100],
+      ['overlap','โอกาสชาร์จที่ซ้ำกับฐานเดิม (%)',0,100],
+      ['dwell_minutes','เวลาจอด (นาที)',0,1440]
+    ];
+    const rates = new Set(['car_share','bev_share','charge_probability','capture','overlap']);
+    panel.innerHTML = `<summary>ทดลองยอดชาร์จจากลูกค้าของสถานที่</summary>
+      <p>กรอกทีละแห่ง เฉพาะหมุดนี้จนกว่าจะโหลดหน้าใหม่ ใช้จำนวนคนเข้าใหม่เฉลี่ยทั้งวัน สำหรับที่พักให้นับเฉพาะผู้เช็กอิน</p>
+      <label>ประเภทสถานที่<select data-venue-kind>${destinations.map(([k,label])=>
+        `<option value="${k}">${label}</option>`).join('')}</select></label>
+      <div class="sf-inputs">${fields.map(([k,label,min,max])=>
+        `<label>${label}<input type="number" required step="any" min="${min}" max="${max}" data-dest="${k}"></label>`).join('')}</div>
+      <p>ระบุส่วนซ้ำกับคนในพื้นที่ รถผ่าน และนักท่องเที่ยวรวมกันเพียงครั้งเดียว หากไม่ทราบให้ลอง 100% ก่อน เวลาจอดเริ่มจากตาราง AC/DC และปรับเฉพาะการทดลองนี้ได้</p>
+      <button type="button" data-dest-apply>คำนวณเปรียบเทียบ</button>
+      <button type="button" data-dest-clear>ล้างการทดลอง</button>
+      <div role="alert"></div><div data-dest-result aria-live="polite"></div>`;
+    const kind = panel.querySelector('select');
+    const inputs = [...panel.querySelectorAll('[data-dest]')];
+    const output = panel.querySelector('[data-dest-result]');
+    const alert = panel.querySelector('[role=alert]');
+    const setDwell = () => {
+      panel.querySelector('[data-dest="dwell_minutes"]').value = settings['park_'+kind.value];
+    };
+    kind.onchange = setDwell;
+    if (config) {
+      kind.value = config.venue;
+      for (const field of inputs) {
+        const k = field.dataset.dest;
+        field.value = rates.has(k) ? Number((config[k]*100).toFixed(10)) : config[k];
+      }
+      const d = market.destination_comparison;
+      if (d) {
+        const fmt = n => n > 0 && n < .005 ? '<0.01' : n.toFixed(2);
+        output.textContent = [
+          `รถ ${fmt(d.cars)} เที่ยว/วัน · BEV ${fmt(d.bev)} เที่ยว/วัน`,
+          `เลือกสถานี ${fmt(d.attempts)} · ซ้ำ ${fmt(d.duplicate)} · หลังหักซ้ำ เวลาเปิดและความพร้อม ${fmt(d.eligible)} ครั้ง/วัน`,
+          d.reaches_target ? 'ชาร์จถึงเป้าได้ในเวลาจอด' :
+            `จ่ายได้ ${fmt(d.available_kwh)} kWh/ครั้ง ต่ำกว่าเป้า จึงยังไม่นับการชาร์จบางส่วน`,
+          `เพิ่มสุทธิ ${fmt(d.extra_visits)} ครั้ง/วัน · ${fmt(d.extra_kwh)} kWh/วัน`,
+          `สถานีในตลาด 10 กม. จาก ${fmt(market.station_visits)} เป็น ${fmt(d.station_visits)} ครั้ง/วัน`,
+          'สมมติว่าครองช่องตลอดเวลาจอด ใช้กำลังที่เหลือจากฐานเดิม ผลทดลองยังไม่ยืนยัน ห้ามบวกซ้ำกับผลอื่น'
+        ].join('\n');
+      }
+    } else setDwell();
+    panel.oninput = () => { output.textContent = ''; alert.textContent = ''; };
+    panel.querySelector('[data-dest-apply]').onclick = () => {
+      const values = {venue:kind.value};
+      for (const field of inputs) {
+        if (!field.validity.valid) {
+          alert.textContent = 'กรุณาตรวจช่อง ' + field.parentElement.textContent;
+          field.focus();
+          return;
+        }
+        const k = field.dataset.dest;
+        values[k] = field.valueAsNumber / (rates.has(k) ? 100 : 1);
+      }
+      destinationPins.set(key,values);
+      renderInto(container,context,onUpdate);
+    };
+    panel.querySelector('[data-dest-clear]').onclick = () => {
+      destinationPins.delete(key);
+      renderInto(container,context,onUpdate);
+    };
+    container.append(panel);
+  }
+
   function countPanel(container, context, onUpdate, a) {
     const panel = document.createElement('details');
     panel.innerHTML = `<summary>จำนวนรถหน้าหมุดนี้</summary>
@@ -377,6 +455,8 @@
     }
     return { pin_traffic: pinCounts.get(pinKey(context)), venue_radius_m, hotel_scenario, direct_visits, road_groups, allow_traffic_scenario: true, province: context.province, lat: context.lat, lon: context.lon, year: context.year,
       market: Number(context.year) === 2026 ? { daily_km: number('dailyKm',0,300),
+        ...(!road_groups && destinationPins.has(pinKey(context)) ?
+          {destination:destinationPins.get(pinKey(context))} : {}),
         ...(settings.daytime ? {daytime:{weekday_share:number('inboundShare',0,100)/100,
           bev_share:number('inboundBEV',0,100)/100, charge_probability:number('inboundCharge',0,100)/100}} : {}),
         transit_only:Boolean(road_groups && settings.transitOnly), public_dc_share: number('publicDC',0,100)/100, through_share: number('throughShare',0,100)/100,
@@ -625,6 +705,8 @@
         box.append(table);
         container.append(box);
         detail('วง 10 กม. รวมวง 5 กม. แล้ว · ประชากรและครัวเรือนจัดสรรจาก DOPA ด้วย WorldPop ปี 2568 · DLT รย.1 ต.ค.–พ.ย. 2569');
+        if (primary) destinationPanel(container,context,onUpdate,market,request.market.destination);
+        else if (basis.includes_traffic) detail('ปิดการแยกกลุ่มรถเพื่อทดลองยอดชาร์จจากลูกค้าของสถานที่');
         if (market.daytime_comparison) {
           const d = market.daytime_comparison;
           detail(`ทดลองรถเข้ามาทำงานหรือทำธุระ · 10 กม. · ${d.weekday_trips.toFixed(1)} เที่ยวต่อวันทำงาน (${d.weekdays} วัน/ปี)`);

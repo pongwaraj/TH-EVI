@@ -253,7 +253,21 @@ class DaytimeOptions(BaseModel):
     charge_probability: float = Field(ge=0, le=1)
 
 
+class DestinationOptions(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    venue: Literal["cafe", "restaurant", "leisure", "hotel"]
+    arrivals: float = Field(ge=0, le=1000000)
+    car_share: float = Field(ge=0, le=1)
+    persons_per_car: float = Field(ge=1, le=100)
+    bev_share: float = Field(ge=0, le=1)
+    charge_probability: float = Field(ge=0, le=1)
+    capture: float = Field(ge=0, le=1)
+    overlap: float = Field(ge=0, le=1)
+    dwell_minutes: float = Field(ge=0, le=1440)
+
+
 class MarketOptions(BaseModel):
+    destination: DestinationOptions | None = None
     daytime: DaytimeOptions | None = None
     transit_only: bool = False
     model_config = ConfigDict(extra="forbid")

@@ -22,6 +22,7 @@ const base = process.env.TH_EVI_BASE_URL || 'http://127.0.0.1:8000';
             document.querySelector('[data-sf="daytime"]').click();
           }
           host.dataset.qaMarket = '';
+          host.style.cssText = 'position:fixed;inset:0;z-index:99999;overflow:auto;background:white';
           await THEVISiteForecast.renderInto(host,{lat:19.166897,lon:99.910588,province:'Phayao',year:2026});
           return {headline:host.querySelector('[data-sf-visits]')?.textContent,
             rings:host.querySelector('.sf-market tr')?.innerText,
@@ -56,6 +57,27 @@ const base = process.env.TH_EVI_BASE_URL || 'http://127.0.0.1:8000';
         assert.equal(await page.locator('[data-qa-market] [data-sf-visits]').textContent(),view.headline);
         const expected = split ? row.estimated_charging_visits_per_day : row.market.station_visits;
         assert.ok(Math.abs(Number(view.headline)-expected)<.0051);
+        if (!split) {
+          const host = page.locator('[data-qa-market]');
+          const panel = host.locator('.sf-destination');
+          await panel.locator('summary').click();
+          await panel.locator('[data-dest-apply]').click();
+          assert.match(await panel.locator('[role=alert]').textContent(),/กรุณา/);
+          for (const [key,n] of Object.entries({arrivals:1000,car_share:80,persons_per_car:2,
+            bev_share:5,charge_probability:20,capture:50,overlap:25})) {
+            await panel.locator('[data-dest="'+key+'"]').fill(String(n));
+          }
+          assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+          await panel.locator('[data-dest-apply]').click();
+          await host.locator('[data-dest-result]').filter({hasText:/เพิ่มสุทธิ/}).waitFor({timeout:15000});
+          assert.match(await host.locator('[data-dest-result]').textContent(),/เพิ่มสุทธิ 1.46/);
+          assert.equal(await host.locator('[data-sf-visits]').textContent(),view.headline);
+          assert.equal(await page.evaluate(()=>THEVISiteForecast.payload({
+            lat:19.17,lon:99.91,province:'Phayao',year:2026}).market.destination),undefined);
+          await panel.locator('[data-dest-clear]').click();
+          await host.locator('.sf-destination:not([open])').waitFor();
+          assert.equal(await panel.locator('[data-dest-result]').textContent(),'');
+        }
         console.log(workspace, split ? 'segmented' : 'market', view.headline);
       }
       await page.evaluate(()=>{
