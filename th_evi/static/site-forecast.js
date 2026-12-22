@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
   const storageKey = 'th-evi.site-visit-assumptions.v1';
-  const defaults = { dailyKm: 35, publicDC: 25, throughShare: 50, transfer: 100, areaMode: false, poiOverlap: 100, modelReturn: false, nextStop: 150, returnCapture: 50,
+  const defaults = { transitOnly:false, dailyKm: 35, publicDC: 25, throughShare: 50, transfer: 100, areaMode: false, poiOverlap: 100, modelReturn: false, nextStop: 150, returnCapture: 50,
     dayDwell: 60, overnight: 30, hotel: 50, areaShare: '', accessMode: 'auto', detour: 1, overlap: 100,
     originWeights: '', startSoc: 90, battery: 60, efficiency: 18, holiday: 1.5,
     festival: 3, festivalDates: '01-01,01-02,04-13,04-14,04-15,12-31', carShare: 70, occupancy: 2.5, touristCharge: 20, enabled: true, power: 120, cabinets: 1, bays: 2, hours: 24,
@@ -68,9 +68,10 @@
         <div class="sf-grid">
           ${input('dailyKm','ระยะขับเฉลี่ย (กม./วัน)','number','min="0" max="300"')}
           ${input('publicDC','พลังงานจาก DC สาธารณะ (%)','number','min="0" max="100"')}
-          ${input('throughShare','รถผ่านทางนอกพื้นที่ หลังแยกนักท่องเที่ยว (%)','number','min="0" max="100"')}
+          ${input('throughShare','สัดส่วนดีมานด์ถนนจากนอกพื้นที่ (%)','number','min="0" max="100"')}
           ${input('transfer','น้ำหนักการปรับเทียบ Meta Mall (%)','number','min="0" max="100"')}
         </div>
+        <label class="sf-toggle"><input data-sf="transitOnly" type="checkbox">เมื่อแยกกลุ่มรถ ใช้เฉพาะกลุ่มเดินทางผ่านแทนสัดส่วนข้างต้น</label>
         <div class="sf-detail">จำลองพลังงานรถนั่ง BEV ที่ 18 kWh/100 กม. ประสิทธิภาพ 90% ส่วนที่เหลือชาร์จที่บ้าน ที่ทำงาน หรือ AC ปรับน้ำหนักเป็น 0 เพื่อดูผลก่อนปรับเทียบ</div>
       </details>
       <details><summary>แยกผู้ชาร์จ 5 กลุ่ม</summary>
@@ -298,7 +299,7 @@
     }
     return { pin_traffic: pinCounts.get(pinKey(context)), venue_radius_m, hotel_scenario, direct_visits, road_groups, allow_traffic_scenario: true, province: context.province, lat: context.lat, lon: context.lon, year: context.year,
       market: Number(context.year) === 2026 ? { daily_km: number('dailyKm',0,300),
-        public_dc_share: number('publicDC',0,100)/100, through_share: number('throughShare',0,100)/100,
+        transit_only:Boolean(road_groups && settings.transitOnly), public_dc_share: number('publicDC',0,100)/100, through_share: number('throughShare',0,100)/100,
         transfer: number('transfer',0,100)/100 } : null,
       tourism: {...(settings.splitRoad ? {overnight_share:number('overnight',0,100)/100} : {}),
         area_mode:settings.areaMode,
@@ -544,6 +545,15 @@
         box.append(table);
         container.append(box);
         detail('วง 10 กม. รวมวง 5 กม. แล้ว · ประชากรและครัวเรือนจัดสรรจาก DOPA ด้วย WorldPop ปี 2568 · DLT รย.1 ต.ค.–พ.ย. 2569');
+        if (basis.includes_traffic && far.served) {
+          const served = far.served;
+          const fraction = far.station_fraction == null ? 'ไม่มีดีมานด์' : (100*far.station_fraction).toFixed(1)+'% ของตลาด';
+          detail(`สถานีในแบบจำลอง 10 กม. รับได้ ${far.station_visits.toFixed(2)} ครั้ง/วัน · ${fraction} หลังหักเวลาปิดและข้อจำกัดกำลังให้บริการ`);
+          detail(`แยกยอดเข้าสถานี · คนในพื้นที่ ${served.resident.toFixed(2)} · ผ่านทาง ${served.through.toFixed(2)} · นักท่องเที่ยว ${served.visitor.toFixed(2)} ครั้ง/วัน`);
+          detail(basis.transit_only ? 'รถผ่านใช้กลุ่มเดินทางผ่านหลังหักซ้ำ ไม่รวมกลุ่มเชิงพาณิชย์' :
+            `รถผ่านสมมติ ${(100*basis.through_share).toFixed(1)}% ของดีมานด์ถนนหลังแยกนักท่องเที่ยว`);
+          detail('การปรับเทียบเชียงใหม่เปลี่ยนโอกาสเลือกสถานีของคนในพื้นที่เท่านั้น ยอดตลาดรวมคงเดิม');
+        }
         if (primary) {
           detail(`ตลาด 10 กม. · ในพื้นที่ ${far.resident_visits.toFixed(2)} + ผ่านทางนอกพื้นที่ ${market.through_visits.toFixed(2)} + ท่องเที่ยว ${market.visitor_visits.toFixed(2)} ครั้ง/วัน`);
           detail(`ส่วนแบ่งลูกค้าท้องถิ่นจำลอง ${(100*far.share).toFixed(1)}% ก่อนหักเวลาเปิด · หากไม่ปรับเทียบ ${market.no_transfer.toFixed(2)} ครั้ง/วัน`);

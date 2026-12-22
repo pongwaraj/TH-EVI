@@ -139,6 +139,26 @@ def calibration():
                 multiplier=solve(sum(counts)/len(counts)))
 
 
+def serve_periods(local, through, visitor, capacity, calendar):
+    """Share capacity per calendar cell before averaging across months."""
+    totals = dict(resident=0., through=0., visitor=0.)
+    periods = {}
+    days = sum(d["days"] for d in calendar.values())
+    for key, day in calendar.items():
+        incoming = dict(resident=local, through=through, visitor=visitor*day["factor"])
+        total = sum(incoming.values())
+        fraction = min(1., capacity/total) if total else 0.
+        for k, amount in incoming.items():
+            totals[k] += amount*fraction*day["days"]/days
+        label = key[1] if isinstance(key,tuple) else key
+        group = periods.setdefault(label,dict(days=0, visits=0.))
+        group["days"] += day["days"]
+        group["visits"] += min(capacity,total)*day["days"]
+    for group in periods.values():
+        group["visits"] /= group["days"]
+    return sum(totals.values()), totals, periods
+
+
 def market_preview(result, values, options):
     """Attach an independent market scenario. Do not sum the nested disks."""
     from .traffic_preview import queue, sizing
@@ -155,6 +175,9 @@ def market_preview(result, values, options):
     has_traffic = result["method"] == "traffic_scenario"
     a = result["assumptions"]
     mix = a.get("tourism") or {}
+    segmented = options.get("transit_only", False)
+    if segmented and not a.get("road_groups"):
+        raise ValueError("Transit-only market requires traffic road groups")
     capacity = station.connector_capacity(kwh)/kwh
     for row,case in zip(result["scenarios"], values["scenarios"]):
         appeal = strength*case["relative_access_attractiveness"]
@@ -163,7 +186,8 @@ def market_preview(result, values, options):
         visitor = mix.get("visitor_pool",0.) if has_traffic else 0.
         traffic = max(0.,a["pool"]-visitor) if has_traffic else 0.
         road_share = row.get("choice_share",0.)
-        through = traffic*options["through_share"]
+        through = (a["road_groups"]["transit"]["pool"] if segmented
+                   else traffic*options["through_share"])
         road = (through+visitor)*road_share*operating*factor
         rings = capture(surface, appeal*ref["multiplier"]**options["transfer"])
         raw = capture(surface, appeal)
@@ -177,21 +201,26 @@ def market_preview(result, values, options):
         # Road flow at the pin belongs to both cumulative disks exactly once.
         local = rings[-1]["resident_captured"]
         day_types = row.get("day_types") or {"average":dict(days=365,factor=1.)}
-        periods = {}
-        for name,day in day_types.items():
-            other = (through+visitor*day["factor"])*road_share*operating*factor
-            periods[name] = dict(days=day["days"],visits=min(local+other,capacity))
-        visits = sum(v["days"]*v["visits"] for v in periods.values())/sum(v["days"] for v in periods.values())
+        if mix.get("month_weights"):
+            from .visitor_travel import day_types as calendar_types
+            day_types = calendar_types(values["year"],mix,monthly=True)
+        scale = road_share*operating*factor
+
+        def serve(residents, passing):
+            return serve_periods(residents, passing*scale, visitor*scale, capacity, day_types)
+
         for ring in rings:
-            ring["station_visits"] = sum(
-                min(capacity, ring["resident_captured"] + (through + visitor*d["factor"])*road_share*operating*factor)
-                * d["days"] for d in day_types.values()) / sum(d["days"] for d in day_types.values())
+            visits, served, periods = serve(ring["resident_captured"], through)
+            ring.update(station_visits=visits, served=served,
+                        station_fraction=visits/ring["market_visits"] if ring["market_visits"] else None)
+        # Rings are cumulative. Only the outer disk drives the headline.
+        visits = rings[-1]["station_visits"]
         row["market"] = dict(rings=rings, through_visits=through*factor, visitor_visits=visitor*factor,
                              station_visits=visits, energy=visits*kwh, day_types=periods,
                              resident_captured=local, road_captured=road,
-                             zero_through=min(capacity,local+visitor*road_share*operating*factor),
-                             all_through=min(capacity,local+(traffic+visitor)*road_share*operating*factor),
-                             no_transfer=min(capacity,rings[-1]["raw_captured"]+road),
+                             zero_through=serve(local,0.)[0],
+                             all_through=serve(local,traffic)[0],
+                             no_transfer=serve(rings[-1]["raw_captured"],through)[0],
                              wait_minutes=queue(station,kwh,local+road),
                              minimum_spec=sizing(station,kwh,local+road) if local+road else None)
     result["market_basis"] = dict(calibration=ref, includes_traffic=has_traffic,

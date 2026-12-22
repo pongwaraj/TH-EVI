@@ -247,6 +247,7 @@ class PinTraffic(BaseModel):
 
 
 class MarketOptions(BaseModel):
+    transit_only: bool = False
     model_config = ConfigDict(extra="forbid")
     daily_km: float = Field(35, ge=0, le=300)
     public_dc_share: float = Field(.25, ge=0, le=1)
