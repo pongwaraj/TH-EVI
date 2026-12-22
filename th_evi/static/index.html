@@ -12,7 +12,7 @@
 <script src="/static/map-coordinates.js"></script>
 <link rel="stylesheet" href="/static/site-forecast.css">
 <script src="/static/demand-calibration.js"></script>
-<script src="/static/site-forecast.js?v=phayao-outline-1"></script>
+<script src="/static/site-forecast.js?v=market-balance-1"></script>
 <link rel="stylesheet" href="/static/map-layers.css">
 <script src="/static/map-layers.js"></script>
 <script src="/static/reference-export.js"></script>
@@ -131,7 +131,7 @@ body[data-workspace-mode="planning"] [data-planning-hide="true"] { display: none
   #map-hint { bottom: 20px; }
 }
 </style>
-<script src="/static/heat-cells.js"></script>
+<script src="/static/heat-cells.js?v=market-balance-1"></script>
 </head>
 <body>
 <aside id="panel">
@@ -978,16 +978,8 @@ function pointMetricScore(point, metric = currentHeatmapMetric()) {
   return Number(point?.[field] ?? point?.heat_score ?? 0);
 }
 
-function pointMetricIntensity(point, metric = currentHeatmapMetric()) {
-  const layerIntensity = point?.intensity_layers?.[metric];
-  if (typeof layerIntensity === "number") return layerIntensity;
-  return Number(point?.display_intensity ?? point?.intensity ?? 0);
-}
-
 function pointDisplayIntensity(point, metric = currentHeatmapMetric()) {
-  const layerIntensity = point?.display_intensity_layers?.[metric];
-  if (typeof layerIntensity === "number") return layerIntensity;
-  return pointMetricIntensity(point, metric);
+  return HeatCells.pointMetricIntensity(point, metric);
 }
 
 function clampPanelWidth(width) {
@@ -1512,7 +1504,7 @@ function showAreaDemandPopup(lat, lon, summary) {
     maxHeight: Math.min(440, Math.max(160, map.getSize().y - 110)) }).openPopup();
   const popup = estimateMarker.getPopup();
   THEVISiteForecast.renderInto(popup.getElement().querySelector('[data-site-forecast]'), {
-    lat, lon, province: apiProvinceValue() || 'Chiang Mai', year: num('year')
+    lat, lon, province: apiProvinceValue() || 'Chiang Mai', year: num('year'), screening: summary.screening
   }, () => popup.update());
 }
 
@@ -1600,6 +1592,8 @@ async function quickEstimate(lat, lon, heatPoint = null) {
   if ((THEVISiteForecast.enabled() || !showPointForecast || nearbyHeatPoint?.forecast_available === false) && nearbyHeatPoint) {
     showAreaDemandPopup(lat, lon, {
       metric,
+      screening: heatPointContains(lat, lon, nearbyHeatPoint)
+        ? HeatCells.screening(nearbyHeatPoint, latestHeatmapData, metric) : null,
       area_score: pointMetricScore(nearbyHeatPoint, metric),
       corridor: nearbyHeatPoint.corridor,
       demand_score: nearbyHeatPoint.demand_score,
@@ -2085,20 +2079,7 @@ async function loadHeatMap() {
     );
     if (!resp.ok) throw new Error(await resp.text());
     const data = await resp.json();
-    if (data.metadata?.production_method === "fixed_support_area_v1") {
-      (data.points || []).forEach(point => {
-        point.forecast_available = false;
-        point.score_semantics = data.metadata.score_semantics;
-        point.support_area_km2 ??= data.resolution_km ** 2;
-        point.intensity_layers = {};
-        for (const [layer, field] of Object.entries({demand: "demand_score", competition: "competition_score", net: "net_opportunity_score"})) {
-          point.intensity_layers[layer] = Math.min(1, point[field] / point.support_area_km2 / Math.max(data.metadata.density_max_scores[layer], 1e-12));
-        }
-        point.heat_score = point.net_opportunity_score;
-        point.display_intensity = point.intensity = point.intensity_layers.net;
-        Object.assign(point, data.support_evidence?.[point.support_ids?.[0]] || {});
-      });
-    }
+    HeatCells.prepare(data);
     if (requestId !== activeHeatmapRequestId) return;
     latestHeatmapData = data;
     heatmapLayer.clearLayers();

@@ -122,11 +122,11 @@ def field(lat, lon, radius=3., outside=1., exclude=None, activity=False):
     other = np.full(len(x),float(outside))
     for a,b,_,_,strength in sites:
         other += strength*np.exp(-(km(a,b)/radius)**2)
-    return distance, quantities, sites, np.exp(-(distance/radius)**2)/other
+    return distance, quantities, sites, np.exp(-(distance/radius)**2)/other, outside/other
 
 
-def capture(surface, appeal):
-    distance, quantities, sites, odds = surface
+def capture(surface, appeal, *, allocation=False):
+    distance, quantities, sites, odds, outside_fraction = surface
     candidate = appeal*odds
     probability = candidate/(candidate+1)
     rings=[]
@@ -134,9 +134,14 @@ def capture(surface, appeal):
         mask=distance<=limit
         people, homes, cars = quantities[mask].sum(axis=0)
         reach = float(np.dot(quantities[mask,2],probability[mask]))
+        # Among residents who do not select this station, split the remaining
+        # probability using the same rival and outside weights as field().
         rings.append(dict(radius=limit,population=round(people),households=round(homes),
                           bev=float(cars), rivals=sum(int(s[3]<=limit) for s in sites),
                           effective_bev=reach, share=reach/float(cars) if cars else 0.))
+        if allocation:
+            rival = float(np.dot(quantities[mask,2], (1-probability[mask])*(1-outside_fraction[mask])))
+            rings[-1]["rival_share"] = rival/float(cars) if cars else 0.
     return rings
 
 
@@ -247,6 +252,17 @@ def destination_trial(config, station, kwh, factor, local, road, visitor, capaci
                 extra_visits=extra, extra_kwh=extra*kwh, validated=False)
 
 
+def market_allocation(ring, road_pool, road_share, pressure, outside, operating):
+    """Allocate choice before service losses. Rival choices are not observed sales."""
+    home = ring["resident_visits"]
+    selected = home*ring["share"] + road_pool*road_share
+    rivals = home*ring["rival_share"] + road_pool*(1-road_share)*pressure/(pressure+outside)
+    return dict(rivals=rivals, outside=max(0., ring["market_visits"]-selected-rivals),
+                selected=selected, unavailable=selected*(1-operating),
+                capacity_loss=max(0., selected*operating-ring["station_visits"]),
+                served=ring["station_visits"])
+
+
 def market_preview(result, values, options, tourism):
     """Attach an independent market scenario. Do not sum the nested disks."""
     from .traffic_preview import queue, sizing
@@ -294,7 +310,7 @@ def market_preview(result, values, options, tourism):
         through = (a["road_groups"]["transit"]["pool"] if segmented
                    else traffic*options["through_share"])
         road = (through+visitor)*road_share*operating*factor
-        rings = capture(surface, appeal*ref["multiplier"]**options["transfer"])
+        rings = capture(surface, appeal*ref["multiplier"]**options["transfer"], allocation=has_traffic)
         raw = capture(surface, appeal)
         for ring,baseline in zip(rings,raw):
             home = ring["bev"]*per_car/kwh*factor
@@ -328,6 +344,10 @@ def market_preview(result, values, options, tourism):
                              no_transfer=serve(rings[-1]["raw_captured"],through)[0],
                              wait_minutes=queue(station,kwh,local+road),
                              minimum_spec=sizing(station,kwh,local+road) if local+road else None)
+        if has_traffic:
+            row["market"]["allocation"] = market_allocation(
+                rings[-1], (through+visitor)*factor, road_share, a["competition"],
+                values["outside_option_weight"], operating)
         if compare:
             sensitivity = []
             for weight in (0., .5, 1.):

@@ -67,10 +67,14 @@ window.HeatCells = (() => {
   }
 
   function pointMetricIntensity(point, metric) {
-    if (metric === "net") {
-      return Number(point.display_intensity ?? point.intensity_layers?.net ?? point.intensity ?? 0);
-    }
-    return Number(point.intensity_layers?.demand ?? point.display_intensity ?? point.intensity ?? 0);
+    return Number(point.display_intensity_layers?.[metric] ?? point.intensity_layers?.[metric]
+      ?? point.display_intensity ?? point.intensity ?? 0);
+  }
+
+  function screening(point, data, metric) {
+    const value = pointMetricIntensity(point,metric);
+    if (!Number.isFinite(value) || value < minimum(data,point)) return null;
+    return {metric, intensity:Math.min(1,value), resolution:Number(data.resolution_km)};
   }
 
   function prepare(data) {
@@ -133,5 +137,5 @@ window.HeatCells = (() => {
       + '<br>ตัวเลขจากจุดนับบนเส้นทาง ยังไม่ใช่ยอดรถเข้าจุดพัก</div>';
   }
 
-  return {corridorInfo, prepare, style, minimum, lowBand, describeScale, layer, contains};
+  return {pointMetricIntensity, screening, corridorInfo, prepare, style, minimum, lowBand, describeScale, layer, contains};
 })();

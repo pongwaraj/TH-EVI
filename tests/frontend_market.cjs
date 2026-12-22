@@ -23,7 +23,12 @@ const base = process.env.TH_EVI_BASE_URL || 'http://127.0.0.1:8000';
           }
           host.dataset.qaMarket = '';
           host.style.cssText = 'position:fixed;inset:0;z-index:99999;overflow:auto;background:white';
-          await THEVISiteForecast.renderInto(host,{lat:19.166897,lon:99.910588,province:'Phayao',year:2026});
+          const point = {display_intensity:.2,intensity_layers:{net:.96,demand:.77}};
+          const data = {province:'Phayao',resolution_km:.5,lat_step_deg:.01,lon_step_deg:.01};
+          const screening = HeatCells.screening(point,data,'net');
+          if (screening.intensity !== .96 || HeatCells.screening(point,data,'demand').intensity !== .77 ||
+              HeatCells.screening({intensity:.05},data,'net') !== null) throw Error('Layer mismatch');
+          await THEVISiteForecast.renderInto(host,{screening,lat:19.166897,lon:99.910588,province:'Phayao',year:2026});
           return {headline:host.querySelector('[data-sf-visits]')?.textContent,
             rings:host.querySelector('.sf-market tr')?.innerText,
             segments:!!host.querySelector('.sf-segments'), state:host.dataset.estimateStatus};
@@ -34,6 +39,10 @@ const base = process.env.TH_EVI_BASE_URL || 'http://127.0.0.1:8000';
         assert.equal(view.state, 'ready');
         assert.match(view.rings,/5 กม.*10 กม/);
         assert.equal(view.segments,split);
+        const balance = page.locator('[data-qa-market] .sf-balance');
+        assert.match(await balance.innerText(),/โอกาสหลังหักการแข่งขัน.*96.0%/);
+        assert.equal((await balance.innerText()).includes('เลือกสถานีเดิม'),!split);
+        assert.ok(await balance.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
         assert.equal(Boolean(row.market.daytime_comparison),split);
         assert.equal((await page.locator("[data-qa-market]").innerText()).includes('เที่ยวต่อวันทำงาน'),split);
         assert.equal(api.request().postDataJSON().market.transit_only,split);
@@ -84,6 +93,14 @@ const base = process.env.TH_EVI_BASE_URL || 'http://127.0.0.1:8000';
           await panel.locator('[data-dest-clear]').click();
           await host.locator('.sf-destination:not([open])').waitFor();
           assert.equal(await panel.locator('[data-dest-result]').textContent(),'');
+          await change('transfer','0');
+          await change('publicDC','0');
+          await change('throughShare','0');
+          await host.locator('.sf-balance').filter({hasText:'ต่ำกว่า 1 ครั้ง/วัน'}).waitFor({timeout:15000});
+          await change('transfer','100');
+          await change('publicDC','25');
+          await change('throughShare','50');
+          await host.locator('[data-sf-visits]').waitFor();
         }
         console.log(workspace, split ? 'segmented' : 'market', view.headline);
       }

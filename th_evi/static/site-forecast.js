@@ -292,6 +292,42 @@
 
   const destinationPins = new Map();
 
+  function explainMarket(container, context, result, market, primary) {
+    const screen = context.screening;
+    const box = document.createElement('div');
+    box.className = 'sf-balance';
+    const line = (text, strong=false) => {
+      const el = document.createElement(strong ? 'strong' : 'div');
+      el.textContent = text;
+      box.append(el);
+    };
+    if (screen) {
+      const layer = screen.metric === 'net' ? 'โอกาสหลังหักการแข่งขัน' : 'ความต้องการในพื้นที่';
+      const size = screen.resolution > 0 ? ' · ช่อง '+screen.resolution+' กม.' : '';
+      line(`${layer}${size} · ความเข้ม ${(100*screen.intensity).toFixed(1)}%`,true);
+      line('เปอร์เซ็นต์ใช้เทียบคะแนนพื้นที่ในแผนที่นี้เท่านั้น ยอดของสถานีขึ้นกับจำนวนครั้งชาร์จในตลาดและโอกาสที่ลูกค้าจะเลือกหมุดนี้');
+    }
+    if (primary && market.allocation) {
+      const a = market.allocation;
+      const total = market.rings[1].market_visits;
+      const fmt = n => n > 1e-8 && n < .005 ? '<0.01' : n.toFixed(2);
+      const pct = total > 0 ? ' ('+(100*a.served/total).toFixed(1)+'% ของตลาด)' : '';
+      line(`ตลาด 10 กม. · ${fmt(total)} ครั้ง/วัน`,true);
+      line(`คาดว่าเลือกสถานีเดิม ${fmt(a.rivals)} · ทางเลือกอื่น ${fmt(a.outside)} · เลือกหมุดนี้ ${fmt(a.selected)}`);
+      line(`หักช่วงปิดหรือไม่พร้อม ${fmt(a.unavailable)} · เกินกำลังให้บริการ ${fmt(a.capacity_loss)}`);
+      line(`รับได้สุทธิ ${fmt(a.served)} ครั้ง/วัน${pct}`,true);
+      if (screen?.intensity >= .75 && a.served < 1) {
+        line('คะแนนพื้นที่สูง แต่สถานีรับได้เฉลี่ยต่ำกว่า 1 ครั้ง/วัน ตรวจยอดตลาด ส่วนแบ่ง และเวลาเปิดก่อนประเมินการลงทุน');
+      }
+      const source = {pin_input:'ผู้ใช้กรอกยอดรถผ่าน',road_proxy:'ใช้จุดนับบนถนนแทนหน้าสถานี',
+        default:'ใช้ค่ารถผ่านตั้งต้นตามประเภททำเล'}[result.evidence?.traffic_basis];
+      line('ความเชื่อมั่นจำกัด · '+(source ? source+' · ' : '')+'ยังไม่มีการยืนยันยอดชาร์จรายหมุด ส่วนแบ่งสถานีเดิมเป็นค่าจำลองก่อนตรวจความจุของแต่ละแห่ง');
+    } else if (market?.allocation) {
+      line('ยอดหลักมาจากการแยกกลุ่มรถ ตารางตลาด 10 กม. เป็นอีกกรณีหนึ่ง');
+    }
+    if (box.childElementCount) container.append(box);
+  }
+
   function validationPanel(container, basis, market) {
     const panel = document.createElement('details');
     panel.className = 'sf-market sf-detail';
@@ -712,12 +748,13 @@
       const visits = primary ? market.station_visits : row.estimated_charging_visits_per_day;
       const energy = primary ? market.energy : row.site_served_connector_kwh_per_day;
       container.innerHTML = '<div>จำนวนครั้งชาร์จโดยประมาณ</div><div class="sf-number"><strong data-sf-visits></strong><span>ครั้ง/วัน</span></div><div class="sf-detail" data-sf-spec></div><div class="sf-detail" data-sf-energy></div><div class="sf-detail sf-warning" data-sf-limit></div><div class="sf-detail">ยังไม่ยืนยันความแม่นยำรายทำเล รถคันเดิมที่กลับมาชาร์จจะนับอีกครั้ง</div>';
-      container.querySelector('[data-sf-visits]').textContent = visits > 0 && visits < 0.05
-        ? '< 0.1' : visits.toLocaleString('th-TH', {maximumFractionDigits: (primary || result.assumptions.tourism) && result.method === 'traffic_scenario' ? 2 : 1});
+      container.querySelector('[data-sf-visits]').textContent = visits > 0 && visits < (primary ? .005 : .05)
+        ? (primary ? '<0.01' : '< 0.1') : visits.toLocaleString('th-TH', {maximumFractionDigits: (primary || result.assumptions.tourism) && result.method === 'traffic_scenario' ? 2 : 1});
       container.querySelector('[data-sf-spec]').textContent = `${request.station.max_kw_per_gun} kW × ${settings.cabinets} ตู้ | ${request.station.guns} ช่องจอด | ${request.station.operating_hours} ชม./วัน`;
       if (request.station.operating_hours < 24) container.querySelector('[data-sf-spec]').textContent += ` | สมมติลูกค้าอยู่ในเวลาเปิด ${Math.round(request.station.demand_in_open_hours_share * 100)}%`;
       container.querySelector('[data-sf-energy]').textContent = `${energy.toLocaleString('th-TH', {maximumFractionDigits: 1})} kWh/วัน | เฉลี่ย ${result.assumptions.average_session_kwh} kWh/ครั้ง`;
       container.querySelector('[data-sf-limit]').textContent = row.capacity_limited ? 'จำนวนที่ให้บริการถูกจำกัดด้วยกำลังไฟและช่องจอด' : 'อ้างอิงการใช้งานสถานีจริงและแบบจำลองส่วนแบ่งลูกค้า';
+      explainMarket(container,context,result,market,primary);
       const detail = text => {
         const line = document.createElement('div');
         line.className = 'sf-detail';

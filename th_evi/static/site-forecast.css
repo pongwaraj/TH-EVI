@@ -47,3 +47,6 @@
 .sf-destination [data-dest-apply] { background: #153c77; color: white; }
 .sf-destination [data-dest-result]:not(:empty) { white-space: pre-line; padding: 8px; background: #edf5fa; color: #12395b; }
 .sf-destination [role=alert] { color: #8b421b; }
+.site-forecast-result .sf-balance { margin: 8px 0; border-left: 3px solid #167568; background: #eef7f5; padding: 8px 10px; line-height: 1.55; color: #254658; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.sf-balance strong { display: block; color: #074d48; }
+.sf-balance strong:not(:first-child) { margin-top: 5px; }

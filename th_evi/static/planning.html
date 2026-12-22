@@ -8,13 +8,13 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <link rel="stylesheet" href="/static/map-coordinates.css">
 <script src="/static/place-search.js"></script>
-<script src="/static/heat-cells.js"></script>
+<script src="/static/heat-cells.js?v=market-balance-1"></script>
 <script src="/static/traffic.js"></script>
 <script src="/static/heat-coverage.js"></script>
 <script src="/static/map-coordinates.js?v=64"></script>
 <link rel="stylesheet" href="/static/site-forecast.css">
 <script src="/static/demand-calibration.js"></script>
-<script src="/static/site-forecast.js?v=phayao-outline-1"></script>
+<script src="/static/site-forecast.js?v=market-balance-1"></script>
 <link rel="stylesheet" href="/static/map-layers.css">
 <script src="/static/map-layers.js?v=64"></script>
 <script src="/static/reference-export.js"></script>
@@ -341,7 +341,7 @@ details > summary {cursor:pointer;font-weight:600;padding:8px 0;font-size:14px}
       <button class="btn btn-ghost" id="reset-btn" type="button">รีเซ็ตมุมมอง</button>
     </div>
     </details>
-    <p id="score-guide" class="note">สีเข้มแสดงความต้องการสูงกว่าในแผนที่นี้ ใช้เปรียบเทียบภายในจังหวัดเดียวกันที่ความละเอียดเดียวกัน</p>
+    <p id="score-guide" class="note">สีเข้มแสดงคะแนนสูงในชั้นข้อมูลที่เลือก เทียบในแผนที่เดียวกันเท่านั้น</p>
     <div id="status" class="status">พร้อมใช้งาน</div>
   </section>
 
@@ -365,11 +365,11 @@ details > summary {cursor:pointer;font-weight:600;padding:8px 0;font-size:14px}
       <p>เลือกจังหวัดแล้วค้นหาสถานที่หรือคลิกพื้นที่สีเพื่อดูข้อมูลและสร้างรายงาน</p>
       <div id="province-scale" hidden style="font-size:12px;color:#125578;background:#e9f6ff;padding:6px 9px;border-radius:6px"></div>
       <div class="legend">
-        <div class="legend-row"><span class="legend-swatch" style="background:#fff3bf"></span> Low</div>
-        <div class="legend-row"><span class="legend-swatch" style="background:#ffd166"></span> Watchlist</div>
-        <div class="legend-row"><span class="legend-swatch" style="background:#f8961e"></span> Good</div>
-        <div class="legend-row"><span class="legend-swatch" style="background:#ef476f"></span> Strong</div>
-        <div class="legend-row"><span class="legend-swatch" style="background:#7b2cbf"></span> Priority</div>
+        <div class="legend-row"><span class="legend-swatch" style="background:#fff3bf"></span> 30–45%</div>
+        <div class="legend-row"><span class="legend-swatch" style="background:#ffd166"></span> 45–60%</div>
+        <div class="legend-row"><span class="legend-swatch" style="background:#f8961e"></span> 60–75%</div>
+        <div class="legend-row"><span class="legend-swatch" style="background:#ef476f"></span> 75–90%</div>
+        <div class="legend-row"><span class="legend-swatch" style="background:#7b2cbf"></span> 90–100%</div>
       </div></details>
     </div>
   </section>
@@ -1210,7 +1210,8 @@ function drawDistrictSummaries(data) {
 }
 
 function attachCell(point, data) {
-  const cell = HeatCells.style(point, data, currentMetric());
+  const metric = currentMetric();
+  const cell = HeatCells.style(point, data, metric);
   if (!cell) return;
   const {fillColor, fillOpacity, fragments} = cell;
   fragments.forEach(bounds => {
@@ -1244,7 +1245,8 @@ function attachCell(point, data) {
         }).catch(() => {note.textContent="ไม่สามารถโหลดข้อมูลสายทางได้";});
     }
     THEVISiteForecast.renderInto(popup.getElement().querySelector('[data-site-forecast]'), {
-      lat: selected.lat, lon: selected.lon, province: data.province, year: Number(data.year)
+      lat: selected.lat, lon: selected.lon, province: data.province, year: Number(data.year),
+      screening: HeatCells.screening(point, data, metric)
     }, () => popup.update());
   });
   });
@@ -1291,7 +1293,7 @@ async function loadHeatmap() {
     HeatCells.describeScale(data);
     showTraffic(Boolean(data.metadata?.traffic));
     latestHeatmapData = data;
-    $("score-guide").textContent = "สีใช้เปรียบเทียบพื้นที่ในแผนที่เดียวกัน คลิกพิกัดเพื่อดูรถเข้าชาร์จต่อวันตามขนาดสถานี DC";
+    $("score-guide").textContent = `สีแสดง${metric === "net" ? "โอกาสหลังหักการแข่งขัน" : "ความต้องการในพื้นที่"}เทียบในแผนที่เดียวกัน คลิกเพื่อดูจำนวนครั้งชาร์จที่สถานี DC`;
     showPhayaoRoads(data.province, requestId).catch(console.warn);
     (data.points || []).forEach(point => attachCell(point, data));
     if (!heatmapLayer.getLayers().length) throw new Error("ไม่มีพื้นที่สีสำหรับตัวเลือกนี้ กรุณาลองเปลี่ยนมุมมองหรือความละเอียด");
