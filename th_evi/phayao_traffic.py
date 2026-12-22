@@ -43,3 +43,42 @@ def match_counter(lat, lon):
                 if distance < best:
                     nearest, best = row, distance
     return nearest
+
+
+@lru_cache(maxsize=1)
+def passenger_counts():
+    """Join only unique province, route, chainage and all-vehicle total matches."""
+    import csv
+    path = Path(__file__).resolve().parents[1] / "data" / "aadt_2568.csv"
+    counts = {}
+    with path.open(encoding="utf-8-sig") as stream:
+        for row in csv.reader(stream):
+            if len(row) < 20 or row[19].strip() != "พะเยา":
+                continue
+            key = row[0].strip(), row[3].strip(), int(row[14])
+            cars = int(row[4]) + int(row[5])
+            counts[key] = cars if key not in counts and 0 < cars <= key[2] else None
+    return counts
+
+
+def road_context(lat, lon, proxy=None):
+    """Return a matched frontage or the nearest usable counter as context only."""
+    from .competition import distance_km
+    from .phayao_destination import shoreline
+    from shapely.geometry import Point
+
+    matched = proxy or match_counter(lat, lon)
+    counts = passenger_counts()
+    references = []
+    for row in counters():
+        cars = counts.get((row["route"], row["km"], row["aadt"]))
+        if not row["apply"] or not cars:
+            continue
+        km = distance_km(lat,lon,row["lat"],row["lon"])
+        references.append(dict(route=row["route"], km=row["km"], distance_km=km,
+                               passenger_aadt=cars, total_aadt=row["aadt"],
+                               matched=row == matched))
+    reference = min(references, key=lambda r: (not r["matched"],r["distance_km"]), default=None)
+    shore_m = round(shoreline().distance(Point(lon*105200,lat*110700)))
+    return dict(counter=reference, shore_m=shore_m,
+                link="section" if proxy else "road" if reference and reference["matched"] else "unmatched")

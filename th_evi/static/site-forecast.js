@@ -319,7 +319,7 @@
       if (screen?.intensity >= .75 && a.served < 1) {
         line('คะแนนพื้นที่สูง แต่สถานีรับได้เฉลี่ยต่ำกว่า 1 ครั้ง/วัน ตรวจยอดตลาด ส่วนแบ่ง และเวลาเปิดก่อนประเมินการลงทุน');
       }
-      const source = {pin_input:'ผู้ใช้กรอกยอดรถผ่าน',road_proxy:'ใช้จุดนับบนถนนแทนหน้าสถานี',
+      const source = {window_estimate:'ประมาณจากยอดนับบางช่วงของวัน',pin_input:'ผู้ใช้กรอกยอดรถผ่าน',road_proxy:'ใช้จุดนับบนถนนแทนหน้าสถานี',
         default:'ใช้ค่ารถผ่านตั้งต้นตามประเภททำเล'}[result.evidence?.traffic_basis];
       line('ความเชื่อมั่นจำกัด · '+(source ? source+' · ' : '')+'ยังไม่มีการยืนยันยอดชาร์จรายหมุด ส่วนแบ่งสถานีเดิมเป็นค่าจำลองก่อนตรวจความจุของแต่ละแห่ง');
     } else if (market?.allocation) {
@@ -443,24 +443,75 @@
     container.append(panel);
   }
 
+  function roadDetails(detail, a) {
+    const road = a.phayao_road;
+    if (!road) return;
+    const c = road.counter;
+    const zone = {city_center:'ใจกลางเมือง',destination:'แหล่งปลายทาง',suburban:'ชานเมือง',
+      highway:'แบบจำลองแนวถนนสายหลัก'}[road.location_type] || 'พื้นที่ทั่วไป';
+    const tourism = a.tourism?.tier === 'landmark' || a.tourism?.matched_sites?.some(s=>s.tier === 'landmark');
+    detail(`บริบทหมุด · ${zone}${tourism ? ' · อยู่ในเขตท่องเที่ยวกว๊านพะเยาตามแบบจำลอง' : ''} · ระยะตรงถึงขอบกว๊าน ${(road.shore_m/1000).toFixed(2)} กม.`);
+    if (road.link === 'unmatched' && road.location_type === 'highway') {
+      detail('จุดกิจกรรมในช่องแผนที่อาจทำให้ระบบจัดเป็นถนนสายหลัก ยังยืนยันไม่ได้ว่าหมุดติดทางหลวง');
+    }
+    if (c) {
+      const label = !c.matched ? 'จุดนับใกล้สุดที่ผ่านเกณฑ์ข้อมูล ไม่ได้นำยอดมาใช้' :
+        road.link === 'section' ? 'อ้างอิงตอนทางเดียวกัน' : 'ตรงแนวถนนใกล้จุดนับ';
+      detail(`${label} · ทล.${c.route} กม.${c.km} ห่างประมาณ ${c.distance_km.toFixed(2)} กม. (ตำแหน่งประมาณ)`);
+      detail(`กรมทางหลวง 2568 · รถยนต์นั่งสองทิศทาง ${c.passenger_aadt.toLocaleString('th-TH')} จากรถรวม ${c.total_aadt.toLocaleString('th-TH')} คัน/วัน`);
+    }
+    if (a.source === 'location_type_default') detail('ยังไม่มีจุดนับตรงแนวถนนของหมุดนี้ ใช้ยอดนับหน้าสถานีแทนค่าตั้งต้นได้ด้านล่าง');
+    if (a.original_traffic) detail(`ฐานก่อนกรอก ${a.original_traffic.flow.toLocaleString('th-TH')} คัน/วัน · ใช้ยอดที่กรอกแทนแล้ว`);
+  }
+
   function countPanel(container, context, onUpdate, a) {
     const panel = document.createElement('details');
+    panel.className = 'sf-counts';
+    panel.open = Boolean(a.pin_traffic);
     panel.innerHTML = `<summary>จำนวนรถหน้าหมุดนี้</summary>
-      <div class="sf-detail">กรอกยอดรถยนต์นั่งรวมตลอดช่วงเดียวกัน นับเต็ม 24 ชั่วโมงต่อวัน ใช้เฉพาะพิกัดและปีนี้จนกว่าจะโหลดหน้าใหม่ ระบบใช้แทนปริมาณรถและสัดส่วนเข้าถึงเดิม</div>
-      <div class="sf-grid">
-      <label>จำนวนวันเต็ม<input type="number" min="1" max="366" data-count="full_days"></label>
-      <label>รถทั้งสองทิศรวม (คัน)<input type="number" min="1" max="1000000000" data-count="total"></label>
+      <p>นับรถยนต์นั่งทั้งสองทิศทางและรถที่เข้าถึงสถานีได้ในช่วงเดียวกัน ใช้แทนยอดเดิมเฉพาะหมุดและปีนี้จนกว่าจะโหลดหน้าใหม่</p>
+      <label>วิธีนับ<select data-count-mode><option value="full">นับเต็มวัน</option><option value="window">ทดลองจากช่วงหนึ่งในวันเดียว</option></select></label>
+      <label data-full>จำนวนวันเต็ม (24 ชม.)<input type="number" min="1" max="366" data-count="full_days"></label>
+      <div data-window hidden>
+        <label>ช่วงที่นับคิดเป็นกี่ % ของรถทั้งวัน<input type="number" min="0" max="100" step="any" data-count="window_share"></label>
+        <p>ใช้สัดส่วนจากข้อมูลรายชั่วโมงบนถนนเดียวกันและวันประเภทเดียวกัน เช่น นับได้ 600 คันในช่วงที่มีรถ 10% ของวัน จะประมาณได้ 6,000 คัน/วัน หากไม่ทราบสัดส่วนให้ใช้ยอดเต็มวัน</p>
+      </div>
+      <div class="sf-inputs">
+      <label>รถสองทิศรวม (คัน)<input type="number" min="1" max="1000000000" data-count="total"></label>
       <label>ในจำนวนนี้เข้าถึงได้ (คัน)<input type="number" min="0" max="1000000000" data-count="accessible"></label>
       </div><button type="button" data-apply>ใช้ยอดนี้</button>
       <button type="button" data-clear>คืนค่าเดิม</button><div role="alert"></div>`;
     const key = pinKey(context);
+    const mode = panel.querySelector('[data-count-mode]');
     const inputs = [...panel.querySelectorAll('[data-count]')];
-    for (const input of inputs) input.value = a.pin_traffic?.[input.dataset.count] ?? '';
+    const alert = panel.querySelector('[role=alert]');
+    mode.value = a.pin_traffic?.window_share ? 'window' : 'full';
+    mode.onchange = () => {
+      panel.querySelector('[data-full]').hidden = mode.value !== 'full';
+      panel.querySelector('[data-window]').hidden = mode.value !== 'window';
+      for (const input of inputs) input.value = '';
+      alert.textContent = '';
+    };
+    mode.onchange();
+    for (const input of inputs) {
+      const k = input.dataset.count;
+      const value = a.pin_traffic?.[k];
+      if (value != null) input.value = k === 'window_share' ? value*100 : value;
+    }
     panel.querySelector('[data-apply]').onclick = () => {
-      const v = Object.fromEntries(inputs.map(i=>[i.dataset.count,i.valueAsNumber]));
-      if (inputs.some(i=>!Number.isInteger(i.valueAsNumber) || !i.validity.valid) || v.accessible>v.total) {
-        panel.querySelector('[role=alert]').textContent='กรอกจำนวนเต็มทุกช่อง รถที่เข้าถึงได้ต้องไม่เกินยอดรวม';
+      const sample = mode.value === 'window';
+      const enabled = inputs.filter(i=>i.dataset.count !== (sample ? 'full_days' : 'window_share'));
+      const v = Object.fromEntries(enabled.map(i=>[i.dataset.count,i.valueAsNumber]));
+      if (enabled.some(i=>!Number.isFinite(i.valueAsNumber) || !i.validity.valid) || v.accessible>v.total) {
+        alert.textContent='ตรวจจำนวนรถและกรอกทุกช่อง รถที่เข้าถึงได้ต้องไม่เกินยอดรวม';
         return;
+      }
+      if (sample) {
+        v.window_share /= 100;
+        if (!(v.window_share > 0) || v.total/v.window_share > 1e9) {
+          alert.textContent='ตรวจสัดส่วนรถ ต้องมากกว่า 0% และยอดประมาณต้องไม่เกิน 1,000 ล้านคัน/วัน';
+          return;
+        }
       }
       pinCounts.set(key,v);
       renderInto(container,context,onUpdate);
@@ -831,6 +882,7 @@
       if (result.method === 'traffic_scenario') {
         const a = result.assumptions;
         const source = a.source === 'user_pin_counts' ? 'ยอดที่กรอก '+a.pin_traffic.full_days+' วัน เฉลี่ย'
+          : a.source === 'user_window_estimate' ? 'ประมาณจากยอดช่วงที่นับ '+(100*a.pin_traffic.window_share).toFixed(2)+'% ของวัน'
           : a.source === 'doh_2568_passenger_1301' ? 'รถยนต์นั่ง ทล.1 กม.836+967 ปี 2568'
           : a.source === 'location_type_default' ? 'ค่าจราจรสมมติตามประเภทพื้นที่' : 'จราจรอ้างอิงของแนวถนน';
         if (primary) detail(`โมเดลจราจรสำหรับเปรียบเทียบ · ${row.estimated_charging_visits_per_day.toFixed(2)} ครั้ง/วัน · ช่วงความไวด้านล่างใช้ฐานจราจร`);
@@ -842,7 +894,7 @@
             detail('คำนวณจากฐานจราจรแยกจากตลาด 10 กม. ห้ามบวกยอด ยังไม่ยืนยันด้วยยอดจริงพะเยา');
           }
           const band = e.volume_sensitivity[0];
-          const basis = {default:'ค่าเริ่มต้นตามทำเล', road_proxy:'ข้อมูลถนนใช้แทนหน้าสถานี', pin_input:'ผู้ใช้กรอกเฉพาะหมุด ยังไม่ตรวจสอบ'}[e.traffic_basis];
+          const basis = {window_estimate:'ขยายยอดนับจากบางช่วงตามสัดส่วนที่กรอก',default:'ค่าเริ่มต้นตามทำเล', road_proxy:'ข้อมูลถนนใช้แทนหน้าสถานี', pin_input:'ผู้ใช้กรอกเฉพาะหมุด ยังไม่ตรวจสอบ'}[e.traffic_basis];
           detail(`รถผ่าน −25% / ฐาน / +25% → ${[band.low,band.base,band.high].map(x=>x.toFixed(2)).join(' / ')} ครั้งต่อวัน`);
           detail('ช่วงนี้ทดสอบปริมาณรถเท่านั้น ไม่ใช่ช่วงความเชื่อมั่นทางสถิติ');
           const direction = {pin_input:'จากยอดที่กรอก',assumed_half:'สมมติครึ่งหนึ่ง',directional_proxy:'ข้อมูลถนนทิศทางเดียว'}[e.direction_basis];
@@ -853,6 +905,7 @@
           if (row.capacity_limited) detail('กำลังไฟหรือจำนวนช่องจอดจำกัดยอดชาร์จ');
         }
         detail(`${source} ${a.flow.toLocaleString('th-TH')} คัน/วัน · เข้าถึงได้ ${(a.direction*100).toFixed(1)}%`);
+        roadDetails(detail,a);
         countPanel(container,context,onUpdate,a);
         detail(`สัดส่วนรถไฟฟ้าในแบบจำลอง ${(a.fleet_share*100).toFixed(2)}% · โอกาสชาร์จ ${(a.probability*100).toFixed(1)}%`);
         detail(`ต้องการชาร์จ ${a.pool.toFixed(1)} ครั้ง/วัน · ส่วนแบ่งจำลอง ${(row.choice_share*100).toFixed(1)}% ก่อนหักเวลาปิดและความพร้อม`);

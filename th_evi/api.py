@@ -246,6 +246,14 @@ class PinTraffic(BaseModel):
     accessible: int = Field(strict=True, ge=0, le=10**9)
 
 
+class TrafficWindow(BaseModel):
+    """One partial day, with an independently estimated share of daily traffic."""
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    total: int = Field(strict=True, ge=1, le=10**9)
+    accessible: int = Field(strict=True, ge=0, le=10**9)
+    window_share: float = Field(gt=0, le=1)
+
+
 class DaytimeOptions(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     weekday_share: float = Field(ge=0, le=1)
@@ -279,7 +287,7 @@ class MarketOptions(BaseModel):
 
 class SiteDemandPreviewRequest(BaseModel):
     market: MarketOptions | None = None
-    pin_traffic: PinTraffic | None = None
+    pin_traffic: PinTraffic | TrafficWindow | None = None
     venue_radius_m: int | None = Field(None, ge=50, le=1000, strict=True)
     hotel_scenario: HotelScenario | None = None
     direct_visits: DirectVisits | None = None

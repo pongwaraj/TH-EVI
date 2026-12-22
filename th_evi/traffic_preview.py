@@ -6,7 +6,7 @@ from .rival_routes import route_pressure
 from .site_fleet import site_fleet
 from .competition import dc_competition_pressure
 from .location import LocationDemandModel
-from .phayao_traffic import coop_proxy
+from .phayao_traffic import coop_proxy, road_context
 
 
 def queue(station, kwh, arrivals):
@@ -49,10 +49,12 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
     if not 1 <= kwh <= 200:
         raise ValueError("Invalid energy")
     # A fixed reference grid for road context only. No heat score enters visits.
-    proxy = province.lower() in {"phayao", "พะเยา"} and coop_proxy(lat, lon)
-    if proxy:
-        # DOH 2568 section 1301 at 836+967, passenger categories 1 and 2.
-        flow, kind, source = 15385, "suburban", "doh_2568_passenger_1301"
+    phayao = province.lower() in {"phayao", "พะเยา"}
+    proxy = coop_proxy(lat, lon) if phayao else None
+    context = road_context(lat, lon, proxy) if phayao else None
+    counter = context["counter"] if context else None
+    if proxy and counter and counter["matched"]:
+        flow, kind, source = counter["passenger_aadt"], "suburban", "doh_2568_passenger_1301"
     else:
         grid = generate_province_heatmap(province, year, "base", .5, "urban")
         cell = next((p for p in grid["points"]
@@ -61,17 +63,27 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
         if not cell or not cell.get("aadt_used"):
             raise ValueError("Outside traffic support")
         flow, kind, source = cell["aadt_used"], cell["location_type"], cell["aadt_source"]
-        if source.startswith("doh_2568_section_proxy"):
-            # A nearby side street must not inherit the cooperative's flow.
-            flow, source = LocationDemandModel(province)._aadt_with_source(lat, lon, kind)
+        if phayao:
+            # The grid uses all vehicles and its centre may be on another road.
+            if counter and counter["matched"]:
+                flow = counter["passenger_aadt"]
+                source = f"doh_2568_passenger:{counter['route']}:{counter['km']}"
+            else:
+                flow, source = LocationDemandModel._fallback_aadt(kind), "location_type_default"
     direction = 1 if source.startswith("doh_passenger_direction") else .5
     if pin_traffic is not None:
         original = dict(flow=flow, direction=direction, source=source)
         if pin_traffic["accessible"] > pin_traffic["total"]:
             raise ValueError("Accessible count exceeds total traffic")
-        flow = pin_traffic["total"] / pin_traffic["full_days"]
+        if "window_share" in pin_traffic:
+            flow = pin_traffic["total"] / pin_traffic["window_share"]
+            if flow > 10**9:
+                raise ValueError("Estimated daily count exceeds supported range")
+            source = "user_window_estimate"
+        else:
+            flow = pin_traffic["total"] / pin_traffic["full_days"]
+            source = "user_pin_counts"
         direction = pin_traffic["accessible"] / pin_traffic["total"]
-        source = "user_pin_counts"
     fleet, fleet_source = site_fleet(year, province)
     probability = LocationDemandModel.CHARGE_PROB.get(kind, .05)
     if groups:
@@ -126,6 +138,9 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
                                  pool=pool, competition=effective, competitors=candidates, rival_routes=routes,
                                  baseline_competition=pressure["pressure"]),
                 missing_competitor_evidence=pressure["unknown_station_ids"], scenarios=rows)
+    if context:
+        context["location_type"] = kind
+        result["assumptions"]["phayao_road"] = context
     if pin_traffic is not None:
         result["assumptions"].update(pin_traffic=pin_traffic, original_traffic=original)
     if direct is not None:

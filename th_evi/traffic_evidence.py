@@ -9,8 +9,10 @@ def mix_with_evidence(result, values, options, groups):
     source = a["source"]
     pin = source == "user_pin_counts"
     level = "pin_input" if pin else ("default" if source == "location_type_default" else "road_proxy")
+    if source == "user_window_estimate":
+        level = "window_estimate"
     evidence = dict(traffic_basis=level, traffic_source=source,
-                    direction_basis="pin_input" if pin else
+                    direction_basis="pin_input" if pin or level == "window_estimate" else
                     ("directional_proxy" if source.startswith("doh_passenger_direction") else "assumed_half"),
                     fleet_basis=a["fleet_source"],
                     bev_overrides=[k for k,g in (groups or {}).items() if g["bev_share"] is not None],

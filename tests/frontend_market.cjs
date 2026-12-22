@@ -93,6 +93,19 @@ const base = process.env.TH_EVI_BASE_URL || 'http://127.0.0.1:8000';
           await panel.locator('[data-dest-clear]').click();
           await host.locator('.sf-destination:not([open])').waitFor();
           assert.equal(await panel.locator('[data-dest-result]').textContent(),'');
+          const counts = host.locator('.sf-counts');
+          await counts.locator('summary').click();
+          await counts.locator('select').selectOption('window');
+          for (const [k,v] of Object.entries({total:600,accessible:300,window_share:10})) {
+            await counts.locator('[data-count="'+k+'"]').fill(String(v));
+          }
+          await counts.locator('[data-apply]').click();
+          await host.locator('.sf-balance').filter({hasText:'ประมาณจากยอดนับบางช่วง'}).waitFor();
+          assert.match(await host.innerText(),/6,000 คัน/);
+          assert.ok(await counts.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+          await counts.locator('[data-clear]').click();
+          await host.locator('.sf-counts:not([open])').waitFor();
+          assert.equal(await host.locator('[data-sf-visits]').textContent(),view.headline);
           await change('transfer','0');
           await change('publicDC','0');
           await change('throughShare','0');
