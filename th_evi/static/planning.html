@@ -14,14 +14,14 @@
 <script src="/static/map-coordinates.js?v=64"></script>
 <link rel="stylesheet" href="/static/site-forecast.css">
 <script src="/static/demand-calibration.js"></script>
-<script src="/static/site-forecast.js?v=phayao-outline-1"></script>
+<script src="/static/site-forecast.js?v=market22"></script>
 <link rel="stylesheet" href="/static/map-layers.css">
 <script src="/static/map-layers.js?v=64"></script>
 <script src="/static/reference-export.js"></script>
 <link rel="stylesheet" href="/static/owner-proposal.css">
 <script defer src="/static/owner-proposal.js"></script>
 <script defer src="/static/proposal-heatmap.js"></script>
-<script defer src="/static/owner-project.js?v=64"></script>
+<script defer src="/static/owner-project.js?v=68"></script>
 <style>
 * { box-sizing: border-box; }
 :root {
@@ -545,7 +545,13 @@ details > summary {cursor:pointer;font-weight:600;padding:8px 0;font-size:14px}
           <label>ชื่อสถานที่<input name="name" required maxlength="48"></label>
           <div class="fields" id="project-main"></div>
           <div id="price-source" class="note"></div>
+          <div id="customer-mix" role="status" class="note" style="white-space:pre-line"></div>
           <div id="visit-source" class="note"></div>
+          <details id="project-audit" hidden>
+            <summary>ที่มาของจำนวนรถและส่วนแบ่งรายสถานี</summary>
+            <div id="grid-audit" class="note"></div>
+            <div id="source-audit" class="note" style="white-space:pre-line"></div>
+          </details>
           <div id="target-warning" role="status" style="color:#924211"></div>
           <label>ภาพจำลองสถานี JPG หรือ PNG ไม่เกิน 12 MB แนะนำ 16:9<input type="file" required id="project-image" accept="image/jpeg,image/png"></label>
           <img id="project-preview" hidden alt="ภาพจำลองสถานี"> <img id="project-map" hidden alt="Heat Map พร้อมหมุด">
@@ -553,6 +559,30 @@ details > summary {cursor:pointer;font-weight:600;padding:8px 0;font-size:14px}
           <label>ที่อยู่หรือพิกัด<input name="address" required maxlength="85"></label>
           <label>ทำเลและกลุ่มผู้ใช้บริการ<textarea name="location" required maxlength="175" rows="3"></textarea></label>
           <label>เหตุผลที่รองรับเป้าหมายปีแรก<textarea name="rationale" required maxlength="145" rows="3"></textarea></label>
+          <fieldset><legend>ข้อมูลสำรวจเพิ่มเติมสำหรับแบบจำลองรายจุด</legend>
+          <div class="fields">
+            <label>ประเภททำเล<select id="survey-venue">
+              <option value="auto">เลือกตามชื่อและหมุด</option>
+              <option value="cooperative">สหกรณ์</option><option value="office">สำนักงาน</option>
+              <option value="residential">อพาร์ตเมนต์ / คอนโด</option><option value="market">ตลาดสด</option>
+              <option value="mall">ศูนย์การค้า</option><option value="road">จุดพักรถระหว่างจังหวัด</option>
+              <option value="fuel">ปั๊มน้ำมัน</option><option value="cafe">คาเฟ่ / ร้านอาหาร</option>
+              <option value="general">ทั่วไป</option>
+            </select></label>
+            <label>ยอดชาร์จจากลูกค้าประจำ (% ของยอดทั้งหมด)<input id="survey-regular" type="number" min="0" max="100" step="any" placeholder="เว้นว่างเพื่อใช้แบบจำลอง"></label>
+          </div>
+          <div class="fields">
+            <label>ผู้ใช้ประจำที่คาดว่าจะชาร์จที่นี่ (คน)<input id="survey-members" type="number" min="0" max="100000" value="0"></label>
+            <label>ครั้งต่อคนใน 30 วัน<input id="survey-monthly" type="number" min="0" max="90" step="any" value="0"></label>
+            <label>ซ้ำกับทุกกลุ่มที่นับแล้ว (%)<input id="survey-member-overlap" type="number" min="0" max="100" step="any" value="100"></label>
+          </div><small>กรอกเฉพาะกลุ่มที่มีข้อมูลรองรับ หากยังไม่ทราบส่วนซ้ำ ระบบจะไม่เพิ่มยอด</small>
+          <label><select id="origin-mode"><option value="auto">ใช้สัดส่วน BEV ตามต้นทางเมื่อมีข้อมูลเส้นทาง</option><option value="local">ใช้ทะเบียนจังหวัดที่ตั้งสถานี</option></select></label>
+          <div class="fields">
+            <label>BEV ใช้งานในรัศมี 10 กม.<input id="survey-bev" type="number" min="0" max="10000000" placeholder="เว้นว่างเพื่อใช้ฐานประชากร"></label>
+            <label>รถ BEV ผู้มาติดต่อ/วัน<input id="survey-cars" type="number" min="0" max="100000" value="0" step="any"></label>
+            <label>ตั้งใจชาร์จที่นี่ (%)<input id="survey-rate" type="number" min="0" max="100" value="0" step="any"></label>
+            <label>ซ้ำกับกลุ่มเดิม (%)<input id="survey-duplicate" type="number" min="0" max="100" value="100" step="any"></label>
+          </div><small>นับรถที่มาติดต่อเฉลี่ยต่อวัน ไม่ใช้ยอดสมาชิกสะสม หากยังไม่ทราบส่วนซ้ำ ระบบจะไม่เพิ่มยอด</small></fieldset>
           <div class="fields" id="project-equipment"></div>
           <div class="fields" id="project-finance"></div>
           </details>

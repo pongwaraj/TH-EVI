@@ -252,6 +252,17 @@ class MarketOptions(BaseModel):
     public_dc_share: float = Field(.25, ge=0, le=1)
     transfer: float = Field(1, ge=0, le=1)
     through_share: float = Field(.5, ge=0, le=1)
+    venue: Literal["auto","cooperative","office","residential","market","mall","road","fuel","cafe","general"] = "auto"
+    venue_hint: str = Field("", max_length=200)
+    members: int = Field(0, ge=0, le=100000, strict=True)
+    monthly_visits: float = Field(0, ge=0, le=90)
+    member_overlap: float = Field(1, ge=0, le=1)
+    regular_share: float | None = Field(None, ge=0, le=1, allow_inf_nan=False)
+    origin_mix: bool = True
+    local_bev: int | None = Field(None, ge=0, le=10000000, strict=True)
+    destination_cars: float = Field(0, ge=0, le=100000, allow_inf_nan=False)
+    destination_rate: float = Field(0, ge=0, le=1)
+    destination_overlap: float = Field(1, ge=0, le=1)
 
 
 class SiteDemandPreviewRequest(BaseModel):
@@ -1032,6 +1043,10 @@ def charging_site_preview(req: SiteDemandPreviewRequest):
         mode = values.pop("rival_distance")
         market = values.pop("market")
         if fallback and not (profile_for_province(req.province) or {}).get("site_demand_reference"):
+            # A complete road snapshot can replace straight-line competition for
+            # the market preview. Explicit distance experiments take precedence.
+            if market is not None and not groups and req.year == 2026 and "rival_distance" not in req.model_fields_set:
+                mode = "auto"
             result = traffic_preview(**values, competitor_weights=weights, rival_distance=mode, groups=groups,
                                      direct=direct, pin_traffic=pin_traffic)
         else:
@@ -1181,6 +1196,9 @@ def preview_owner_project(point: ClickAnalysisRequest, plan: Plan):
         raise HTTPException(422, str(exc)) from exc
     rows, _ = projection(plan)
     return dict(net=net, share=round(float(plan.cars)*100/net, 1) if net else None,
+                grid_gross=analysis.get("gross_area_demand_sessions"),
+                grid_penalty=analysis.get("competitor_penalty_sessions"),
+                grid_flow=analysis.get("aadt_used"),
                 revenue=money(rows[0][2]), cash=money(rows[0][3]), payoff=values["payoff"],
                 capacity=values["last"][4][0])
 

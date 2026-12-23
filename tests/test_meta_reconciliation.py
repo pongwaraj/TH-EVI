@@ -19,7 +19,7 @@ def test_reviewed_meta_market():
         assert data["total_site_kw"] == 720
     ref = calibration()
     assert (ref["rivals_5km"], ref["rivals_10km"]) == (13, 39)
-    assert ref["multiplier"] == pytest.approx(15.94509856)
+    assert ref["multiplier"] == pytest.approx(13.88512492)
 
 
 def test_repair_is_idempotent_and_protects_manual_changes():

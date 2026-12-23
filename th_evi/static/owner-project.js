@@ -33,7 +33,7 @@ function resetProject(point) {
   edited.clear();
   suggestedTarget = null;
   $("target-warning").textContent = "";
-  $("project-extra").open = false;
+  $("project-extra").open = $("project-audit").open = false;
   for (const id of ["project-summary","price-source","visit-source"]) $(id).textContent = "";
   const coords = Number(point.lat).toFixed(7)+", "+Number(point.lon).toFixed(7);
   field("address").value = (point.address || $("province").value+" • พิกัด "+coords).slice(0,85);
@@ -102,7 +102,40 @@ async function suggestPrice() {
     "กรอกงบตามใบเสนอราคา ยังไม่มีแพ็กเกจตรงสเปก");
   scheduleSummary();
 }
+function showMarketSources(result, market) {
+  const d = market?.diversion;
+  if (!d) return;
+  const a = result.assumptions;
+  const ring = market.rings.at(-1);
+  const routes = a.rival_routes;
+  const lines = [
+    "แบบจำลองรายจุด • รัศมี "+ring.radius+" กม. จัดสรรรถ BEV ตามประชากรประมาณ "+Math.round(ring.bev)+" คัน",
+    "ฐานประชากร "+market.population_bev.toFixed(1)+" คัน · รถผ่านทางใช้ BEV "+(100*market.through_bev_share).toFixed(2)+"% "+(market.origin_mix_used?"จากสัดส่วนต้นทางจำลอง":"ตามทะเบียนจังหวัด"),
+    "ผู้มาติดต่อที่เพิ่มหลังตัดซ้ำและจำกัดกำลังรองรับ "+market.destination_served.toFixed(2)+" ครั้ง/วัน",
+    "รถผ่านจุดนับ "+a.flow.toLocaleString()+" คัน/วัน คิดฝั่งเข้าถึง "+(a.direction*100).toFixed(0)+"%",
+    "ก่อนแบ่งสถานี • ท้องถิ่น "+ring.resident_visits.toFixed(2)+" ผ่านทาง "+market.through_visits.toFixed(2)+" ท่องเที่ยว "+market.visitor_visits.toFixed(2)+" ครั้ง/วัน",
+    "คาดว่าเข้าชาร์จ • ท้องถิ่น "+d.local.toFixed(2)+" ผ่านทาง "+d.through.toFixed(2)+" ท่องเที่ยว "+d.visitor.toFixed(2)+" ครั้ง/วัน",
+    routes.mode==="balanced" ? "รถผ่านทางและนักท่องเที่ยวใช้ระยะขับรถไปและกลับเฉลี่ยน้ำหนักเท่ากัน" : "การแบ่งรถผ่านทางขึ้นกับระยะที่เลือก",
+    "หากไม่มีโครงการ รถกลุ่มนี้อาจเลือกสถานีต่อไปนี้ (ครั้ง/วัน ตามแบบจำลอง)"
+  ];
+  for (const item of [...d.stations].sort((a,b)=>b.visits-a.visits)) {
+    lines.push(item.network+" • "+item.name+"  "+item.visits.toFixed(3));
+  }
+  lines.push("ทางเลือกอื่นรวมสถานีนอกกลุ่ม "+(d.outside+d.other_stations).toFixed(3)+" ครั้ง/วัน");
+  if (market.cold_panel) {
+    const panel = market.cold_panel;
+    const variants = Object.values(panel.leave_one_out);
+    lines.push("","กรณีทดลองจาก 3 สถานีเชียงใหม่ • ก่อนสอบเทียบ "+panel.raw.toFixed(2)+
+      " หลังสอบเทียบ "+panel.candidate.toFixed(2)+" ครั้ง/วัน",
+      "เมื่อเว้นทีละสถานี "+Math.min(...variants).toFixed(2)+"–"+Math.max(...variants).toFixed(2)+
+      " ครั้ง/วัน ยังไม่มีผลตรวจจากยอดจริงในพะเยา จึงแสดงแยกจากเป้าหมาย");
+  }
+  $("source-audit").textContent = lines.join("\n");
+  $("project-audit").hidden = false;
+}
 function suggestVisits() {
+  $("customer-mix").textContent = "";
+  $("project-audit").hidden = true;
   clearTimeout(estimateTimer);
   suggestedTarget = null;
   if (!edited.has("rationale")) field("rationale").value = "แผนนี้อาศัยการเปิดให้บุคคลทั่วไปเข้าชาร์จ การติดป้ายทางเข้า และการแสดงตำแหน่งสถานีในแอปค้นหาจุดชาร์จ";
@@ -120,22 +153,50 @@ function suggestVisits() {
         mean_active_kw:Math.min(req.station.mean_active_kw,+p.kw),
         demand_in_open_hours_share:p.hours/24});
       req.average_session_kwh = +p.energy;
+      if (req.market && !req.road_groups) Object.assign(req.market, {
+        venue:$("survey-venue").value,
+        members:Number($("survey-members").value),
+        monthly_visits:Number($("survey-monthly").value),
+        member_overlap:$("survey-member-overlap").value===""?1:Number($("survey-member-overlap").value)/100,
+        venue_hint:(p.name+" "+(reportSelectionPoint.category||"")).slice(0,200),
+        regular_share:$("survey-regular").value===""?null:Number($("survey-regular").value)/100,
+        origin_mix:$("origin-mode").value==="auto",
+        local_bev:$("survey-bev").value===""?null:Number($("survey-bev").value),
+        destination_cars:Number($("survey-cars").value),
+        destination_rate:Number($("survey-rate").value)/100,
+        destination_overlap:$("survey-duplicate").value===""?1:Number($("survey-duplicate").value)/100
+      });
       const r = await jsonPost("/api/charging-demand/site-preview",req);
       if (version!==estimateVersion) return;
       const row = r.scenarios?.[0];
       const visits = row?.market && r.market_basis?.includes_traffic && !req.road_groups
         ? row.market.station_visits : row?.estimated_charging_visits_per_day;
       if (!r.estimate_available || !Number.isFinite(visits) || visits<=0) throw new Error();
-      const target = Math.floor(Math.min(visits,p.bays*p.hours*60/p.minutes,p.kw*p.cabinets*p.hours/p.energy)*100)/100;
+      const target = Math.min(Math.round(visits*100),Math.floor(Math.min(p.bays*p.hours*60/p.minutes,p.kw*p.cabinets*p.hours/p.energy)*100))/100;
       if (target<=0) throw new Error();
+      if (r.market_basis?.includes_traffic && !req.road_groups) showMarketSources(r,row.market);
+      const mix = row.market?.session_mix;
+      if (mix && !req.road_groups) {
+        const regular = Math.round(target*100*mix.regular/mix.total)/100;
+        const note = mix.basis==="manual" ? "ตามสัดส่วนที่กรอก" :
+          mix.basis==="meta_mall_proxy" ? "อ้างอิง Meta Mall 706 จาก 1,210 ครั้ง" :
+          "สมมติ 45% ของยอดท้องถิ่น"+(["office","cooperative","market","residential"].includes(mix.venue)?" และยอดผู้มาติดต่อสุทธิ":"");
+        $("customer-mix").textContent = mix.label+" • ประมาณการชาร์จจากลูกค้าประจำ "+regular.toFixed(2)+
+          " และขาจร "+(target-regular).toFixed(2)+" ครั้ง/วัน\n"+note+" • ผู้ใช้ประจำเพิ่มสุทธิ "+mix.member_served.toFixed(2)+" ครั้ง/วัน • คิดจากยอดโมเดล";
+      } else {
+        $("customer-mix").textContent = "ยังไม่มีข้อมูลแยกกลุ่มสำหรับโมเดลนี้";
+      }
       suggestedTarget = target;
       if (!edited.has("cars")) field("cars").value = target;
-      $("visit-source").textContent = "โมเดลรายจุดเสนอ "+target+" คัน/วัน ตามสเปกและเวลาที่เปิดให้บริการ ปรับได้ตามข้อมูลหน้างาน";
+      const split = row.market?.accounting && r.market_basis?.includes_traffic && !req.road_groups
+        ? " จากฐานก่อนแบ่งสถานี "+row.market.accounting.gross.toFixed(2)+" ครั้ง/วัน รวมผลการแข่งขันแล้ว" : "";
+      $("visit-source").textContent = "โมเดลรายจุดเสนอ "+target+" คัน/วัน"+split;
       if (!edited.has("rationale")) field("rationale").value =
         "แบบจำลองรายจุดประเมินไว้ "+target+" คันต่อวัน แผนนี้อาศัยการเปิดให้บุคคลทั่วไปเข้าชาร์จ ติดป้ายทางเข้า และแสดงสถานีในแอปค้นหาจุดชาร์จ";
       scheduleSummary();
-    } catch {
-      if (version===estimateVersion) $("visit-source").textContent =
+    } catch (err) {
+      if (version===estimateVersion) $("visit-source").textContent = err.message==="Regular share below the confirmed member contribution" ?
+        "สัดส่วนประจำต่ำกว่ายอดสมาชิกที่เพิ่ม กรุณาแก้สมมติฐาน" :
         "ยังไม่มีค่าประเมินรายจุด กรุณากรอกเป้าหมายและตรวจเหตุผลในสมมติฐานเพิ่มเติม";
     } finally {
       if (version===estimateVersion) {
@@ -149,6 +210,7 @@ function scheduleSummary() {
   clearTimeout(summaryTimer);
   const version = ++summaryVersion;
   const box = $("project-summary");
+  $("grid-audit").textContent = "";
   const plan = planValues();
   $("target-warning").textContent = suggestedTarget && +plan.cars > suggestedTarget ?
     "เป้าหมายสูงกว่าค่าประเมินรายจุด "+(+plan.cars/suggestedTarget).toFixed(1)+" เท่า โปรดทบทวนเหตุผลในสมมติฐานเพิ่มเติมก่อนส่งลูกค้า" : "";
@@ -162,9 +224,13 @@ function scheduleSummary() {
       const r = await jsonPost("/api/owner-project/preview", {point:planPoint(),
         plan:{...plan,name:plan.name.trim()||"ตัวอย่าง",photo:"",heatmap:"",layer:currentMetric()}});
       if (version!==summaryVersion) return;
+      if (r.grid_gross != null && r.grid_penalty != null && r.net != null) {
+        $("grid-audit").textContent = "แผนที่ • จราจร "+(r.grid_flow?.toLocaleString() ?? "ไม่ระบุ")+
+          " คัน/วัน ฐาน "+r.grid_gross+" หักการแข่งขัน "+r.grid_penalty+" สุทธิ "+r.net+" ครั้ง/วัน ใช้คัดกรองแยกจากแบบจำลองรายจุด";
+      }
       box.textContent = [
-        "ความต้องการสุทธิ "+(r.net==null?"ไม่มีข้อมูล":r.net+" ครั้ง/วัน")+
-          (r.share==null?"":" · เป้าหมาย "+r.share+"% ของพื้นที่"),
+        "ฐานสุทธิจากแผนที่ "+(r.net==null?"ไม่มีข้อมูล":r.net+" ครั้ง/วัน")+
+          (r.share==null?"":" · เป้าหมายเทียบฐานนี้ "+r.share+"% (ใช้เปรียบเทียบเท่านั้น)"),
         "รายรับปีแรก "+r.revenue+" บาท · เงินสดสุทธิ "+r.cash+" บาท",
         r.payoff,
         "สมมติฐาน • "+plan.energy+" หน่วย/คัน ขาย "+plan.price+" บาท ค่าไฟ "+plan.cost+" บาท/หน่วย แพลตฟอร์ม "+plan.fee+"% เติบโต "+plan.growth+"% ต่อปี",
@@ -182,6 +248,11 @@ function startProject() {
   scheduleSummary();
 }
 projectForm.addEventListener("input",event=>{
+  if (event.target.id==="origin-mode" || event.target.id.startsWith("survey-")) {
+    suggestVisits();
+    scheduleSummary();
+    return;
+  }
   const name = event.target.name;
   if (!name) return;
   edited.add(name);
@@ -191,7 +262,7 @@ projectForm.addEventListener("input",event=>{
     if (!edited.has("investment")) field("investment").value = "";
   }
   if (["kw","cabinets","bays"].includes(name)) suggestPrice();
-  if (["kw","cabinets","bays","hours","energy","minutes"].includes(name)) suggestVisits();
+  if (["name","kw","cabinets","bays","hours","energy","minutes"].includes(name)) suggestVisits();
   scheduleSummary();
 });
 

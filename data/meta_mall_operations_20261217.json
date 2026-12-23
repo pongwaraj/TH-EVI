@@ -1,0 +1,22 @@
+{
+  "station": "Meta Mall",
+  "source": "https://ev-station-operation-team.vercel.app/api/dashboard/",
+  "train": {
+    "start": "2026-11-13",
+    "end": "2026-12-03",
+    "days": 21,
+    "orders": 1210,
+    "unknown_customer_orders": 0,
+    "energy_sample_orders": 1210,
+    "energy_sample_kwh": 30834.74
+  },
+  "holdout": {
+    "start": "2026-12-04",
+    "end": "2026-12-17",
+    "days": 14,
+    "orders": 714,
+    "unknown_customer_orders": 311,
+    "energy_sample_orders": 403,
+    "energy_sample_kwh": 10526.57
+  }
+}

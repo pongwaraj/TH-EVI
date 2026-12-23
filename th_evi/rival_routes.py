@@ -40,7 +40,12 @@ def route_pressure(province, lat, lon, rivals, candidates, radius, mode):
             return exp((direct**2 - road**2) / radius**2)
         out, back = factor(route["out_m"]), factor(route["back_m"])
         c["scenario_pressure"] *= {"outbound": out, "inbound": back,
-                                   "balanced": (out + back) / 2}[mode]
+                                   "balanced": (out + back) / 2, "auto": (out + back) / 2}[mode]
+    if mode == "auto":
+        mode = "balanced" if matched and matched == len(candidates) else "straight"
+        if mode == "straight":
+            for c in candidates:
+                c["scenario_pressure"] = c["pressure"]
     if mode != "straight" and not matched:
         raise ValueError("No matching DC driving routes for this pin")
     if matched:

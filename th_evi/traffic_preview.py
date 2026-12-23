@@ -40,7 +40,7 @@ def sizing(station, kwh, visits):
 
 def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
                     kernel_radius_km, outside_option_weight, scenarios, public_access_assumed,
-                    competitor_weights=None, rival_distance="straight", groups=None, direct=None, pin_traffic=None):
+                    competitor_weights=None, rival_distance="straight", groups=None, direct=None, pin_traffic=None, exclude_station=None):
     from .spatial import load_competitors_for_province
     from .heatmap import generate_province_heatmap
     if not public_access_assumed:
@@ -82,6 +82,8 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
         probability = rate / fleet if fleet else 0.
     pool = flow * direction * fleet * probability
     rivals = load_competitors_for_province(province, include_nationwide_kml=False)
+    if exclude_station:
+        rivals = [r for r in rivals if r.get("station_id") != exclude_station]
     pressure = dc_competition_pressure(lat, lon, rivals, kernel_radius_km)
     # Counterfactual weights affect only this pin, before share and capacity.
     weights = competitor_weights or {}

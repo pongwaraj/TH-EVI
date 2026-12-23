@@ -17,7 +17,7 @@ Use nested disks, never sum the two. Default public DC energy per resident BEV i
 
 Each cell divides local demand among a proposed station, known DC sites and an outside option. Relative weights equal shared kW per outlet / 120 × sqrt(outlets) × exp(−(distance/scale)^2). The reference uses 3 km scale, outside 1 and the 10 km population disk, removing Meta Mall itself. Candidate visitor and through flows keep the separate traffic choice model. Opening, availability and service capacity apply to daily site visits before calendar averaging.
 
-ChargeX daily totals extracted from the local aggregate outputs/chargex_20261217/daily.csv, Meta Mall only. See scripts/backtest_chargex_december.py. First 21 days fit one multiplicative choice weight to daily sales at the 720 kW six-outlet site. Estimate energy with 27.418 kWh per order from the separate Jul–Sep operation sample. Compare to the next 14 days before refitting all 35 days. Predicting the later mean from the earlier mean tests temporal stability only. It does not validate cross-site transfer.
+ChargeX daily totals extracted from the local aggregate outputs/chargex_20261217/daily.csv, Meta Mall only. See scripts/backtest_chargex_december.py. First 21 days fit one multiplicative choice weight to daily sales at the 720 kW six-outlet site. Use the fully matched first 21 days for energy (30,834.74 kWh / 1,210 meaningful orders). Compare to the next 14 days before refitting all 35 days. Predicting the later mean from the earlier mean tests temporal stability only. It does not validate cross-site transfer.
 
 A single site cannot identify local customers separately from long-distance sales. Fitting all observed sales as local attraction can materially overstate the impact of a new station. The multiplier is a scenario, applied to candidate local choice odds, not to the market size. Set transfer to zero for no transfer, or interpolate in log odds. The through share is a scenario too. Values at 0 and 100% are sensitivity cases rather than confidence bounds.
 
@@ -38,4 +38,20 @@ The comparison uses the normal model inventory, without the sales overlay. Both 
 
 Run `python -m scripts.reconcile_meta_mall --target local` or `--target cloud` for a rollback rehearsal. The one-time repair uses the existing station IDs, reviewed branch data and operator/directory links from the repository. It preserves access flags and refuses missing, displaced or subsequently edited targets. With `--apply` it saves affected originals under tmp before updating. Do not reapply this snapshot to override newer evidence. Promote new branch reviews separately. Recycle the deployed functions after a repair to refresh the cached inventory and calibration.
 
-The endpoint now returns rivals_5km and rivals_10km under market_basis.calibration for the reference station, separate from the candidate rings. At the reconciled vintage the multiplier is 15.94510 (previous cloud value 9.95470). These are choice odds multipliers, not demand growth. The 21-day training mean of 57.62 versus the next 14 days at 51.00 gives a +12.98% holdout error in both environments. The correction aligns the competitive field and does not by itself improve predictive accuracy.
+The endpoint now returns rivals_5km and rivals_10km under market_basis.calibration for the reference station, separate from the candidate rings. The July–September energy assumption gave 15.94510. Matching energy to the training period gives 13.88512. These are choice odds multipliers, not demand growth. The 21-day training mean of 57.62 versus the next 14 days at 51.00 gives a +12.98% holdout error in both environments. The correction aligns the competitive field and does not by itself improve predictive accuracy.
+
+
+## Phase 2.1 reconciliation
+
+Run python scripts/reconcile_market_orders.py to compare EV Station Operation partner-insights
+with customer-value and the daily count archive. Only station aggregates are retained.
+Count each normal charge of at least five minutes and 1 kWh, including 311 anonymous
+charges in the last 14 days. Their energy is missing from customer-value. Do not
+divide the identified subset's kWh by all visits. The holdout measures order counts
+only. The final 35-day fit uses the first 21 days' energy intensity. A reference site
+includes through traffic and local visits, so transfer to another city remains unverified.
+
+For the Phayao cooperative, grid net sessions and the residential/road choice model
+are independent. The latter starts with residential BEV energy plus passing traffic and
+visitors. Its accounting reports gross, after_choice, after_opening and served per day.
+The grid value is a comparison only. Both models have different traffic inputs.

@@ -368,7 +368,7 @@
     if (!rivals?.length) return;
     const box = document.createElement('details');
     box.className = 'sf-rivals';
-    box.innerHTML = '<summary></summary><div class="sf-detail">ปรับน้ำหนักการแข่งขันเฉพาะหมุดนี้ 100% คือค่าเดิม 50% คือลดครึ่งหนึ่ง 0% คือไม่นับในการทดลอง ค่าเดิมใช้ระยะเส้นตรง</div><div class="sf-list"></div><button type="button">คืนค่าเดิม</button><div class="sf-detail" role="status"></div>';
+    box.innerHTML = '<summary></summary><div class="sf-detail">ปรับน้ำหนักการแข่งขันเฉพาะหมุดนี้ 100% คือค่าเดิม 50% คือลดครึ่งหนึ่ง 0% คือไม่นับในการทดลอง ใช้ระยะถนนเมื่อมีข้อมูลครบทั้งสองทิศสำหรับแบบจำลองตลาด</div><div class="sf-list"></div><button type="button">คืนค่าเดิม</button><div class="sf-detail" role="status"></div>';
     box.querySelector('summary').textContent = 'จำลองการแข่งขัน · ' + rivals.length + ' สถานี DC';
     const list = box.querySelector('.sf-list');
     const output = box.querySelector('[role=status]');
@@ -381,11 +381,16 @@
       panel.querySelector('div').textContent = 'OSRM ' + routes.retrieved + ' · มีเส้นทาง ' + routes.matched +
         ' แห่ง · ใช้เส้นตรงสำรอง ' + routes.fallback + ' แห่ง · เวลาโดยประมาณ ยังไม่ยืนยันทางเข้า';
       mode = panel.querySelector('select');
+      mode.value = routes.mode || 'straight';
       mode.onchange = refresh;
       list.before(panel);
     }
     const controls = [];
-    const describe = row => row.estimated_charging_visits_per_day.toFixed(2) + ' ครั้ง/วัน · ' +
+    const value = row => row.market && result.market_basis?.includes_traffic && !request.road_groups
+      ? row.market.station_visits : row.estimated_charging_visits_per_day;
+    const describe = row => row.market && result.market_basis?.includes_traffic && !request.road_groups
+      ? value(row).toFixed(2) + ' ครั้ง/วัน · ส่วนแบ่งรถผ่านทาง ' + (100*row.choice_share).toFixed(2) + '%'
+      : row.estimated_charging_visits_per_day.toFixed(2) + ' ครั้ง/วัน · ' +
       row.site_served_connector_kwh_per_day.toFixed(1) + ' kWh/วัน · ส่วนแบ่ง ' + (100*row.choice_share).toFixed(2) + '%';
     const baseline = 'ค่าเดิม ' + describe(base);
     output.textContent = baseline;
@@ -396,7 +401,7 @@
       box.querySelector('.sf-segments')?.remove();
       const weights = Object.fromEntries(controls.filter(c=>c.value !== '1').map(c=>[c.dataset.rival, Number(c.value)]));
       const distance = mode?.value || 'straight';
-      if (distance === 'straight' && !Object.keys(weights).length) {
+      if (distance === (routes?.mode || 'straight') && !Object.keys(weights).length) {
         output.textContent = baseline;
         onUpdate();
         return;
@@ -415,7 +420,7 @@
         if (!res.ok) throw new Error();
         const trial = (await res.json()).scenarios[0];
         if (controller.signal.aborted || current !== active) return;
-        const delta = trial.estimated_charging_visits_per_day - base.estimated_charging_visits_per_day;
+        const delta = value(trial) - value(base);
         output.textContent = baseline + '\nทดลอง ' + describe(trial) + '\nเปลี่ยนแปลง ' +
           (delta > 0 ? '+' : '') + delta.toFixed(2) + ' ครั้ง/วัน';
         if (trial.served_segments) box.append(segmentTable(trial));
@@ -453,7 +458,7 @@
       list.append(label);
     }
     box.querySelector('button').onclick = () => {
-      if (mode) mode.value = 'straight';
+      if (mode) mode.value = routes?.mode || 'straight';
       controls.forEach(c=>{c.value='1';});
       pending?.abort();
       pending = null;
