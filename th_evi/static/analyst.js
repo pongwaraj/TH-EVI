@@ -129,9 +129,9 @@ async function loadMap(){
     statusText('โหลดแผนที่ไม่ได้ ลองเปลี่ยนจังหวัดหรือขนาดกริด',true);
     el('retry').hidden = false;
     el('retry').onclick = loadMap;
+    console.error(error);
   } finally {
     if(!signal.aborted) el('loading').hidden=true;
-    console.error(error);
   }
 }
 const provincesReady=Promise.all([json('/api/analyst/provinces'),json('/api/heatmap/coverage').catch(()=>null)]).catch(()=>null);
