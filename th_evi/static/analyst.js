@@ -4,8 +4,8 @@ let canDownload=false;
 const year = new Date().getFullYear();
 document.querySelector('time').textContent = 'ปีวิเคราะห์ ' + (year + 543);
 const map = L.map('map', {preferCanvas:true}).setView([18.79,98.99],10);
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  attribution:'© OpenStreetMap contributors', crossOrigin:'anonymous', noWrap:true
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution:'<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>', crossOrigin:'anonymous', referrerPolicy:'strict-origin', maxZoom:19, noWrap:true
 }).addTo(map);
 const heatmapLayer = L.layerGroup().addTo(map);
 let latestHeatmapData = null, marker, request;

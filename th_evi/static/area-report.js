@@ -129,7 +129,7 @@ async function collectReportMaps(pin, owner = false) {
     throw reportMapError('เลื่อนหมุดให้อยู่ในภาพแผนที่ก่อนดาวน์โหลด');
   }
   const tiles = [...map.getContainer().querySelectorAll('.leaflet-tile-loaded')];
-  if (!tiles.some(tile => tile.naturalWidth && !tile.classList.contains('leaflet-tile-error'))) {
+  if (!tiles.length || map.getContainer().querySelector('.leaflet-tile-error') || tiles.some(tile => !tile.naturalWidth)) {
     throw reportMapError('รอแผนที่ฐานโหลดแล้วลองอีกครั้ง');
   }
   const layer = typeof currentMetric === 'function' ? currentMetric() : currentHeatmapMetric();
@@ -147,10 +147,14 @@ async function collectReportMaps(pin, owner = false) {
   const view = L.map(host, {zoomControl:false, attributionControl:false, zoomAnimation:false,
     fadeAnimation:false, dragging:false, scrollWheelZoom:false}).setView(center, zoom);
   try {
-    const base = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-      {crossOrigin:'anonymous', noWrap:true});
+    const base = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      {crossOrigin:'anonymous', referrerPolicy:'strict-origin', maxZoom:19, noWrap:true});
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(reportMapError('แผนที่คู่แข่งโหลดไม่ครบ กรุณาลองใหม่')), 20000);
+      base.once('tileerror', () => {
+        clearTimeout(timer);
+        reject(reportMapError('โหลดแผนที่คู่แข่งไม่ครบ กรุณาลองใหม่'));
+      });
       base.once('load', () => { clearTimeout(timer); resolve(); });
       base.addTo(view);
     });

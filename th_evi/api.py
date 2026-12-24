@@ -2127,7 +2127,7 @@ def index():
 def analyst_page(request: Request):
     page = "analyst.html" if analyst_auth.current(request) else "login.html"
     return FileResponse(HERE / page, headers={"Cache-Control": "private, no-store",
-        "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin"})
+        "X-Frame-Options": "DENY", "Referrer-Policy": "strict-origin-when-cross-origin"})
 
 
 @app.get("/api/analyst/provinces", dependencies=[Depends(analyst_auth.staff)])

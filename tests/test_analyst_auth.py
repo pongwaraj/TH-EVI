@@ -36,7 +36,13 @@ def test_access(client):
     res = login(client,"manager")
     assert res.status_code == 200
     assert "HttpOnly" in res.headers["set-cookie"] and "Secure" in res.headers["set-cookie"]
-    assert 'id="map"' in client.get("/analyst").text
+    page = client.get("/analyst")
+    assert 'id="map"' in page.text
+    assert page.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    for script in ("analyst.js", "area-report.js"):
+        source = client.get("/static/" + script).text
+        assert "https://tile.openstreetmap.org/{z}/{x}/{y}.png" in source
+        assert "referrerPolicy:'strict-origin'" in source
     assert client.put(BASE+"staff/manager",json={"role":"viewer","active":False}).status_code == 403
     assert client.post(BASE+"staff",json={"username":"testuser","password":PASSWORD,"role":"viewer"}).is_success
     assert "password" not in client.get(BASE+"staff").text
