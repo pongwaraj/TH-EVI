@@ -338,6 +338,7 @@
     table.className = 'sf-segments';
     table.innerHTML = '<caption>ผลจำลองต่อวัน</caption><thead><tr><th>กลุ่ม</th><th>ครั้ง</th><th>kWh</th></tr></thead>';
     const names = {...roadLabels, day_trip:'มาเช้าเย็นกลับ', overnight:'พักค้างคืน'};
+    if (row.served_segments.airport) names.airport = 'รถรับจ้างสนามบิน';
     if (row.served_segments.direct) names.direct = 'ตั้งใจมาชาร์จเพิ่มสุทธิ';
     const keys = Object.keys(names);
     // Largest remainders keep the displayed rows additive at both precisions.
@@ -529,6 +530,16 @@
         line.textContent = text;
         container.append(line);
       };
+      const air = result.assumptions.airport;
+      if (air) {
+        const extra = (primary ? market.airport_increment : row.airport_increment) || 0;
+        const airports = air.sources.map(p => p.iata + ' ' + p.road_km.toFixed(1) +
+          (p.distance_basis === 'osrm_snapshot' ? ' กม. ตามเส้นทาง' : ' กม. โดยประมาณ') +
+          ' · ผู้โดยสารปี ' + (p.year + 543)).join(' / ');
+        detail('Airport Demand · ' + airports + ' · รวมส่วนเพิ่ม ' + extra.toFixed(2) + ' คัน/วันในยอดแล้ว');
+        detail('ประเมินเฉพาะรถรับจ้างวิ่งเปล่า หักส่วนซ้ำ ' + Math.round(air.assumptions.overlap*100) +
+          '% ใช้สัดส่วนรถไฟฟ้าจังหวัดแทนข้อมูลรถรับจ้างจริง');
+      }
       const mix = result.assumptions.tourism;
       if (mix?.area_mode) detail(`ทดลองหลายจุด · ${mix.matched_sites.length} แหล่ง · รถนักท่องเที่ยว ${mix.visitor_cars_daily.toFixed(1)} คัน/วัน ก่อนปรับทางเข้า`);
       if (market) {
@@ -562,6 +573,7 @@
         const a = result.assumptions;
         const source = a.source === 'user_pin_counts' ? 'ยอดที่กรอก '+a.pin_traffic.full_days+' วัน เฉลี่ย'
           : a.source === 'doh_2568_passenger_1301' ? 'รถยนต์นั่ง ทล.1 กม.836+967 ปี 2568'
+          : a.source === 'airport_only' ? 'ไม่มีข้อมูลปริมาณจราจร ใช้ฐานถนน'
           : a.source === 'location_type_default' ? 'ค่าจราจรสมมติตามประเภทพื้นที่' : 'จราจรอ้างอิงของแนวถนน';
         if (primary) detail(`โมเดลจราจรสำหรับเปรียบเทียบ · ${row.estimated_charging_visits_per_day.toFixed(2)} ครั้ง/วัน · ช่วงความไวด้านล่างใช้ฐานจราจร`);
         else container.querySelector('[data-sf-limit]').textContent = 'ใช้คัดกรองเบื้องต้น • ยังไม่เทียบยอดชาร์จจริงของหมุดนี้';

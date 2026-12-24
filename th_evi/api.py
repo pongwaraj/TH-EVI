@@ -266,6 +266,7 @@ class MarketOptions(BaseModel):
 
 
 class SiteDemandPreviewRequest(BaseModel):
+    airport_overlap: float = Field(.5, ge=0, le=1, allow_inf_nan=False)
     market: MarketOptions | None = None
     pin_traffic: PinTraffic | None = None
     venue_radius_m: int | None = Field(None, ge=50, le=1000, strict=True)
@@ -1013,6 +1014,7 @@ def charging_site_preview(req: SiteDemandPreviewRequest):
         values["station"] = ProposedStation(**values["station"])
         from .traffic_preview import traffic_preview, with_wait
         from .charging_profiles import profile_for_province
+        airport_overlap = values.pop("airport_overlap")
         fallback = values.pop("allow_traffic_scenario")
         tourism = values.pop("tourism")
         groups = values.pop("road_groups")
@@ -1056,9 +1058,18 @@ def charging_site_preview(req: SiteDemandPreviewRequest):
                 raise ValueError("Direct visits cannot be added to observed sales")
             if weights or mode != "straight":
                 raise ValueError("Competitor scenarios require the traffic model")
-            result = preview_site_demand(**values)
-            if groups:
+            try:
+                result = preview_site_demand(**values)
+            except ValueError as exc:
+                from .airport_demand import nearby
+                if (not fallback or str(exc) != "Candidate is outside the audited activity support"
+                        or not any(nearby(req.lat, req.lon))):
+                    raise
+                result = traffic_preview(**values, groups=groups)
+            if groups and result["method"] != "traffic_scenario":
                 result["segments_unavailable"] = "observed_reference"
+        from .airport_demand import apply_airport
+        result = apply_airport(result, values, airport_overlap, weights)
         if fallback:
             from .tourism import apply_mix
             from .site_segments import split_served

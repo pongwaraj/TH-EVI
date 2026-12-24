@@ -249,7 +249,9 @@ def market_preview(result, values, options, *, reference=None, exclude_station=N
             traffic = mix["remaining_road_cars"]*a["direction"]*fleet*a["probability"]
         road_share = row.get("choice_share",0.)
         through = traffic*options["through_share"]
-        direct = destination*operating*factor
+        airport = row.get("airport_potential", 0.) if has_traffic else 0.
+        airport_pool = sum(x["pool"] for x in a.get("airport", {}).get("sources", [])) if has_traffic else 0.
+        direct = destination*operating*factor + airport
         road = (through+visitor)*road_share*operating*factor + direct
         rings = capture(surface, appeal*ref["multiplier"]**options["transfer"])
         raw = capture(surface, appeal)
@@ -258,7 +260,7 @@ def market_preview(result, values, options, *, reference=None, exclude_station=N
             local = home*ring["share"]*operating
             ring.update(resident_visits=home, resident_energy=home*kwh,
                         resident_captured=local, raw_captured=home*baseline["share"]*operating,
-                        market_visits=home+(through+visitor+destination)*factor,
+                        market_visits=home+(through+visitor+destination+airport_pool)*factor,
                         station_visits=min(local+road,capacity))
         # Road flow at the pin belongs to both cumulative disks exactly once.
         local = rings[-1]["resident_captured"]
@@ -276,6 +278,8 @@ def market_preview(result, values, options, *, reference=None, exclude_station=N
         # apply the grid's net opportunity penalty to either component.
         gross = rings[-1]["market_visits"]
         selected = rings[-1]["resident_visits"]*rings[-1]["share"] + ((through+visitor)*road_share+destination)*factor
+        if operating:
+            selected += airport / operating
         accounting = dict(gross=gross, after_choice=selected,
                           after_opening=local+road, served=visits)
         row["market"] = dict(accounting=accounting, rings=rings,
@@ -288,21 +292,30 @@ def market_preview(result, values, options, *, reference=None, exclude_station=N
                              no_transfer=min(capacity,rings[-1]["raw_captured"]+road),
                              wait_minutes=queue(station,kwh,local+road),
                              minimum_spec=sizing(station,kwh,local+road) if local+road else None)
+        if airport:
+            without = sum(day["days"]*min(capacity, local+direct-airport+
+                          (through+visitor*day["factor"])*road_share*operating*factor)
+                          for day in day_types.values()) / sum(d["days"] for d in day_types.values())
+            row["market"].update(airport_increment=max(0., visits-without), airport_pool=airport_pool*factor)
         routes = a.get("rival_routes")
         if has_traffic and not a.get("road_groups"):
-            # Apply the same daily cap proportionally to all three sources.
+            # Preserve the original sources first. Airport energy uses only spare capacity.
             total_days = sum(day["days"] for day in day_types.values())
             served = np.zeros(4)
             for day in day_types.values():
                 sources = np.array([local, through*road_share*operating*factor,
-                                    visitor*day["factor"]*road_share*operating*factor, direct])
+                                    visitor*day["factor"]*road_share*operating*factor, direct-airport])
                 if sources.sum():
                     served += sources*min(1.,capacity/sources.sum())*day["days"]/total_days
             from .venue_sessions import session_mix
             row["market"]["session_mix"] = session_mix(
                 options, lat, lon, served.tolist(), members/destination if destination else 0.)
+            if airport:
+                mix_row = row["market"]["session_mix"]
+                mix_row["casual"] += row["market"]["airport_increment"]
+                mix_row["total"] = visits
             row["market"]["destination_served"] = float(served[3])
-            if (reference is None and routes and not destination and station.operating_hours == 24
+            if (not airport and reference is None and routes and not destination and station.operating_hours == 24
                     and kwh == 35 and case["market_multiplier"] == 1):
                 # Match the cold-start baseline, including daily seasonal caps.
                 raw_local = rings[-1]["raw_captured"]

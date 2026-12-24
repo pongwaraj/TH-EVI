@@ -135,19 +135,23 @@ def apply_mix(result, values, options):
             if "direct_visits" in a:
                 resident += a["direct_visits"]["potential_per_day"]
                 row["nonvisitor_potential"] = resident
+            resident += row.get("airport_potential", 0.)
             demand = resident + tourist
         daily = {}
-        served = tourist_served = 0.
+        served = tourist_served = incremental = 0.
         for label, period in periods.items():
             incoming = tourist * period["factor"]
             total = resident + incoming
             visits = min(capacity, total)
+            incremental += (visits - min(capacity, max(0., total-row.get("airport_potential", 0.)))) * period["days"] / days
             portion = visits * incoming / total if total else 0.
             daily[label] = dict(**period, visits=visits, tourist_visits=portion,
                                 potential=total, kwh=visits*kwh)
             served += visits * period["days"] / days
             tourist_served += portion * period["days"] / days
         served = min(served, demand)
+        if "airport_potential" in row:
+            row["airport_increment"] = max(0., incremental)
         if observed:
             # Keep energy accounting closed when peaks exceed service capacity.
             book = row["accounting"]

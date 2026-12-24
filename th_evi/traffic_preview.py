@@ -59,7 +59,10 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
                      if abs(p["lat"] - lat) <= grid["lat_step_deg"]/2
                      and abs(p["lon"] - lon) <= grid["lon_step_deg"]/2), None)
         if not cell or not cell.get("aadt_used"):
-            raise ValueError("Outside traffic support")
+            from .airport_demand import nearby
+            if not any(nearby(lat, lon)):
+                raise ValueError("Outside traffic support")
+            cell = dict(aadt_used=0, location_type="destination", aadt_source="airport_only")
         flow, kind, source = cell["aadt_used"], cell["location_type"], cell["aadt_source"]
         if source.startswith("doh_2568_section_proxy"):
             # A nearby side street must not inherit the cooperative's flow.

@@ -9,6 +9,8 @@ def mix_with_evidence(result, values, options, groups):
     source = a["source"]
     pin = source == "user_pin_counts"
     level = "pin_input" if pin else ("default" if source == "location_type_default" else "road_proxy")
+    if source == "airport_only":
+        level = "airport_only"
     evidence = dict(traffic_basis=level, traffic_source=source,
                     direction_basis="pin_input" if pin else
                     ("directional_proxy" if source.startswith("doh_passenger_direction") else "assumed_half"),
@@ -28,7 +30,8 @@ def mix_with_evidence(result, values, options, groups):
         params["flow"] *= factor
         params["pool"] *= factor
         for row in trial["scenarios"]:
-            demand = max(0.,row["potential_charging_visits_per_day"]-extra)*factor+extra
+            fixed = extra + row.get("airport_potential", 0.)
+            demand = max(0.,row["potential_charging_visits_per_day"]-fixed)*factor+fixed
             row["estimated_charging_visits_per_day"] = min(cap,demand)
         trial = apply_mix(trial,values,options)
         evidence["volume_sensitivity"].append(
