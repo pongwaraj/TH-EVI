@@ -9,7 +9,8 @@ from pathlib import Path
 from statistics import mean
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Response
+from . import analyst_data, analyst_auth
+from fastapi import Depends, APIRouter, HTTPException, Response
 from fpdf import FPDF
 from pydantic import AliasChoices, BaseModel, Field
 
@@ -531,7 +532,7 @@ class Report(FPDF):
 
 
 @router.post("/api/area-analysis.pdf")
-def download(pin: Pin):
+def download(pin: Pin, user=Depends(analyst_auth.reports)):
     if not spatial._slug_for_province(pin.province):
         raise HTTPException(422, "ไม่พบจังหวัดที่เลือก")
     try:
@@ -539,6 +540,7 @@ def download(pin: Pin):
         pdf = report.render()
     except ValueError as error:
         raise HTTPException(422, "ข้อมูลแผนที่ไม่เพียงพอสำหรับหมุดนี้") from error
+    analyst_data.record(user, pin, "area")
     return Response(
         pdf,
         media_type="application/pdf",

@@ -66,3 +66,25 @@ def test_limits(client):
     for _ in range(6):
         assert login(client,"unknown").status_code == 401
     assert login(client,"unknown").status_code == 429
+
+def test_personal_history_and_pagination(client):
+    from types import SimpleNamespace
+    from th_evi.analyst_data import record
+    assert client.get(BASE+"history").status_code == 401
+    login(client,"manager")
+    pin = SimpleNamespace(site="Meta Mall",province="Chiang Mai",lat=18.82,lon=99.04,year=2026,heatmap=None)
+    for role in ("viewer","analyst"):
+        assert client.post(BASE+"staff",json={"username":role,"password":PASSWORD,"role":role}).is_success
+    record(SimpleNamespace(username="manager"),pin,"area")
+    for _ in range(26):
+        record(SimpleNamespace(username="analyst"),pin,"pair")
+    page = client.get(BASE+"history").json()
+    assert len(page["items"]) == 25 and page["more"]
+    assert len(client.get(BASE+"history?before="+str(page["items"][-1]["id"])).json()["items"])==2
+    login(client,"viewer")
+    assert client.get(BASE+"history").status_code==403
+    login(client,"analyst")
+    assert client.post(REPORTS[0],json={}).status_code==422
+    page = client.get(BASE+"history?username=manager").json()
+    assert all(row["username"]=="analyst" for row in page["items"])
+    assert len(client.get(BASE+"history?before="+str(page["items"][-1]["id"])).json()["items"])==1

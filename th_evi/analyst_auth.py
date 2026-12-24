@@ -100,9 +100,10 @@ def same_site(request: Request):
         raise HTTPException(415)
 
 
-def reports(user=Depends(staff), check=Depends(same_site)):
+def reports(user=Depends(staff)):
     if user.role not in ("analyst", "admin"):
         raise HTTPException(403, "ไม่มีสิทธิ์ดาวน์โหลดรายงาน")
+    return user
 
 
 def admin(user=Depends(staff)):

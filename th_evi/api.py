@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 from typing import Any, Literal
 
-from . import analyst_auth
+from . import analyst_auth, analyst_data
 from fastapi import Request, Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import Response, FileResponse, HTMLResponse, JSONResponse
@@ -86,8 +86,9 @@ from .owner_pdf import router as owner_pdf_router
 
 app = FastAPI(title="TH-EVI", version="0.2.0")
 app.include_router(analyst_auth.router)
-app.include_router(area_pdf_router, dependencies=[Depends(analyst_auth.reports)])
-app.include_router(owner_pdf_router, dependencies=[Depends(analyst_auth.reports)])
+app.get("/api/heatmap/display")(analyst_data.map_payload)
+app.include_router(area_pdf_router, dependencies=[Depends(analyst_auth.same_site), Depends(analyst_auth.reports)])
+app.include_router(owner_pdf_router, dependencies=[Depends(analyst_auth.same_site), Depends(analyst_auth.reports)])
 app.add_middleware(GZipMiddleware, minimum_size=100_000, compresslevel=4)
 app.include_router(owner_proposal_router)
 app.include_router(executive_router)

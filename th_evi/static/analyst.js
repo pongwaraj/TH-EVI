@@ -72,7 +72,16 @@ async function json(url,signal){
   if(!response.ok) throw Error(String(response.status));
   return response.json();
 }
+const mapCache = new Map();
+function mapUrl(province, resolution_km){
+  return '/api/heatmap/display?'+new URLSearchParams({province,year,resolution_km});
+}
+// Start the default map while the account and province list load in parallel.
+const initialUrl = mapUrl('Chiang Mai','1');
+let initialMap = json(initialUrl).catch(()=>null);
 async function loadMap(){
+  el('loading').hidden=false;
+  el('loading').textContent='กำลังโหลด '+el('province').selectedOptions[0].text+'…';
   request?.abort();
   request = new AbortController();
   const {signal} = request;
@@ -87,11 +96,18 @@ async function loadMap(){
   el('coords').disabled = el('search').querySelector('button').disabled = true;
   statusText('กำลังโหลดแผนที่ '+el('province').selectedOptions[0].text+'…');
   try {
-    const params = new URLSearchParams({province,year,scenario:'base',mode:'urban',resolution_km:el('grid').value,method:'auto'});
-    const data = await json('/api/heatmap?'+params,signal);
+    const url = mapUrl(province,el('grid').value);
+    const hit = mapCache.get(url);
+    const pending = url===initialUrl ? initialMap : null;
+    initialMap=null;
+    const data = hit && hit.until>Date.now() ? hit.data : (await pending) || await json(url,signal);
     if(signal.aborted) return;
     if(!data.points?.length) throw Error('Empty map');
     HeatCells.prepare(data);
+    if(data!==hit?.data){
+      mapCache.set(url,{data,until:Date.now()+300000});
+      if(mapCache.size>4) mapCache.delete(mapCache.keys().next().value);
+    }
     HeatCells.describeScale(data);
     el('province-scale').textContent = el('province-scale').textContent.split(' คลิกเพื่อ')[0];
     latestHeatmapData = data;
@@ -113,14 +129,20 @@ async function loadMap(){
     statusText('โหลดแผนที่ไม่ได้ ลองเปลี่ยนจังหวัดหรือขนาดกริด',true);
     el('retry').hidden = false;
     el('retry').onclick = loadMap;
+  } finally {
+    if(!signal.aborted) el('loading').hidden=true;
     console.error(error);
   }
 }
+const provincesReady=Promise.all([json('/api/analyst/provinces'),json('/api/heatmap/coverage').catch(()=>null)]).catch(()=>null);
+let firstLoad=true;
 async function start(){
   el('retry').hidden = true;
   el('grid').disabled = true;
   try{
-    const [list,coverage] = await Promise.all([json('/api/analyst/provinces'),json('/api/heatmap/coverage').catch(()=>null)]);
+    const ready=firstLoad && await provincesReady;
+    firstLoad=false;
+    const [list,coverage] = ready || await Promise.all([json('/api/analyst/provinces'),json('/api/heatmap/coverage').catch(()=>null)]);
     const select = el('province');
     select.replaceChildren();
     for(const {label,value} of list){
@@ -134,6 +156,7 @@ async function start(){
     select.disabled = el('grid').disabled = false;
     await loadMap();
   }catch(error){
+    el('loading').hidden=true;
     statusText('โหลดรายชื่อจังหวัดไม่ได้',true);
     el('retry').hidden = false;
     el('retry').onclick = start;
@@ -161,5 +184,62 @@ el('reports').addEventListener('click',event=>{
 staffSession.then(user=>{
   canDownload = user.role !== 'viewer';
   if(!canDownload) document.querySelector('aside h2').textContent='ตำแหน่งที่เลือก';
+  if(canDownload){
+    el('recent').hidden=false;
+    el('scope').textContent=(user.role==='admin'?'ทุกคนในทีม':'เฉพาะของคุณ')+' · เวลาไทย · เปิดหมุดเดิมด้วยข้อมูลปัจจุบันและค่าเริ่มต้น';
+  }
   start();
 }).catch(()=>statusText('ตรวจสอบสิทธิ์ไม่ได้ กรุณาโหลดใหม่',true));
+
+let historyCursor = 0;
+async function showHistory(reset){
+  if(reset){
+    historyCursor=0;
+    el('events').replaceChildren();
+    el('historyBox').showModal();
+  }
+  el('older').hidden=true;
+  el('historyStatus').textContent='กำลังโหลด…';
+  el('recent').disabled=true;
+  try{
+    const page=await json('/api/analyst/history?before='+historyCursor);
+    for(const item of page.items){
+      const row=document.createElement('article');
+      const title=document.createElement('strong');
+      const meta=document.createElement('div');
+      const open=document.createElement('button');
+      const province=Array.from(el('province').options).find(o=>o.value===item.province);
+      const kind={area:'Area Analysis',owner:'Owner Analysis',pair:'Area + Owner · ZIP'}[item.kind];
+      title.textContent=(item.site||'ไม่ระบุชื่อ')+' · '+(province?.text||item.province);
+      const when=new Date(item.created*1000).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'});
+      meta.textContent=[kind,item.username,when,item.lat.toFixed(5)+', '+item.lon.toFixed(5)].join(' · ');
+      open.textContent='เปิดหมุด';
+      open.disabled=!province||province.disabled;
+      open.onclick=async()=>{
+        el('historyBox').close();
+        const grid=String(item.grid);
+        const target=['1','0.5','0.25'].includes(grid)?grid:'1';
+        if(latestHeatmapData?.province!==item.province||el('grid').value!==target){
+          el('province').value=item.province;
+          el('grid').value=target;
+          const pending=loadMap();
+          const active=request;
+          await pending;
+          if(active!==request||!latestHeatmapData) return;
+        }
+        choose(item.lat,item.lon);
+        const field=el('reports').querySelector('input[maxlength]');
+        if(field) field.value=item.site;
+      };
+      row.append(title,meta,open);
+      el('events').append(row);
+      historyCursor=item.id;
+    }
+    el('older').hidden=!page.more;
+    el('historyStatus').textContent=historyCursor?'':'ยังไม่มีรายงานที่สร้างสำเร็จ';
+  }catch{
+    el('historyStatus').textContent='โหลดประวัติไม่ได้ กรุณาปิดแล้วลองอีกครั้ง';
+  }finally{el('recent').disabled=false;}
+}
+el('recent').onclick=()=>showHistory(true);
+el('older').onclick=()=>showHistory(false);

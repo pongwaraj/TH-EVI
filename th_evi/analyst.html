@@ -6,16 +6,22 @@
 <link rel="icon" href="/static/tce-logo.png">
 <title>TH-EVI Analyst | วิเคราะห์ทำเล</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="/static/analyst.css">
+<link rel="stylesheet" href="/static/analyst.css?v=8">
 <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script defer src="/static/heat-cells.js"></script>
 <script defer src="/static/proposal-heatmap.js"></script>
 <script defer src="/static/area-report.js?v=40"></script>
 <script defer src="/static/staff.js"></script>
-<script defer src="/static/analyst.js"></script>
+<script defer src="/static/analyst.js?v=8"></script>
 </head>
 <body>
-<header><img src="/static/tce-logo.png" alt="TCE"><h1>TH-EVI <span>Analyst</span></h1><time></time><button id="manage" hidden>จัดการทีม</button><button id="logout">ออกจากระบบ</button></header>
+<header><img src="/static/tce-logo.png" alt="TCE"><h1>TH-EVI <span>Analyst</span></h1><time></time><button id="recent" hidden>ประวัติ</button><button id="manage" hidden>จัดการทีม</button><button id="logout">ออกจากระบบ</button></header>
+<dialog id="historyBox">
+<div class="row"><h2>ประวัติรายงาน</h2><button onclick="this.closest('dialog').close()">ปิด</button></div>
+<p id="scope"></p>
+<div id="events"></div>
+<p role="status" id="historyStatus"></p><button id="older" hidden>โหลดรายการก่อนหน้า</button>
+</dialog>
 <dialog id="team">
 <div class="row"><h2>จัดการทีม</h2><button onclick="this.closest('dialog').close()">ปิด</button></div>
 <form id="invite">
@@ -35,7 +41,7 @@
 <div class="layers"><select id="metric" aria-label="ชั้นข้อมูล"><option value="demand">ความต้องการในพื้นที่</option><option value="net">โอกาสหลังหักการแข่งขัน</option></select>
 <select id="grid" aria-label="ขนาดกริด"><option value="1">1 กม.</option><option value="0.5">500 ม.</option><option value="0.25">250 ม.</option></select>
 <button id="focus" aria-label="กลับไปยังหมุดหรือดูทั้งจังหวัด">⌖</button></div>
-<div id="map"></div>
+<div class="mapFrame"><div id="map"></div><div id="loading" role="status">กำลังเตรียมแผนที่…</div></div>
 <div class="legend"><span>ต่ำ</span><i></i><span>สูง</span><small id="province-scale" hidden></small></div>
 </section>
 <aside>

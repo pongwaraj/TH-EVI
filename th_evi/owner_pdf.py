@@ -4,7 +4,8 @@ import json
 from io import BytesIO
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from fastapi import APIRouter, HTTPException, Response
+from . import analyst_data, analyst_auth
+from fastapi import Depends, APIRouter, HTTPException, Response
 
 from .area_maps import heat_page
 from .area_pdf import DATA, GREY, HERE, MINT, NAVY, TEAL, WHITE, Pin, Report
@@ -223,12 +224,14 @@ class OwnerReport(Report):
 
 
 @router.post("/api/owner-analysis.pdf")
-def download_owner(pin: OwnerPin):
+def download_owner(pin: OwnerPin, user=Depends(analyst_auth.reports)):
     if not pin.province.strip() or pin.heatmap.year != pin.year:
         raise HTTPException(422, "ข้อมูลพื้นที่ไม่ตรงกับแผนที่")
     report = OwnerReport(pin)
+    pdf = report.render()
+    analyst_data.record(user, pin, "owner")
     return Response(
-        report.render(),
+        pdf,
         media_type="application/pdf",
         headers={
             "Content-Disposition": "attachment; filename=TH-EVI-Owner-Analysis.pdf",
@@ -238,7 +241,7 @@ def download_owner(pin: OwnerPin):
 
 
 @router.post("/api/analysis-pair.zip")
-def pair(pin: OwnerPin):
+def pair(pin: OwnerPin, user=Depends(analyst_auth.reports)):
     if not pin.competition_map or pin.year != pin.heatmap.year:
         raise HTTPException(422, "ข้อมูลแผนที่ไม่ครบ")
     from .spatial import _slug_for_province
@@ -255,6 +258,7 @@ def pair(pin: OwnerPin):
             archive.writestr("Owner-Analysis.pdf", owner.render())
     except ValueError as error:
         raise HTTPException(422, "ข้อมูลพื้นที่ไม่เพียงพอ") from error
+    analyst_data.record(user, pin, "pair")
     return Response(
         output.getvalue(),
         media_type="application/zip",
