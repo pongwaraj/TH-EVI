@@ -1,5 +1,9 @@
 """Analyst map payloads and generation history."""
 import time
+import logging
+from sqlalchemy import LargeBinary, delete
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from fastapi import Depends, HTTPException, Query
 from sqlalchemy import Column, Float, Index, Integer, String, Table, select
@@ -55,17 +59,50 @@ def compact(surface):
     return result
 
 
+snapshot = Table("analyst_default_map", auth.schema,
+    Column("year", Integer, primary_key=True),
+    Column("created", Integer, nullable=False),
+    Column("payload", LargeBinary, nullable=False))
+
+
+def shared_map(year, payload=None):
+    try:
+        if auth.engine().dialect.name != "postgresql":
+            return
+        with auth.engine().begin() as db:
+            if year is None:
+                db.execute(delete(snapshot))
+            elif payload is None:
+                return db.scalar(select(snapshot.c.payload).where(snapshot.c.year == year,
+                    snapshot.c.created > int(time.time())-21600))
+            else:
+                values = dict(created=int(time.time()), payload=payload)
+                db.execute(pg_insert(snapshot).values(year=year, **values)
+                    .on_conflict_do_update(index_elements=["year"], set_=values))
+    except SQLAlchemyError:
+        logging.getLogger(__name__).warning("Default heatmap cache unavailable")
+
+
 # The same public data as /api/heatmap, without POI details or staff information.
 def map_payload(province: str, year: int, resolution_km: float):
     if (province not in dict(THAILAND_PROVINCE_PAIRS).values()
             or resolution_km not in (1, .5, .25) or not 2025 <= year <= 2050):
         raise HTTPException(422)
+    headers = {"Cache-Control": "public, max-age=300",
+               "Vercel-CDN-Cache-Control": "public, s-maxage=900, stale-while-revalidate=300"}
+    default = province == "Chiang Mai" and resolution_km == 1 and year == time.gmtime(time.time()+25200).tm_year
+    if default:
+        cached = shared_map(year)
+        if cached:
+            from fastapi import Response
+            return Response(cached, media_type="application/json", headers=headers)
     try:
         surface = generate_province_heatmap(province=province, year=year, scenario="base",
             mode="urban", resolution_km=resolution_km, method="auto")
     except ValueError as error:
         raise HTTPException(422, "ข้อมูลไม่เพียงพอ") from error
     from fastapi.responses import JSONResponse
-    return JSONResponse(compact(surface), headers={
-        "Cache-Control": "public, max-age=300",
-        "Vercel-CDN-Cache-Control": "public, s-maxage=900, stale-while-revalidate=300"})
+    response = JSONResponse(compact(surface), headers=headers)
+    if default:
+        shared_map(year, response.body)
+    return response

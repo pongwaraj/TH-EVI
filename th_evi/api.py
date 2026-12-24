@@ -761,6 +761,7 @@ def _duplicate_reference_values(config: dict[str, Any], row: Any) -> dict[str, A
 
 
 def _clear_reference_caches() -> None:
+    analyst_data.shared_map(None)
     from .market import calibration
     calibration.cache_clear()
     from .area_engine import clear_caches
