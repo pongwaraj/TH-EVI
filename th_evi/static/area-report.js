@@ -9,7 +9,7 @@ async function downloadAreaPdf(button) {
   for (const field of panel.querySelectorAll('input[name]')) {
 
     if (!field.reportValidity()) {
-      field.closest('details').open = true;
+      panel.querySelectorAll('details').forEach(d=>{if(d.contains(field))d.open=true});
       field.focus();
       return;
     }

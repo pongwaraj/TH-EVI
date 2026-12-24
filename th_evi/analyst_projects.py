@@ -102,3 +102,14 @@ def save(pid, body, user):
             db.execute(changes.insert().values(project=pid, revision=revision, at=now,
                 actor=user.username, stage=body.stage))
         return dict(find(db, user, pid))
+
+
+@router.post("/preview", dependencies=[Depends(auth.same_site)])
+def preview(pin: Pin, user=Depends(auth.reports)):
+    from .area_pdf import Report
+    if pin.province not in dict(THAILAND_PROVINCE_PAIRS).values() or pin.heatmap or pin.competition_map:
+        raise HTTPException(422)
+    report = Report(pin)
+    plan = report.proposal
+    return {"station": plan.description, "basis": plan.basis.splitlines()[0],
+            "rivals": sum(distance <= 3 for distance, _ in report.rivals)}

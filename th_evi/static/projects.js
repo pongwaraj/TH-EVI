@@ -99,6 +99,7 @@ async function openProject(item){
   for(const field of panel.querySelectorAll('[name]')) field.value=d[field.name]??'';
   panel.querySelector('.saveProject').textContent='บันทึกการเปลี่ยนแปลง';
   panel.querySelector('.saveState').textContent='เจ้าของงาน '+item.owner+' · '+thaiTime(item.updated);
+  requestSummary();
   showTimeline(panel,item.id);
   statusText(d.year===year?'เปิดโครงการแล้ว · ปักหมุดใหม่เพื่อเริ่มงานใหม่':'เปิดด้วยข้อมูลปีปัจจุบัน จากโครงการปี '+(d.year+543));
 }

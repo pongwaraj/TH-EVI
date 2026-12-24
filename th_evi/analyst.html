@@ -6,14 +6,15 @@
 <link rel="icon" href="/static/tce-logo.png">
 <title>TH-EVI Analyst | วิเคราะห์ทำเล</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="/static/analyst.css?v=11">
+<link rel="stylesheet" href="/static/analyst.css?v=91">
 <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script defer src="/static/heat-cells.js"></script>
 <script defer src="/static/proposal-heatmap.js"></script>
-<script defer src="/static/area-report.js?v=41"></script>
+<script defer src="/static/area-report.js?v=42"></script>
 <script defer src="/static/staff.js"></script>
-<script defer src="/static/analyst.js?v=11"></script>
-<script defer src="/static/projects.js"></script>
+<script defer src="/static/analyst.js?v=91"></script>
+<script defer src="/static/projects.js?v=91"></script>
+<script defer src="/static/workspace.js?v=91"></script>
 </head>
 <body>
 <header><img src="/static/tce-logo.png" alt="TCE"><h1>TH-EVI <span>Analyst</span></h1><time></time><button id="projects" hidden>โครงการ</button><button id="recent" hidden>ประวัติ</button><button id="manage" hidden>จัดการทีม</button><button id="logout">ออกจากระบบ</button></header>
@@ -47,21 +48,24 @@
 </dialog>
 <main>
 <section class="tools" aria-label="เลือกทำเล">
-<label>จังหวัด<select id="province" disabled><option>กำลังโหลด…</option></select></label>
-<form id="search"><label>ค้นหาด้วยพิกัด<input id="coords" placeholder="ละติจูด, ลองจิจูด" autocomplete="off" required></label><button>ไปที่หมุด</button></form>
+<label>จังหวัด<select aria-label="จังหวัด" id="province" disabled><option>กำลังโหลด…</option></select></label>
+<form id="search"><label>ค้นหาทำเล<input aria-label="ชื่อสถานที่ อำเภอ หรือละติจูด ลองจิจูด" id="coords" maxlength="160" placeholder="ชื่อสถานที่ อำเภอ หรือพิกัด" autocomplete="off" required></label><button>ค้นหา</button><div id="matches" hidden></div></form>
 </section>
 <section class="canvas" aria-label="แผนที่">
 <div class="layers"><select id="metric" aria-label="ชั้นข้อมูล"><option value="demand">ความต้องการในพื้นที่</option><option value="net">โอกาสหลังหักการแข่งขัน</option></select>
 <select id="grid" aria-label="ขนาดกริด"><option value="1">1 กม.</option><option value="0.5">500 ม.</option><option value="0.25">250 ม.</option></select>
-<button id="focus" aria-label="กลับไปยังหมุดหรือดูทั้งจังหวัด">⌖</button></div>
+<button id="focus" aria-label="กลับไปยังหมุดหรือดูทั้งจังหวัด">⌖</button><button id="extent">ทั้งจังหวัด</button></div>
 <div class="mapFrame"><div id="map"></div><div id="loading" role="status">กำลังเตรียมแผนที่…</div></div>
 <div class="legend"><span>ต่ำ</span><i></i><span>สูง</span><small id="province-scale" hidden></small></div>
 </section>
-<aside>
+<aside id="sheet">
+<button id="grip" aria-expanded="false">ดูรายละเอียด</button>
 <div id="message" role="status"></div>
 <button id="retry" hidden>ลองอีกครั้ง</button>
-<div class="row"><h2>รายงานทำเล</h2><button id="clear" hidden>ล้างหมุด</button></div>
+<div class="row"><h2>สำรวจทำเล</h2><button id="clear" hidden>ล้างหมุด</button></div>
 <div id="location">แตะแผนที่บริเวณที่มีสี หรือกรอกพิกัดด้านบน</div>
+<div id="welcome"><b>เริ่มจากจุดที่มีสีเข้ม</b><p>สีม่วงแสดงคะแนนสูงเมื่อเทียบกับจุดอื่นในจังหวัด เลือก “โอกาสหลังหักการแข่งขัน” เพื่อดูผลของสถานีใกล้เคียง</p><p>พื้นที่ไม่มีสีอาจมีคะแนนต่ำหรือข้อมูลไม่เพียงพอ</p></div>
+<div id="summary" hidden><div id="scores"></div><div id="station" aria-live="polite"></div></div>
 <div id="reports"></div>
 <div id="hint">เลือกทำเลเพื่อสร้างรายงาน</div>
 </aside>

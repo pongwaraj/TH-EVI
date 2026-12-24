@@ -12,9 +12,11 @@ let latestHeatmapData = null, marker, request;
 function currentMetric(){ return el('metric').value; }
 function statusText(message, error=false){
   el('message').textContent = message;
+  if(error) document.body.classList.remove('expanded');
   el('message').classList.toggle('error',error);
 }
 function clearPin(){
+  resetSummary();
   marker?.remove();
   marker = null;
   el('clear').hidden = true;
@@ -22,8 +24,12 @@ function clearPin(){
   el('location').textContent = 'แตะแผนที่เพื่อปักหมุด หรือกรอกพิกัดด้านบน';
   el('hint').textContent = 'เลือกทำเลเพื่อสร้างรายงาน';
 }
-function focusSite(){
-  if(marker) return map.setView(marker.getLatLng(),Math.max(map.getZoom(),13),{animate:false});
+function focusSite(whole=false){
+  if(marker && whole!==true) return map.setView(marker.getLatLng(),Math.max(map.getZoom(),13),{animate:false});
+  if(whole!==true && latestHeatmapData?.points.length){
+    const strongest=latestHeatmapData.points.reduce((a,b)=>strength(a,currentMetric())>=strength(b,currentMetric())?a:b);
+    return map.setView([strongest.lat,strongest.lon],11,{animate:false});
+  }
   const b = latestHeatmapData?.bounds;
   if(b) map.fitBounds([[b.lat_min,b.lon_min],[b.lat_max,b.lon_max]],{padding:[16,16],animate:false});
 }
@@ -56,16 +62,19 @@ function choose(lat,lon){
   if(!point) return statusText('จุดนี้อยู่นอกพื้นที่ข้อมูล กรุณาเลือกจุดใหม่หรือตรวจสอบจังหวัด',true);
   marker = L.marker([lat,lon]).addTo(map);
   focusSite();
+  el('coords').blur();
   el('coords').value = lat+', '+lon;
   el('location').textContent = el('province').selectedOptions[0].text+' · '+lat.toFixed(6)+', '+lon.toFixed(6);
   el('clear').hidden = false;
   statusText('เลือกทำเลแล้ว • แตะแผนที่เพื่อเปลี่ยนจุด');
+  showScores(point);
   if(!canDownload){
     el('hint').textContent='บัญชีนี้ดูแผนที่ได้เท่านั้น';
     return;
   }
   el('reports').innerHTML = areaReportPanel({lat,lon,province:data.province,year:data.year,scenario:data.scenario,mode:data.mode});
   setupProject();
+  arrangeReport();
   el('hint').textContent = 'หากยังไม่มีข้อมูลการใช้งานจริง ให้ใช้รายงานเพื่อคัดกรองเบื้องต้น';
 }
 async function json(url,signal){
@@ -121,6 +130,7 @@ async function loadMap(){
       if(marker && retained.panel){
         retained.panel.querySelector('[role=status]').textContent = '';
         el('reports').replaceChildren(retained.panel);
+        requestSummary();
       }
     }
   } catch(error){
@@ -174,24 +184,14 @@ el('province').onchange = el('grid').onchange = event=>{
 el('metric').onchange = draw;
 el('focus').onclick = focusSite;
 el('clear').onclick = ()=>{if(!canLeaveProject())return;clearPin();el('coords').value='';statusText('เลือกจุดใหม่บนแผนที่');};
-el('coords').oninput = ()=>{
-  if(marker){
-    if(!canLeaveProject()){const pos=marker.getLatLng();el('coords').value=pos.lat+', '+pos.lng;return;}
-    clearPin();
-    statusText('กดไปที่หมุดเพื่อยืนยันพิกัดใหม่');
-  }
-};
-el('search').onsubmit = event=>{
-  event.preventDefault();
-  if(!canLeaveProject())return;
-  const match = el('coords').value.trim().match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
-  choose(Number(match?.[1]),Number(match?.[2]));
-};
+el('coords').oninput = ()=>cancelSearch();
+el('search').onsubmit = event=>searchSite(event);
+el('extent').onclick=()=>latestHeatmapData && map.fitBounds([[latestHeatmapData.bounds.lat_min,latestHeatmapData.bounds.lon_min],[latestHeatmapData.bounds.lat_max,latestHeatmapData.bounds.lon_max]],{padding:[16,16]});
 map.on('click',e=>canLeaveProject()&&choose(e.latlng.lat,e.latlng.lng));
 el('reports').addEventListener('click',event=>{
   if(marker && event.target.closest('button') && !map.getBounds().pad(-0.08).contains(marker.getLatLng())) focusSite();
 },true);
-staffSession.then(user=>{
+window.addEventListener('DOMContentLoaded',()=>staffSession.then(user=>{
   canDownload = user.role !== 'viewer';
   if(!canDownload) document.querySelector('aside h2').textContent='ตำแหน่งที่เลือก';
   if(canDownload){
@@ -200,7 +200,7 @@ staffSession.then(user=>{
     el('scope').textContent=(user.role==='admin'?'ทุกคนในทีม':'เฉพาะของคุณ')+' · เวลาไทย · เปิดหมุดเดิมด้วยข้อมูลปัจจุบันและค่าเริ่มต้น';
   }
   start();
-}).catch(()=>statusText('ตรวจสอบสิทธิ์ไม่ได้ กรุณาโหลดใหม่',true));
+}).catch(()=>statusText('ตรวจสอบสิทธิ์ไม่ได้ กรุณาโหลดใหม่',true)));
 
 let historyCursor = 0;
 async function showHistory(reset){

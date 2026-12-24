@@ -96,3 +96,77 @@ header button{flex:1;white-space:nowrap}
 #filterStage{width:100%}
 #projectList button{grid-template-columns:1fr}
 }
+
+/* Map workspace */
+body{overflow:hidden}
+header{height:60px}
+main{height:calc(100dvh - 60px);gap:10px;padding:10px;grid-template-columns:minmax(0,1fr) 374px}
+.tools{padding:9px 14px}
+#search{position:relative}
+#matches{position:absolute;top:100%;left:0;right:0;z-index:2000;background:white;box-shadow:0 8px 30px #112e4833;border-radius:12px;padding:9px;max-height:38dvh;overflow:auto}
+#matches button{display:block;background:white;color:#123554;width:100%;text-align:left;border-bottom:1px solid #edf3f5;font-size:14px}
+#matches button:hover{background:#e4f4f1}
+#extent{background:#edf3f5;color:#123554;white-space:nowrap;font-size:13px}
+#sheet{padding:16px}
+#sheet .row{margin:8px 0}
+#grip{display:none}
+#location{font-size:13px}
+#hint,.selected #message:not(.error){display:none}
+#welcome{margin-top:20px;background:#eef7f6;padding:18px;border-radius:14px;color:#164c51}
+#welcome p{font-size:14px;line-height:1.7}
+#scores{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#28536a;border-radius:12px;overflow:hidden;margin-top:10px}
+#scores div{background:#10334c;color:white;padding:10px 14px;font-size:13px}
+#scores b{display:block;font:600 22px Arial;color:#8df2d6}
+#scores:after{content:'คะแนนสัมพัทธ์ในจังหวัด • ไม่ใช่จำนวนครั้งชาร์จ';grid-column:1/-1;background:#edf5f7;color:#36586b;font-size:12px;padding:5px 12px}
+#station{padding:10px 2px;font-size:14px;color:#006960}
+#station small,#reports small{display:block;margin:4px 0}
+#reports [data-area-report]{margin-top:0!important}
+#reports [data-area-report] button[data-owner-pdf]{background:#006960!important;color:white!important;border:none!important}
+#reports button[data-pair]{background:#edf3f5!important;color:#11334a!important}
+#reports .projectFields{margin-top:14px}
+#reports summary{cursor:pointer}
+#reports [role=status]{overflow-wrap:anywhere}
+.layers{padding:6px 10px}
+.legend{padding:5px 10px}
+#focus{flex-shrink:0}
+@media(max-width:900px){
+header{height:54px;padding:0 8px;gap:5px;flex-wrap:nowrap}
+header h1{font-size:0;width:auto;margin-right:auto}
+header h1 span{font-size:16px}
+header button{font-size:12px;padding:5px;flex:none}
+header time,header img{display:none}
+main{display:block;position:relative;height:calc(100dvh - 54px);padding:0}
+.tools{display:flex;padding:6px;gap:6px;border-radius:0}
+.tools>label{width:31%}
+.tools label{font-size:0}
+.tools input,.tools select{margin:0;padding:5px 6px}
+#search{margin:0;gap:4px}
+#search button{font-size:13px;padding:4px 9px}
+#matches{left:-47%}
+.canvas{height:calc(100% - 163px);min-height:0;border-radius:0;border:none}
+.layers{gap:4px;padding:4px}
+.layers select{padding:2px;font-size:13px;max-width:45%}
+#extent{padding:4px;font-size:12px}
+#province-scale{display:none}
+.legend{font-size:11px;padding:4px 8px}
+.legend:after{content:'เทียบในจังหวัด';margin-left:auto}
+#sheet{position:absolute;z-index:1100;bottom:0;left:0;right:0;height:109px;padding:0 14px 22px;overflow:hidden;border-radius:20px 20px 0 0;box-shadow:0 -6px 24px #0b32451a}
+.expanded #sheet{height:min(76%,690px);overflow-y:auto;overscroll-behavior:contain}
+#grip{display:block;touch-action:none;position:sticky;top:0;z-index:2;background:white;color:#006960;width:100%;font-size:13px;padding:4px}
+#grip:before{content:'';display:block;margin:0 auto 4px;width:44px;height:4px;border-radius:4px;background:#a4bec6}
+#sheet .row{margin:0}
+#sheet h2{font-size:18px}
+#message{padding:7px;font-size:13px}
+body:not(.expanded) #sheet>*:not(#grip):not(#message):not(.row):not(#retry){display:none}
+body:not(.expanded):not(.selected) #sheet .row{display:none}
+body:not(.expanded) #retry{position:absolute;top:40px;right:10px}
+#message.error{padding-right:90px}
+}
+@media(max-width:360px){header h1{display:none}.layers select{max-width:39%}}
+@media(max-height:520px) and (max-width:900px){.canvas{height:calc(100% - 108px)}#sheet{height:52px}.expanded #sheet{height:88%}.legend{display:none}}
+@media(max-width:900px){
+#sheet:has(#message.error){height:auto;min-height:109px}
+#sheet:has(#message.error) #welcome{display:none}
+#sheet:has(#message.error) #retry{position:static}
+#grip{box-shadow:0 2px 0 #edf3f5}
+}
