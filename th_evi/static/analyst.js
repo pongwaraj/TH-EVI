@@ -65,6 +65,7 @@ function choose(lat,lon){
     return;
   }
   el('reports').innerHTML = areaReportPanel({lat,lon,province:data.province,year:data.year,scenario:data.scenario,mode:data.mode});
+  setupProject();
   el('hint').textContent = 'หากยังไม่มีข้อมูลการใช้งานจริง ให้ใช้รายงานเพื่อคัดกรองเบื้องต้น';
 }
 async function json(url,signal){
@@ -162,22 +163,31 @@ async function start(){
     el('retry').onclick = start;
   }
 }
-el('province').onchange = el('grid').onchange = loadMap;
+el('province').onchange = el('grid').onchange = event=>{
+  if(latestHeatmapData&&!canLeaveProject()){
+    el('province').value=latestHeatmapData.province;
+    el('grid').value=String(latestHeatmapData.resolution_km);
+    return;
+  }
+  loadMap();
+};
 el('metric').onchange = draw;
 el('focus').onclick = focusSite;
-el('clear').onclick = ()=>{clearPin();el('coords').value='';statusText('เลือกจุดใหม่บนแผนที่');};
+el('clear').onclick = ()=>{if(!canLeaveProject())return;clearPin();el('coords').value='';statusText('เลือกจุดใหม่บนแผนที่');};
 el('coords').oninput = ()=>{
   if(marker){
+    if(!canLeaveProject()){const pos=marker.getLatLng();el('coords').value=pos.lat+', '+pos.lng;return;}
     clearPin();
     statusText('กดไปที่หมุดเพื่อยืนยันพิกัดใหม่');
   }
 };
 el('search').onsubmit = event=>{
   event.preventDefault();
+  if(!canLeaveProject())return;
   const match = el('coords').value.trim().match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
   choose(Number(match?.[1]),Number(match?.[2]));
 };
-map.on('click',e=>choose(e.latlng.lat,e.latlng.lng));
+map.on('click',e=>canLeaveProject()&&choose(e.latlng.lat,e.latlng.lng));
 el('reports').addEventListener('click',event=>{
   if(marker && event.target.closest('button') && !map.getBounds().pad(-0.08).contains(marker.getLatLng())) focusSite();
 },true);
@@ -185,6 +195,7 @@ staffSession.then(user=>{
   canDownload = user.role !== 'viewer';
   if(!canDownload) document.querySelector('aside h2').textContent='ตำแหน่งที่เลือก';
   if(canDownload){
+    el('projects').hidden=false;
     el('recent').hidden=false;
     el('scope').textContent=(user.role==='admin'?'ทุกคนในทีม':'เฉพาะของคุณ')+' · เวลาไทย · เปิดหมุดเดิมด้วยข้อมูลปัจจุบันและค่าเริ่มต้น';
   }
@@ -216,6 +227,7 @@ async function showHistory(reset){
       open.textContent='เปิดหมุด';
       open.disabled=!province||province.disabled;
       open.onclick=async()=>{
+        if(!canLeaveProject())return;
         el('historyBox').close();
         const grid=String(item.grid);
         const target=['1','0.5','0.25'].includes(grid)?grid:'1';

@@ -94,3 +94,34 @@ def test_personal_history_and_pagination(client):
     page = client.get(BASE+"history?username=manager").json()
     assert all(row["username"]=="analyst" for row in page["items"])
     assert len(client.get(BASE+"history?before="+str(page["items"][-1]["id"])).json()["items"])==1
+
+def test_project_access_and_revisions(client):
+    url = BASE+"projects"
+    payload = dict(site="Meta Mall", province="Chiang Mai", lat=18.822, lon=99.042,
+                   stage="survey", metric="net", grid=0.5, visits="11.35", payment="rent",
+                   rate="0.2345", rent="2400", notes="ตรวจพื้นที่")
+    assert client.get(url).status_code==401
+    login(client,"manager")
+    for name in ("viewer","alice","bob"):
+        assert client.post(BASE+"staff",json={"username":name,"password":PASSWORD,
+            "role":"viewer" if name=="viewer" else "analyst"}).is_success
+    login(client,"viewer")
+    assert client.get(url).status_code==403
+    assert client.post(url,json=payload).status_code==403
+    login(client,"alice")
+    for invalid in ({"site":" "},{"rent":-1},{"stage":"bad"},{"owner":"manager"}):
+        assert client.post(url,json={**payload,**invalid}).status_code==422
+    row=client.post(url,json=payload).json()
+    target=url+"/"+str(row["id"])
+    assert row["details"]["rate"]=="0.2345" and row["owner"]=="alice"
+    login(client,"bob")
+    assert client.get(url).json()==[]
+    assert client.get(target+"/timeline").status_code==404
+    assert client.put(target,json=payload).status_code==404
+    login(client,"manager")
+    assert len(client.get(url).json())==1
+    payload.update(stage="presented",revision=1)
+    assert client.put(target,json=payload).json()["revision"]==2
+    assert client.put(target,json=payload).status_code==409
+    login(client,"alice")
+    assert [e["stage"] for e in client.get(target+"/timeline").json()]==["presented","survey"]

@@ -79,3 +79,20 @@ dialog{padding:16px}dialog form{display:grid;grid-template-columns:1fr 1fr;gap:8
 #recent{background:#e4f4f1;color:#006960}
 @media(max-width:580px){header h1{font-size:0}header h1 span{font-size:17px}header button{font-size:12px}#events button{padding:6px}#historyBox h2{font-size:18px}}
 @media(prefers-reduced-motion:reduce){#loading:before{animation:none}}
+#projects{background:#7fe2cf;color:#0c253c}
+.projectFields{background:#eff7f6;padding:12px;border-radius:12px;margin:0 0 12px}
+.projectFields textarea{display:block;width:100%;resize:vertical;font:inherit;font-size:16px;border:1px solid #adcbcd;border-radius:8px;padding:8px;margin:8px 0}
+.projectFields .saveProject{width:100%}
+.timeline,.saveState,#projectCount{font-size:13px;color:#305567;white-space:pre-line;overflow-wrap:anywhere}
+#filterStage{width:42%}
+#projectList button{display:grid;grid-template-columns:1fr auto;gap:8px;width:100%;background:#f1f6f7;color:#123554;text-align:left;margin:8px 0;overflow-wrap:anywhere}
+#projectList small{grid-column:1/-1;font-weight:normal}
+#projectList span{color:#006960;font-size:14px}
+@media(max-width:600px){
+header{height:auto;flex-wrap:wrap;padding:6px 8px;justify-content:space-between}
+header h1{width:100%;font-size:16px}
+header button{flex:1;white-space:nowrap}
+#portfolio .row:nth-child(2){display:grid;grid-template-columns:1fr}
+#filterStage{width:100%}
+#projectList button{grid-template-columns:1fr}
+}

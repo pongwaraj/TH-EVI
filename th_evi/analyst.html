@@ -6,16 +6,29 @@
 <link rel="icon" href="/static/tce-logo.png">
 <title>TH-EVI Analyst | วิเคราะห์ทำเล</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="/static/analyst.css?v=8">
+<link rel="stylesheet" href="/static/analyst.css?v=11">
 <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script defer src="/static/heat-cells.js"></script>
 <script defer src="/static/proposal-heatmap.js"></script>
 <script defer src="/static/area-report.js?v=41"></script>
 <script defer src="/static/staff.js"></script>
-<script defer src="/static/analyst.js?v=10"></script>
+<script defer src="/static/analyst.js?v=11"></script>
+<script defer src="/static/projects.js"></script>
 </head>
 <body>
-<header><img src="/static/tce-logo.png" alt="TCE"><h1>TH-EVI <span>Analyst</span></h1><time></time><button id="recent" hidden>ประวัติ</button><button id="manage" hidden>จัดการทีม</button><button id="logout">ออกจากระบบ</button></header>
+<header><img src="/static/tce-logo.png" alt="TCE"><h1>TH-EVI <span>Analyst</span></h1><time></time><button id="projects" hidden>โครงการ</button><button id="recent" hidden>ประวัติ</button><button id="manage" hidden>จัดการทีม</button><button id="logout">ออกจากระบบ</button></header>
+<dialog id="portfolio">
+<div class="row"><h2>โครงการ</h2><button id="closeProjects">ปิด</button></div>
+<div class="row"><input type="search" id="findProject" placeholder="ค้นหาชื่อ จังหวัด หรือผู้ดูแล" aria-label="ค้นหาโครงการ"><select id="filterStage" aria-label="เลือกสถานะ"><option value="">ทุกสถานะ</option></select></div>
+<p role="status" id="projectCount"></p><div id="projectList"></div>
+</dialog>
+<template id="projectFields">
+<section class="projectFields">
+<label>สถานะโครงการ<select class="stage"></select></label>
+<details><summary>บันทึกการติดตาม</summary><textarea maxlength="1000" rows="3" aria-label="บันทึกการติดตาม" placeholder="สิ่งที่พบ และขั้นตอนถัดไป"></textarea><div class="timeline"></div></details>
+<button type="button" class="saveProject">บันทึกโครงการใหม่</button>
+<div class="saveState" role="status"></div>
+</section></template>
 <dialog id="historyBox">
 <div class="row"><h2>ประวัติรายงาน</h2><button onclick="this.closest('dialog').close()">ปิด</button></div>
 <p id="scope"></p>
