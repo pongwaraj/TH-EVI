@@ -1,6 +1,6 @@
 """Observed-station transfer for explicit new-site planning scenarios.
 
-One station anchors the scale, not the accuracy of the spatial choice model.
+Reference observations anchor the scale, not the spatial choice model's accuracy.
 No fleet energy, AADT conversion, unique vehicles or unseen-site validation is
 inferred. Heat-map screening scores keep their existing meaning.
 """
@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
 from math import fsum, isclose
+from pathlib import Path
 
 from .charging_energy import _number
 from .charging_profiles import (load_pilot_evidence, profile_for_province,
@@ -19,6 +20,13 @@ from .charging_profiles import (load_pilot_evidence, profile_for_province,
 from .competition import dc_competition_pressure
 from .constants import canonical_province_name
 from .poi_policy import POI_POLICY_VERSION, screening_weight
+
+
+def secondary_reference(province, year):
+    if province != "เชียงใหม่" or year != 2026:
+        return None
+    return json.loads((Path(__file__).resolve().parents[1] /
+                       "data/chiang_mai_secondary_reference_2026.json").read_text(encoding="utf-8"))
 
 
 def _positive(name, value, maximum=None):
@@ -159,8 +167,8 @@ class ProposedStation:
 
 def transfer_site_demand(*, lat, lon, year, points, competitors, reference_station_id,
                          observation, station, average_session_kwh, kernel_radius_km,
-                         outside_option_weight, scenarios):
-    """Normalize entry choice over a fixed pool anchored by one observed station.
+                         outside_option_weight, scenarios, secondary_reference=None):
+    """Normalize entry choice over a fixed pool anchored by reference evidence.
 
     POI/support values affect relative distribution only. The inferred pool is
     conditional on that distribution and choice parameters, not provincial kWh.
@@ -193,6 +201,8 @@ def transfer_site_demand(*, lat, lon, year, points, competitors, reference_stati
         raise ValueError("Competitor station IDs must be present and unique")
     if reference_station_id not in ids:
         raise ValueError("Observed reference station is missing from the province inventory")
+    if secondary_reference and secondary_reference["station_id"] == reference_station_id:
+        raise ValueError("Secondary reference must be distinct from the primary reference")
     weights = []
     for point in points:
         _number("demand_score", point["demand_score"])
@@ -204,12 +214,16 @@ def transfer_site_demand(*, lat, lon, year, points, competitors, reference_stati
                  "total_site_kw": station.total_site_kw,
                  "connector_summary": "DC CCS2"}
     choice_rows, unknowns = [], {}
+    calibration_rows = []
     reference_share = 0.0
     for point, weight in zip(points, weights):
         pressure = dc_competition_pressure(point["lat"], point["lon"], competitors, kernel_radius_km)
         candidate_pressure = dc_competition_pressure(point["lat"], point["lon"], [candidate], kernel_radius_km)["pressure"]
         reference = next((row for row in pressure["contributions"] if row["station_id"] == reference_station_id), None)
         ref_utility = reference["pressure"] if reference else 0
+        secondary = next((r for r in pressure["contributions"] if secondary_reference
+                          and r["station_id"] == secondary_reference["station_id"]), None)
+        secondary_pressure = secondary["pressure"] if secondary else 0.
         normalized = weight / total_weight
         denom = outside_option_weight + pressure["pressure"]
         reference_share += normalized * ref_utility / denom
@@ -220,6 +234,15 @@ def transfer_site_demand(*, lat, lon, year, points, competitors, reference_stati
                     unknowns[row["station_id"]] = {k: row.get(k) for k in
                                                   ("station_id", "name", "charging_type", "max_kw", "guns", "power_evidence")}
         choice_rows.append((normalized, pressure["pressure"], candidate_pressure))
+        calibration_rows.append((normalized, pressure["pressure"], ref_utility, secondary_pressure))
+    dual = None
+    if secondary_reference:
+        dual = fit_secondary_reference(calibration_rows, observation, secondary_reference,
+                                       outside_option_weight)
+        multiplier = dual["secondary_utility_multiplier"]
+        choice_rows = [(w, existing + (multiplier-1)*p, new)
+                       for (w, existing, new), (_, _, _, p) in zip(choice_rows, calibration_rows)]
+        reference_share = dual["primary_model_share"]
     _positive("reference_model_share", reference_share)
     inferred_pool = observation["connector_kwh_per_calendar_day"] / reference_share
     capacity = station.connector_capacity(average_session_kwh)
@@ -264,7 +287,7 @@ def transfer_site_demand(*, lat, lon, year, points, competitors, reference_stati
                                        "shifted_from_existing_stations": existing_before - existing_after,
                                        "shifted_from_outside": outside_before - outside_after,
                                        "balance_error": balance}})
-    return {"method": "observed_station_transfer_v1", "status": "conditional_estimate_not_validated",
+    result = {"method": "observed_station_transfer_v1", "status": "conditional_estimate_not_validated",
             "estimate_available": True, "forecast_available": False,
             "new_site_validation_available": False, "unique_vehicles_per_day": None,
             "unit": "charging_event_equivalents_not_unique_vehicles",
@@ -289,6 +312,58 @@ def transfer_site_demand(*, lat, lon, year, points, competitors, reference_stati
                             "Charging-event equivalents are not unique vehicles; session energy is explicit.",
                             "Demand timing within opening hours is explicit; availability uses an independent outage scenario.",
                             "Public access, relative site attractiveness and market multipliers are scenario assumptions."]}
+    if dual:
+        result["reference_calibration"] = dual
+        result["assumptions"]["fitted_competitor_weights"] = {
+            secondary_reference["station_id"]: dual["secondary_utility_multiplier"]}
+        result["limitations"][0] = "Two fitted reference stations; reconstruction is not independent new-site validation."
+        result["limitations"].append("Secondary daily visits are operator-reported typical days, with assumed session energy and no dated daily series.")
+    return result
+
+
+def fit_secondary_reference(rows, observation, secondary, outside):
+    """Fit one rival appeal and a common energy pool to two distinct anchors.
+
+    Keep the measured primary kWh. Secondary kWh is explicitly a proxy from
+    reported typical visits and fixed session energy, never the peak-day count.
+    No candidate data enter the fit and no extra market is added per anchor.
+    """
+    primary = observation["connector_kwh_per_calendar_day"]
+    target = secondary["typical_visits_per_day"] * secondary["assumed_session_kwh"]
+    _positive("secondary_energy", target)
+    def shares(multiplier):
+        a, b = [], []
+        for weight, existing, ref, p in rows:
+            denominator = outside + existing + (multiplier-1)*p
+            a.append(weight*ref/denominator)
+            b.append(weight*p*multiplier/denominator)
+        return fsum(a), fsum(b)
+    if not any(p > 0 for _, _, _, p in rows):
+        raise ValueError("Secondary reference is missing or ineligible in activity support")
+    lo, hi = 1e-6, 1e6
+    ratio = target/primary
+    def relative(m):
+        a, b = shares(m)
+        return b/a if a else float('inf')
+    if not relative(lo) <= ratio <= relative(hi):
+        raise ValueError("Secondary reference ratio is outside fitting bounds")
+    for _ in range(70):
+        mid = (lo*hi)**.5
+        if relative(mid) < ratio:
+            lo = mid
+        else:
+            hi = mid
+    multiplier = (lo*hi)**.5
+    a, b = shares(multiplier)
+    pool = primary/a
+    return dict(method="two_station_energy_and_appeal_fit_v1", independent_validation=False,
+                primary_model_share=a, secondary_model_share=b,
+                secondary_utility_multiplier=multiplier,
+                primary_observed_kwh_per_day=primary, primary_reconstructed_kwh_per_day=pool*a,
+                secondary_reference=dict(secondary), secondary_target_kwh_per_day=target,
+                secondary_reconstructed_kwh_per_day=pool*b,
+                secondary_reconstructed_visits_per_day=pool*b/secondary["assumed_session_kwh"],
+                single_primary_secondary_visits_per_day=(primary/shares(1)[0])*shares(1)[1]/secondary["assumed_session_kwh"])
 
 
 def preview_site_demand(*, province, lat, lon, year, station, average_session_kwh=None,
@@ -302,6 +377,7 @@ def preview_site_demand(*, province, lat, lon, year, station, average_session_kw
     session_energy = resolve_dc_session_energy(canonical, average_session_kwh)
     average_session_kwh = session_energy["average_session_kwh"]
     config, evidence, observation, validation = reference_evidence(canonical)
+    secondary = secondary_reference(canonical, year)
     if any(int(observation[key][:4]) != year for key in ("start_date", "end_date")):
         raise ValueError("Reference transfer is only available for the observed calendar year")
     surface = fixed_surface(canonical, year, "base", "urban")
@@ -328,6 +404,7 @@ def preview_site_demand(*, province, lat, lon, year, station, average_session_kw
         station=station, average_session_kwh=average_session_kwh,
         kernel_radius_km=kernel_radius_km, outside_option_weight=outside_option_weight,
         scenarios=scenarios,
+        secondary_reference=secondary,
     )
     if canonical == "เชียงใหม่" and year == 2026 and station.operating_hours == 24:
         from .demand_calibration import curve
@@ -339,5 +416,6 @@ def preview_site_demand(*, province, lat, lon, year, station, average_session_kw
                   session_energy_basis=session_energy,
                   public_access_assumed=True, daily_demand_holdout=validation,
                   spatial_weight_method=POI_POLICY_VERSION + "_activity_only",
-                  evidence_sha256=sha256(json.dumps(evidence, sort_keys=True).encode()).hexdigest())
+                  evidence_sha256=sha256(json.dumps(dict(primary=evidence, secondary=secondary),
+                                                    sort_keys=True).encode()).hexdigest())
     return result

@@ -97,7 +97,8 @@ def apply_airport(result, values, overlap=.5, weights=None):
         return result
     a = result["assumptions"]
     kwh = a["average_session_kwh"]
-    airports = context(values, kwh, overlap, weights or {})
+    fitted = a.get("fitted_competitor_weights", {})
+    airports = context(values, kwh, overlap, {**fitted, **(weights or {})})
     if not airports:
         return result
     a["airport"] = dict(sources=airports, assumptions=dict(PARAMS, overlap=overlap), calibrated=False)

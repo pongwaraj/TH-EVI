@@ -1,0 +1,15 @@
+{
+  "station_id": "super_ev_hub_cultural_center",
+  "name": "Super EV Hub Chiang Mai Cultural Center",
+  "year": 2026,
+  "typical_visits_per_day": 130,
+  "peak_visits_per_day_context_only": 300,
+  "visits_source": "User-supplied operator/field report, also recorded in data/station_ground_truth.csv; no dated daily series supplied",
+  "assumed_session_kwh": 30,
+  "energy_basis": "Planning proxy, not measured connector energy at this station",
+  "total_site_kw": 720,
+  "guns": 12,
+  "configuration_source_url": "https://evpowerenergy.com/en/super-ev-hub/old-chiang-mai",
+  "fit_scope": "Chiang Mai observed-transfer previews in 2026; fixed reference energy independent of caller session energy",
+  "independent_validation_available": false
+}

@@ -192,6 +192,7 @@ def test_api_surfaces_new_site_validation_separately_from_order_energy_holdout()
 
 def test_shared_preview_excludes_legacy_traffic_session_scale_and_checks_support(monkeypatch):
     from th_evi import area_engine, spatial
+    monkeypatch.setattr("th_evi.site_demand.secondary_reference", lambda *args: None)
     point = {"lat": 18.8, "lon": 99, "demand_score": 100,
              "zone_score": 0, "business_area_score": 0, "poi_score": 5, "model_sessions": 1000000}
     monkeypatch.setattr(area_engine, "fixed_surface", lambda *args: {

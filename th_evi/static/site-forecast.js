@@ -664,7 +664,12 @@
         if (alt) detail(`ขนาดขั้นต่ำที่ทดสอบสำหรับยอดรถเท่ากันและรอเฉลี่ยไม่เกิน 5 นาที · ${alt.kw} kW รวม ${alt.bays} ช่องจอด (รอ ${minutes(alt.wait_minutes)} นาที)`);
         else if (visits > 0) detail('ควรประเมินขนาดสถานีเพิ่มเติม');
       }
-      const adjusted = window.THEVICalibration(result.calibration, request.station.total_site_kw);
+      const fitted = result.reference_calibration;
+      if (fitted) {
+        detail('ปรับเทียบ Meta Mall และ Super EV Hub ศูนย์วัฒนธรรม โดยใช้ยอดวันปกติ 130 คัน/วัน');
+        detail('ศูนย์วัฒนธรรมใช้พลังงานเฉลี่ย 30 kWh/คันในการปรับเทียบ ยอด 300 คันเป็นข้อมูลวันพีก การปรับเทียบยังไม่มีผลทดสอบกับสถานีใหม่');
+      }
+      const adjusted = fitted ? null : window.THEVICalibration(result.calibration, request.station.total_site_kw);
       if (adjusted) {
         const comparison = document.createElement('div');
         comparison.className = 'sf-detail';
