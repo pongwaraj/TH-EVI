@@ -292,6 +292,54 @@ def heatmap_transport(surface: dict) -> dict:
     return {**surface, "points": points, "support_evidence": evidence}
 
 
+def poi_coordinate_basis(row):
+    if row.get("verification_status") == "coordinate_estimated":
+        return "estimated"
+    if row.get("verification_status") in {"source_pending_review", "osm_bounds_checked"}:
+        return "source_recorded"
+    source = (row.get("source") or row.get("source_url") or "").lower()
+    if not source.strip():
+        return "missing_source"
+    if any(marker in source for marker in ("seed", "estimate", "approximate")):
+        return "estimated"
+    return "source_recorded"
+
+
+def chiang_mai_quality(cell, pois):
+    """Evidence for screening a pin, independent of map zoom and financial projections."""
+    from .competition import distance_km
+    from .traffic import PIN_RADIUS_M
+
+    if cell["eligibility_status"] == "outside_support":
+        return {"level": "outside_support", "financial_projection": False}
+    traffic = cell["traffic"]
+    local_count = (traffic["status"] == "section_match"
+                   and traffic["road_distance_m"] <= PIN_RADIUS_M)
+    nearby = [poi for poi in pois if distance_km(
+        cell["lat"], cell["lon"], float(poi["lat"]), float(poi["lon"])) <= 0.5]
+    basis = Counter(poi_coordinate_basis(poi) for poi in nearby)
+    checks = []
+    if not local_count:
+        checks.append("traffic_count")
+    if cell.get("competition_unknown_count"):
+        checks.append("charger_specifications")
+    if any(poi.get("verification_status") == "source_pending_review" for poi in nearby):
+        checks.append("poi_source_review")
+    if not nearby or basis["estimated"] or basis["missing_source"]:
+        checks.append("poi_coordinates")
+    return {
+        "level": "needs_review" if checks else "screening_only",
+        "financial_projection": False,
+        "traffic_status": traffic["status"],
+        "pin_aadt": traffic["counter"]["aadt"] if local_count else None,
+        "section_passenger_aadt": traffic["counter"].get("passenger_aadt") if local_count else None,
+        "site_traffic_measured": False,
+        "poi_radius_m": 500,
+        "poi_coordinate_basis": dict(basis),
+        "review_required": checks,
+    }
+
+
 def analyze_area_cell(lat: float, lon: float, province: str, year: int, scenario: str, mode: str, resolution_km: float) -> dict:
     if not (isfinite(lat) and isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
         raise ValueError("Invalid click coordinates")
@@ -319,7 +367,11 @@ def analyze_area_cell(lat: float, lon: float, province: str, year: int, scenario
         from .traffic import road_context, context_text
         result["traffic"] = road_context(lat, lon)
         result["traffic_note"] = context_text(result["traffic"])
-    if cell and cell["competition_unknown_count"]:
+    if canonical_province_name(province) == "เชียงใหม่":
+        from .spatial import load_pois_for_province
+        result["data_quality"] = chiang_mai_quality(
+            result, load_pois_for_province(province) if cell else [])
+    if cell and cell.get("competition_unknown_count"):
         result["warnings"].append("Some nearby stations have unconfirmed DC type, power or connector counts; competition can be understated.")
     return result
 

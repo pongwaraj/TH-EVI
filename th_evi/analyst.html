@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/static/tce-logo.png">
+<title>TH-EVI Analyst | วิเคราะห์ทำเล</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/static/analyst.css">
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script defer src="/static/heat-cells.js"></script>
+<script defer src="/static/proposal-heatmap.js"></script>
+<script defer src="/static/area-report.js?v=40"></script>
+<script defer src="/static/staff.js"></script>
+<script defer src="/static/analyst.js"></script>
+</head>
+<body>
+<header><img src="/static/tce-logo.png" alt="TCE"><h1>TH-EVI <span>Analyst</span></h1><time></time><button id="manage" hidden>จัดการทีม</button><button id="logout">ออกจากระบบ</button></header>
+<dialog id="team">
+<div class="row"><h2>จัดการทีม</h2><button onclick="this.closest('dialog').close()">ปิด</button></div>
+<form id="invite">
+<label>ชื่อผู้ใช้<input name="username" pattern="[A-Za-z0-9_.\-]{3,48}" autocomplete="off" required placeholder="a-z, 0-9 อย่างน้อย 3 ตัว"></label>
+<label>รหัสผ่าน<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password" required placeholder="อย่างน้อย 12 ตัว"></label>
+<label>สิทธิ์<select name="role"></select></label><button>เพิ่มพนักงาน</button>
+</form>
+<p>การบันทึกสิทธิ์จะให้พนักงานเข้าสู่ระบบใหม่</p>
+<div id="feedback" role="status"></div><div id="members"></div>
+</dialog>
+<main>
+<section class="tools" aria-label="เลือกทำเล">
+<label>จังหวัด<select id="province" disabled><option>กำลังโหลด…</option></select></label>
+<form id="search"><label>ค้นหาด้วยพิกัด<input id="coords" placeholder="ละติจูด, ลองจิจูด" autocomplete="off" required></label><button>ไปที่หมุด</button></form>
+</section>
+<section class="canvas" aria-label="แผนที่">
+<div class="layers"><select id="metric" aria-label="ชั้นข้อมูล"><option value="demand">ความต้องการในพื้นที่</option><option value="net">โอกาสหลังหักการแข่งขัน</option></select>
+<select id="grid" aria-label="ขนาดกริด"><option value="1">1 กม.</option><option value="0.5">500 ม.</option><option value="0.25">250 ม.</option></select>
+<button id="focus" aria-label="กลับไปยังหมุดหรือดูทั้งจังหวัด">⌖</button></div>
+<div id="map"></div>
+<div class="legend"><span>ต่ำ</span><i></i><span>สูง</span><small id="province-scale" hidden></small></div>
+</section>
+<aside>
+<div id="message" role="status"></div>
+<button id="retry" hidden>ลองอีกครั้ง</button>
+<div class="row"><h2>รายงานทำเล</h2><button id="clear" hidden>ล้างหมุด</button></div>
+<div id="location">แตะแผนที่บริเวณที่มีสี หรือกรอกพิกัดด้านบน</div>
+<div id="reports"></div>
+<div id="hint">เลือกทำเลเพื่อสร้างรายงาน</div>
+</aside>
+</main>
+</body></html>

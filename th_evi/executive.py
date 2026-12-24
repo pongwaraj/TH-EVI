@@ -64,7 +64,7 @@ class Plan(Inputs):
     price: D = Field(default=D("7.90"), gt=0, le=100, decimal_places=2)
     cost: D = Field(default=D("3"), ge=0, le=100, decimal_places=2)
     platform: D = Field(default=D("5"), ge=0, le=100, decimal_places=2)
-    gp: D = Field(default=D(0), ge=0, le=100, decimal_places=2)
+    gp: D = Field(default=D(0), ge=0, le=100, decimal_places=4)
     fixed: D = Field(default=D(0), ge=0, le=10**8, decimal_places=2)
     limit_capacity: bool = True
     mount: Literal["auto", "single", "pair", "ground"] = "auto"
@@ -242,6 +242,10 @@ def station_preview(mount: Mount, cabinets: int = Query(ge=1, le=12),
 
 @router.post("/api/executive/preview")
 def project(plan: Plan):
+    return project_with_volume(plan)[0]
+
+
+def project_with_volume(plan: Plan):
     bays = plan.cabinets * plan.bays_per_unit
     if bays > 24:
         raise HTTPException(422, "รองรับไม่เกิน 24 ช่องจอดต่อโครงการ")
@@ -261,6 +265,8 @@ def project(plan: Plan):
             constrained_year = year
         served = min(target, ceiling) if plan.limit_capacity else target
         kwh = served * plan.kwh * 365
+        if year == 1:
+            first_volume = (served, kwh)
         revenue = kwh * plan.price
         cash = kwh * unit_margin - plan.fixed
         if payback_year is None and surplus + cash >= plan.capex:
@@ -280,7 +286,7 @@ def project(plan: Plan):
                                   _whole(surplus - plan.capex)],
                 bays=bays, power=power, illustration=illustration_info(plan), payback_year=payback_year, months=months, payback=payback,
                 constrained_year=constrained_year, capacity=float(round(ceiling, 1)),
-                recommendation=recommend_station_spec(float(plan.demand), float(plan.kwh)))
+                recommendation=recommend_station_spec(float(plan.demand), float(plan.kwh))), first_volume
 
 
 @router.post("/api/executive/report.docx")

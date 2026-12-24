@@ -11,7 +11,8 @@ import os
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, Header, HTTPException, Query
+from . import analyst_auth
+from fastapi import Request, Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import Response, FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -80,7 +81,13 @@ HERE = Path(__file__).resolve().parent
 STATIC_DIR = HERE / "static"
 STATIC_DIR.mkdir(exist_ok=True)
 
+from .area_pdf import router as area_pdf_router
+from .owner_pdf import router as owner_pdf_router
+
 app = FastAPI(title="TH-EVI", version="0.2.0")
+app.include_router(analyst_auth.router)
+app.include_router(area_pdf_router, dependencies=[Depends(analyst_auth.reports)])
+app.include_router(owner_pdf_router, dependencies=[Depends(analyst_auth.reports)])
 app.add_middleware(GZipMiddleware, minimum_size=100_000, compresslevel=4)
 app.include_router(owner_proposal_router)
 app.include_router(executive_router)
@@ -2112,6 +2119,18 @@ def index():
     if not planning_path.exists():
         return HTMLResponse("<h1>TH-EVI</h1><p>Frontend not built yet.</p>")
     return FileResponse(str(planning_path))
+
+
+@app.get("/analyst", response_class=HTMLResponse)
+def analyst_page(request: Request):
+    page = "analyst.html" if analyst_auth.current(request) else "login.html"
+    return FileResponse(HERE / page, headers={"Cache-Control": "private, no-store",
+        "X-Frame-Options": "DENY", "Referrer-Policy": "same-origin"})
+
+
+@app.get("/api/analyst/provinces", dependencies=[Depends(analyst_auth.staff)])
+def analyst_provinces():
+    return [{"label": thai, "value": name} for thai, name in spatial_module.THAILAND_PROVINCE_PAIRS]
 
 
 @app.get("/planning", response_class=HTMLResponse)

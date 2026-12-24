@@ -1,0 +1,165 @@
+'use strict';
+const el = id => document.getElementById(id);
+let canDownload=false;
+const year = new Date().getFullYear();
+document.querySelector('time').textContent = 'ปีวิเคราะห์ ' + (year + 543);
+const map = L.map('map', {preferCanvas:true}).setView([18.79,98.99],10);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution:'© OpenStreetMap contributors', crossOrigin:'anonymous', noWrap:true
+}).addTo(map);
+const heatmapLayer = L.layerGroup().addTo(map);
+let latestHeatmapData = null, marker, request;
+function currentMetric(){ return el('metric').value; }
+function statusText(message, error=false){
+  el('message').textContent = message;
+  el('message').classList.toggle('error',error);
+}
+function clearPin(){
+  marker?.remove();
+  marker = null;
+  el('clear').hidden = true;
+  el('reports').replaceChildren();
+  el('location').textContent = 'แตะแผนที่เพื่อปักหมุด หรือกรอกพิกัดด้านบน';
+  el('hint').textContent = 'เลือกทำเลเพื่อสร้างรายงาน';
+}
+function focusSite(){
+  if(marker) return map.setView(marker.getLatLng(),Math.max(map.getZoom(),13),{animate:false});
+  const b = latestHeatmapData?.bounds;
+  if(b) map.fitBounds([[b.lat_min,b.lon_min],[b.lat_max,b.lon_max]],{padding:[16,16],animate:false});
+}
+function draw(){
+  heatmapLayer.clearLayers();
+  const data = latestHeatmapData;
+  if(!data) return;
+  const metric = currentMetric();
+  for(const point of data.points){
+    const style = HeatCells.style(point,data,metric);
+    if(!style) continue;
+    const {fillColor,fillOpacity,fragments} = style;
+    for(const bounds of fragments){
+      HeatCells.layer(point,bounds,{stroke:false,fillColor,fillOpacity,interactive:false}).addTo(heatmapLayer);
+    }
+  }
+}
+function choose(lat,lon){
+  const data = latestHeatmapData;
+  if(!data) return;
+  clearPin();
+  if(!Number.isFinite(lat)||!Number.isFinite(lon)){
+    return statusText('กรอกพิกัด เช่น 18.8222883, 99.0424964',true);
+  }
+  const point = data.points.find(p=>{
+    if(p.land_polygons) return HeatCells.contains(p.land_polygons,lat,lon);
+    if(p.coverage_fragments) return p.coverage_fragments.some(b=>L.latLngBounds(b).contains([lat,lon]));
+    return Math.abs(p.lat-lat)<=data.lat_step_deg/2 && Math.abs(p.lon-lon)<=data.lon_step_deg/2;
+  });
+  if(!point) return statusText('จุดนี้อยู่นอกพื้นที่ข้อมูล กรุณาเลือกจุดใหม่หรือตรวจสอบจังหวัด',true);
+  marker = L.marker([lat,lon]).addTo(map);
+  focusSite();
+  el('coords').value = lat+', '+lon;
+  el('location').textContent = el('province').selectedOptions[0].text+' · '+lat.toFixed(6)+', '+lon.toFixed(6);
+  el('clear').hidden = false;
+  statusText('เลือกทำเลแล้ว • แตะแผนที่เพื่อเปลี่ยนจุด');
+  if(!canDownload){
+    el('hint').textContent='บัญชีนี้ดูแผนที่ได้เท่านั้น';
+    return;
+  }
+  el('reports').innerHTML = areaReportPanel({lat,lon,province:data.province,year:data.year,scenario:data.scenario,mode:data.mode});
+  el('hint').textContent = 'หากยังไม่มีข้อมูลการใช้งานจริง ให้ใช้รายงานเพื่อคัดกรองเบื้องต้น';
+}
+async function json(url,signal){
+  const response = await fetch(url,{signal});
+  if(!response.ok) throw Error(String(response.status));
+  return response.json();
+}
+async function loadMap(){
+  request?.abort();
+  request = new AbortController();
+  const {signal} = request;
+  const province = el('province').value;
+  const retained = latestHeatmapData?.province === province && marker
+    ? {pos:marker.getLatLng(), panel:el('reports').firstElementChild} : null;
+  clearPin();
+  latestHeatmapData = null;
+  heatmapLayer.clearLayers();
+  el('province-scale').hidden = el('retry').hidden = true;
+  el('coords').value = '';
+  el('coords').disabled = el('search').querySelector('button').disabled = true;
+  statusText('กำลังโหลดแผนที่ '+el('province').selectedOptions[0].text+'…');
+  try {
+    const params = new URLSearchParams({province,year,scenario:'base',mode:'urban',resolution_km:el('grid').value,method:'auto'});
+    const data = await json('/api/heatmap?'+params,signal);
+    if(signal.aborted) return;
+    if(!data.points?.length) throw Error('Empty map');
+    HeatCells.prepare(data);
+    HeatCells.describeScale(data);
+    el('province-scale').textContent = el('province-scale').textContent.split(' คลิกเพื่อ')[0];
+    latestHeatmapData = data;
+    draw();
+    focusSite();
+    el('coords').disabled = el('search').querySelector('button').disabled = false;
+    statusText('พร้อมวิเคราะห์ • เลือกจุดบนแผนที่');
+    if(retained){
+      choose(retained.pos.lat,retained.pos.lng);
+      if(marker && retained.panel){
+        retained.panel.querySelector('[role=status]').textContent = '';
+        el('reports').replaceChildren(retained.panel);
+      }
+    }
+  } catch(error){
+    if(signal.aborted) return;
+    latestHeatmapData = null;
+    heatmapLayer.clearLayers();
+    statusText('โหลดแผนที่ไม่ได้ ลองเปลี่ยนจังหวัดหรือขนาดกริด',true);
+    el('retry').hidden = false;
+    el('retry').onclick = loadMap;
+    console.error(error);
+  }
+}
+async function start(){
+  el('retry').hidden = true;
+  el('grid').disabled = true;
+  try{
+    const [list,coverage] = await Promise.all([json('/api/analyst/provinces'),json('/api/heatmap/coverage').catch(()=>null)]);
+    const select = el('province');
+    select.replaceChildren();
+    for(const {label,value} of list){
+      const missing = coverage?.missing?.includes(value);
+      const option = new Option(label+(missing?' · รอข้อมูล':''),value);
+      option.disabled = !!missing;
+      select.add(option);
+    }
+    select.value = 'Chiang Mai';
+    if(!select.value || select.selectedOptions[0].disabled) select.value = select.querySelector('option:enabled').value;
+    select.disabled = el('grid').disabled = false;
+    await loadMap();
+  }catch(error){
+    statusText('โหลดรายชื่อจังหวัดไม่ได้',true);
+    el('retry').hidden = false;
+    el('retry').onclick = start;
+  }
+}
+el('province').onchange = el('grid').onchange = loadMap;
+el('metric').onchange = draw;
+el('focus').onclick = focusSite;
+el('clear').onclick = ()=>{clearPin();el('coords').value='';statusText('เลือกจุดใหม่บนแผนที่');};
+el('coords').oninput = ()=>{
+  if(marker){
+    clearPin();
+    statusText('กดไปที่หมุดเพื่อยืนยันพิกัดใหม่');
+  }
+};
+el('search').onsubmit = event=>{
+  event.preventDefault();
+  const match = el('coords').value.trim().match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+  choose(Number(match?.[1]),Number(match?.[2]));
+};
+map.on('click',e=>choose(e.latlng.lat,e.latlng.lng));
+el('reports').addEventListener('click',event=>{
+  if(marker && event.target.closest('button') && !map.getBounds().pad(-0.08).contains(marker.getLatLng())) focusSite();
+},true);
+staffSession.then(user=>{
+  canDownload = user.role !== 'viewer';
+  if(!canDownload) document.querySelector('aside h2').textContent='ตำแหน่งที่เลือก';
+  start();
+}).catch(()=>statusText('ตรวจสอบสิทธิ์ไม่ได้ กรุณาโหลดใหม่',true));

@@ -37,13 +37,15 @@
      "section": "200",
      "km": "53+000",
      "chainage": 53.0,
-     "aadt": 3091
+     "aadt": 3091,
+     "passenger_aadt": 842
     },
     {
      "section": "200",
      "km": "88+200",
      "chainage": 88.2,
-     "aadt": 5231
+     "aadt": 5231,
+     "passenger_aadt": 1632
     }
    ],
    "tracks": [
@@ -131,13 +133,15 @@
      "section": "100",
      "km": "1+000",
      "chainage": 1.0,
-     "aadt": 55708
+     "aadt": 55708,
+     "passenger_aadt": 49890
     },
     {
      "section": "100",
      "km": "30+300",
      "chainage": 30.3,
-     "aadt": 8996
+     "aadt": 8996,
+     "passenger_aadt": 5558
     }
    ],
    "tracks": [
@@ -506,7 +510,8 @@
      "section": "100",
      "km": "4+000",
      "chainage": 4.0,
-     "aadt": 12108
+     "aadt": 12108,
+     "passenger_aadt": 6604
     }
    ],
    "tracks": []
@@ -520,13 +525,15 @@
      "section": "100",
      "km": "10+000",
      "chainage": 10.0,
-     "aadt": 41997
+     "aadt": 41997,
+     "passenger_aadt": 31309
     },
     {
      "section": "100",
      "km": "18+400",
      "chainage": 18.4,
-     "aadt": 5256
+     "aadt": 5256,
+     "passenger_aadt": 2191
     }
    ],
    "tracks": [
@@ -563,7 +570,8 @@
      "section": "100",
      "km": "0+100",
      "chainage": 0.1,
-     "aadt": 10568
+     "aadt": 10568,
+     "passenger_aadt": 6484
     }
    ],
    "tracks": []
@@ -577,7 +585,8 @@
      "section": "100",
      "km": "1+000",
      "chainage": 1.0,
-     "aadt": 6574
+     "aadt": 6574,
+     "passenger_aadt": 3901
     }
    ],
    "tracks": [
@@ -641,7 +650,8 @@
      "section": "100",
      "km": "0+500",
      "chainage": 0.5,
-     "aadt": 3837
+     "aadt": 3837,
+     "passenger_aadt": 1672
     }
    ],
    "tracks": []
@@ -655,7 +665,8 @@
      "section": "100",
      "km": "5+725",
      "chainage": 5.725,
-     "aadt": 3077
+     "aadt": 3077,
+     "passenger_aadt": 1026
     }
    ],
    "tracks": []
@@ -669,7 +680,8 @@
      "section": "100",
      "km": "4+000",
      "chainage": 4.0,
-     "aadt": 5955
+     "aadt": 5955,
+     "passenger_aadt": 2077
     }
    ],
    "tracks": []
@@ -683,7 +695,8 @@
      "section": "101",
      "km": "1+000",
      "chainage": 1.0,
-     "aadt": 7273
+     "aadt": 7273,
+     "passenger_aadt": 6566
     }
    ],
    "tracks": []
@@ -697,7 +710,8 @@
      "section": "102",
      "km": "14+600",
      "chainage": 14.6,
-     "aadt": 16597
+     "aadt": 16597,
+     "passenger_aadt": 7402
     }
    ],
    "tracks": []
@@ -711,7 +725,8 @@
      "section": "200",
      "km": "5+000",
      "chainage": 5.0,
-     "aadt": 6030
+     "aadt": 6030,
+     "passenger_aadt": 2839
     }
    ],
    "tracks": []
@@ -725,7 +740,8 @@
      "section": "201",
      "km": "37+315",
      "chainage": 37.315,
-     "aadt": 13116
+     "aadt": 13116,
+     "passenger_aadt": 5920
     }
    ],
    "tracks": [
@@ -857,19 +873,22 @@
      "section": "204",
      "km": "145+462",
      "chainage": 145.462,
-     "aadt": 15673
+     "aadt": 15673,
+     "passenger_aadt": 7767
     },
     {
      "section": "204",
      "km": "166+112",
      "chainage": 166.112,
-     "aadt": 6265
+     "aadt": 6265,
+     "passenger_aadt": 2964
     },
     {
      "section": "204",
      "km": "189+121",
      "chainage": 189.121,
-     "aadt": 5338
+     "aadt": 5338,
+     "passenger_aadt": 2649
     }
    ],
    "tracks": [
@@ -980,7 +999,8 @@
      "section": "203",
      "km": "115+842",
      "chainage": 115.842,
-     "aadt": 12465
+     "aadt": 12465,
+     "passenger_aadt": 5442
     }
    ],
    "tracks": [
@@ -1192,7 +1212,8 @@
      "section": "100",
      "km": "9+300",
      "chainage": 9.3,
-     "aadt": 43423
+     "aadt": 43423,
+     "passenger_aadt": 30980
     }
    ],
    "tracks": [
@@ -1303,19 +1324,22 @@
      "section": "202",
      "km": "64+700",
      "chainage": 64.7,
-     "aadt": 15258
+     "aadt": 15258,
+     "passenger_aadt": 5921
     },
     {
      "section": "202",
      "km": "73+055",
      "chainage": 73.055,
-     "aadt": 9620
+     "aadt": 9620,
+     "passenger_aadt": 2753
     },
     {
      "section": "202",
      "km": "84+215",
      "chainage": 84.215,
-     "aadt": 13654
+     "aadt": 13654,
+     "passenger_aadt": 4205
     }
    ],
    "tracks": [
@@ -1347,7 +1371,8 @@
      "section": "104",
      "km": "143+400",
      "chainage": 143.4,
-     "aadt": 3321
+     "aadt": 3321,
+     "passenger_aadt": 1144
     }
    ],
    "tracks": [
@@ -1379,7 +1404,8 @@
      "section": "102",
      "km": "57+000",
      "chainage": 57.0,
-     "aadt": 17103
+     "aadt": 17103,
+     "passenger_aadt": 9933
     }
    ],
    "tracks": [
@@ -1431,7 +1457,8 @@
      "section": "103",
      "km": "70+000",
      "chainage": 70.0,
-     "aadt": 15606
+     "aadt": 15606,
+     "passenger_aadt": 10650
     }
    ],
    "tracks": [
@@ -1644,7 +1671,8 @@
      "section": "101",
      "km": "7+650",
      "chainage": 7.65,
-     "aadt": 43993
+     "aadt": 43993,
+     "passenger_aadt": 31961
     }
    ],
    "tracks": [
@@ -1772,7 +1800,8 @@
      "section": "102",
      "km": "50+142",
      "chainage": 50.142,
-     "aadt": 1454
+     "aadt": 1454,
+     "passenger_aadt": 765
     }
    ],
    "tracks": []
@@ -1786,7 +1815,8 @@
      "section": "101",
      "km": "9+000",
      "chainage": 9.0,
-     "aadt": 1373
+     "aadt": 1373,
+     "passenger_aadt": 539
     }
    ],
    "tracks": []
@@ -1800,7 +1830,8 @@
      "section": "200",
      "km": "61+000",
      "chainage": 61.0,
-     "aadt": 5241
+     "aadt": 5241,
+     "passenger_aadt": 2800
     }
    ],
    "tracks": []
@@ -1814,19 +1845,22 @@
      "section": "101",
      "km": "0+700",
      "chainage": 0.7,
-     "aadt": 5782
+     "aadt": 5782,
+     "passenger_aadt": 2084
     },
     {
      "section": "101",
      "km": "14+584",
      "chainage": 14.584,
-     "aadt": 2730
+     "aadt": 2730,
+     "passenger_aadt": 1082
     },
     {
      "section": "101",
      "km": "36+284",
      "chainage": 36.284,
-     "aadt": 1995
+     "aadt": 1995,
+     "passenger_aadt": 802
     }
    ],
    "tracks": [
@@ -1875,7 +1909,8 @@
      "section": "100",
      "km": "3+400",
      "chainage": 3.4,
-     "aadt": 6637
+     "aadt": 6637,
+     "passenger_aadt": 5572
     }
    ],
    "tracks": []
@@ -1889,7 +1924,8 @@
      "section": "100",
      "km": "1+600",
      "chainage": 1.6,
-     "aadt": 3789
+     "aadt": 3789,
+     "passenger_aadt": 1754
     }
    ],
    "tracks": [
@@ -1921,13 +1957,15 @@
      "section": "900",
      "km": "543+850",
      "chainage": 543.85,
-     "aadt": 62422
+     "aadt": 62422,
+     "passenger_aadt": 36860
     },
     {
      "section": "900",
      "km": "551+500",
      "chainage": 551.5,
-     "aadt": 67150
+     "aadt": 67150,
+     "passenger_aadt": 35438
     }
    ],
    "tracks": [
@@ -2219,7 +2257,8 @@
      "section": "200",
      "km": "66+600",
      "chainage": 66.6,
-     "aadt": 6881
+     "aadt": 6881,
+     "passenger_aadt": 3024
     }
    ],
    "tracks": [
@@ -2302,7 +2341,8 @@
      "section": "100",
      "km": "7+000",
      "chainage": 7.0,
-     "aadt": 121403
+     "aadt": 121403,
+     "passenger_aadt": 102215
     }
    ],
    "tracks": [
@@ -2351,7 +2391,8 @@
      "section": "200",
      "km": "31+000",
      "chainage": 31.0,
-     "aadt": 16290
+     "aadt": 16290,
+     "passenger_aadt": 9944
     }
    ],
    "tracks": []
@@ -2365,7 +2406,8 @@
      "section": "102",
      "km": "45+200",
      "chainage": 45.2,
-     "aadt": 1481
+     "aadt": 1481,
+     "passenger_aadt": 466
     }
    ],
    "tracks": []
@@ -2379,7 +2421,8 @@
      "section": "101",
      "km": "12+250",
      "chainage": 12.25,
-     "aadt": 2957
+     "aadt": 2957,
+     "passenger_aadt": 450
     }
    ],
    "tracks": []
@@ -2393,7 +2436,8 @@
      "section": "200",
      "km": "24+300",
      "chainage": 24.3,
-     "aadt": 12009
+     "aadt": 12009,
+     "passenger_aadt": 7338
     }
    ],
    "tracks": [
@@ -2430,7 +2474,8 @@
      "section": "102",
      "km": "33+250",
      "chainage": 33.25,
-     "aadt": 2261
+     "aadt": 2261,
+     "passenger_aadt": 750
     }
    ],
    "tracks": []
@@ -2444,13 +2489,15 @@
      "section": "101",
      "km": "1+000",
      "chainage": 1.0,
-     "aadt": 10161
+     "aadt": 10161,
+     "passenger_aadt": 1882
     },
     {
      "section": "101",
      "km": "24+000",
      "chainage": 24.0,
-     "aadt": 3900
+     "aadt": 3900,
+     "passenger_aadt": 187
     }
    ],
    "tracks": [
@@ -2492,13 +2539,15 @@
      "section": "100",
      "km": "0+500",
      "chainage": 0.5,
-     "aadt": 64350
+     "aadt": 64350,
+     "passenger_aadt": 44268
     },
     {
      "section": "100",
      "km": "20+200",
      "chainage": 20.2,
-     "aadt": 11392
+     "aadt": 11392,
+     "passenger_aadt": 9725
     }
    ],
    "tracks": [
@@ -2728,7 +2777,8 @@
      "section": "100",
      "km": "1+050",
      "chainage": 1.05,
-     "aadt": 5411
+     "aadt": 5411,
+     "passenger_aadt": 2150
     }
    ],
    "tracks": []
@@ -2742,7 +2792,8 @@
      "section": "100",
      "km": "8+350",
      "chainage": 8.35,
-     "aadt": 857
+     "aadt": 857,
+     "passenger_aadt": 337
     }
    ],
    "tracks": []
@@ -2756,7 +2807,8 @@
      "section": "103",
      "km": "38+000",
      "chainage": 38.0,
-     "aadt": 22821
+     "aadt": 22821,
+     "passenger_aadt": 14342
     }
    ],
    "tracks": [
@@ -2788,7 +2840,8 @@
      "section": "104",
      "km": "44+400",
      "chainage": 44.4,
-     "aadt": 34893
+     "aadt": 34893,
+     "passenger_aadt": 22355
     }
    ],
    "tracks": [
@@ -2825,7 +2878,8 @@
      "section": "102",
      "km": "16+000",
      "chainage": 16.0,
-     "aadt": 39316
+     "aadt": 39316,
+     "passenger_aadt": 29370
     }
    ],
    "tracks": [
@@ -3024,7 +3078,8 @@
      "section": "101",
      "km": "1+000",
      "chainage": 1.0,
-     "aadt": 43358
+     "aadt": 43358,
+     "passenger_aadt": 24916
     }
    ],
    "tracks": [
@@ -3238,7 +3293,8 @@
      "section": "100",
      "km": "9+500",
      "chainage": 9.5,
-     "aadt": 1828
+     "aadt": 1828,
+     "passenger_aadt": 957
     }
    ],
    "tracks": []
@@ -3252,7 +3308,8 @@
      "section": "100",
      "km": "0+500",
      "chainage": 0.5,
-     "aadt": 1029
+     "aadt": 1029,
+     "passenger_aadt": 389
     }
    ],
    "tracks": []
@@ -3266,7 +3323,8 @@
      "section": "100",
      "km": "5+000",
      "chainage": 5.0,
-     "aadt": 586
+     "aadt": 586,
+     "passenger_aadt": 337
     }
    ],
    "tracks": []
@@ -3280,7 +3338,8 @@
      "section": "100",
      "km": "19+300",
      "chainage": 19.3,
-     "aadt": 1372
+     "aadt": 1372,
+     "passenger_aadt": 782
     }
    ],
    "tracks": []
@@ -3294,7 +3353,8 @@
      "section": "100",
      "km": "2+500",
      "chainage": 2.5,
-     "aadt": 10332
+     "aadt": 10332,
+     "passenger_aadt": 9298
     }
    ],
    "tracks": [
@@ -3326,7 +3386,8 @@
      "section": "200",
      "km": "64+725",
      "chainage": 64.725,
-     "aadt": 1027
+     "aadt": 1027,
+     "passenger_aadt": 596
     }
    ],
    "tracks": []
@@ -3340,7 +3401,8 @@
      "section": "102",
      "km": "30+000",
      "chainage": 30.0,
-     "aadt": 4035
+     "aadt": 4035,
+     "passenger_aadt": 2538
     }
    ],
    "tracks": []
@@ -3354,7 +3416,8 @@
      "section": "100",
      "km": "0+500",
      "chainage": 0.5,
-     "aadt": 1429
+     "aadt": 1429,
+     "passenger_aadt": 312
     }
    ],
    "tracks": []
@@ -3368,7 +3431,8 @@
      "section": "100",
      "km": "10+000",
      "chainage": 10.0,
-     "aadt": 1879
+     "aadt": 1879,
+     "passenger_aadt": 765
     }
    ],
    "tracks": []
@@ -3382,7 +3446,8 @@
      "section": "101",
      "km": "1+140",
      "chainage": 1.14,
-     "aadt": 59248
+     "aadt": 59248,
+     "passenger_aadt": 49500
     }
    ],
    "tracks": [
@@ -3424,7 +3489,8 @@
      "section": "102",
      "km": "36+000",
      "chainage": 36.0,
-     "aadt": 3415
+     "aadt": 3415,
+     "passenger_aadt": 2270
     }
    ],
    "tracks": [
@@ -3488,25 +3554,29 @@
      "section": "100",
      "km": "56+000",
      "chainage": 56.0,
-     "aadt": 3632
+     "aadt": 3632,
+     "passenger_aadt": 1130
     },
     {
      "section": "100",
      "km": "89+800",
      "chainage": 89.8,
-     "aadt": 1194
+     "aadt": 1194,
+     "passenger_aadt": 311
     },
     {
      "section": "100",
      "km": "118+000",
      "chainage": 118.0,
-     "aadt": 672
+     "aadt": 672,
+     "passenger_aadt": 379
     },
     {
      "section": "100",
      "km": "127+056",
      "chainage": 127.056,
-     "aadt": 2027
+     "aadt": 2027,
+     "passenger_aadt": 571
     }
    ],
    "tracks": [
@@ -3558,7 +3628,8 @@
      "section": "101",
      "km": "2+500",
      "chainage": 2.5,
-     "aadt": 1443
+     "aadt": 1443,
+     "passenger_aadt": 510
     }
    ],
    "tracks": []
@@ -3572,13 +3643,15 @@
      "section": "100",
      "km": "0+100",
      "chainage": 0.1,
-     "aadt": 1642
+     "aadt": 1642,
+     "passenger_aadt": 211
     },
     {
      "section": "100",
      "km": "50+000",
      "chainage": 50.0,
-     "aadt": 5005
+     "aadt": 5005,
+     "passenger_aadt": 2829
     }
    ],
    "tracks": []
@@ -3592,7 +3665,8 @@
      "section": "100",
      "km": "0+500",
      "chainage": 0.5,
-     "aadt": 477
+     "aadt": 477,
+     "passenger_aadt": 227
     }
    ],
    "tracks": []
@@ -3606,7 +3680,8 @@
      "section": "100",
      "km": "7+995",
      "chainage": 7.995,
-     "aadt": 14195
+     "aadt": 14195,
+     "passenger_aadt": 4115
     }
    ],
    "tracks": []
@@ -3620,7 +3695,8 @@
      "section": "100",
      "km": "1+500",
      "chainage": 1.5,
-     "aadt": 471
+     "aadt": 471,
+     "passenger_aadt": 179
     }
    ],
    "tracks": []
@@ -3634,7 +3710,8 @@
      "section": "100",
      "km": "0+410",
      "chainage": 0.41,
-     "aadt": 7687
+     "aadt": 7687,
+     "passenger_aadt": 4907
     }
    ],
    "tracks": []
@@ -3648,7 +3725,8 @@
      "section": "100",
      "km": "0+700",
      "chainage": 0.7,
-     "aadt": 12304
+     "aadt": 12304,
+     "passenger_aadt": 7733
     }
    ],
    "tracks": []
@@ -3662,7 +3740,8 @@
      "section": "100",
      "km": "1+780",
      "chainage": 1.78,
-     "aadt": 12893
+     "aadt": 12893,
+     "passenger_aadt": 8609
     }
    ],
    "tracks": [
@@ -3699,7 +3778,8 @@
      "section": "100",
      "km": "5+000",
      "chainage": 5.0,
-     "aadt": 6791
+     "aadt": 6791,
+     "passenger_aadt": 5056
     }
    ],
    "tracks": [
@@ -3796,7 +3876,8 @@
      "section": "100",
      "km": "1+000",
      "chainage": 1.0,
-     "aadt": 11751
+     "aadt": 11751,
+     "passenger_aadt": 6801
     }
    ],
    "tracks": []
