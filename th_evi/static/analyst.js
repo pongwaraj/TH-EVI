@@ -184,7 +184,7 @@ el('province').onchange = el('grid').onchange = event=>{
 el('metric').onchange = draw;
 el('focus').onclick = focusSite;
 el('clear').onclick = ()=>{if(!canLeaveProject())return;clearPin();el('coords').value='';statusText('เลือกจุดใหม่บนแผนที่');};
-el('coords').oninput = ()=>cancelSearch();
+
 el('search').onsubmit = event=>searchSite(event);
 el('extent').onclick=()=>latestHeatmapData && map.fitBounds([[latestHeatmapData.bounds.lat_min,latestHeatmapData.bounds.lon_min],[latestHeatmapData.bounds.lat_max,latestHeatmapData.bounds.lon_max]],{padding:[16,16]});
 map.on('click',e=>canLeaveProject()&&choose(e.latlng.lat,e.latlng.lng));

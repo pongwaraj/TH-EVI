@@ -12,10 +12,13 @@ el('grip').onpointerdown=e=>{startY=e.clientY;e.target.setPointerCapture(e.point
 el('grip').onpointerup=e=>{
   if(Math.abs(startY-e.clientY)>24){
     expandSheet(startY>e.clientY);
-    el('grip').addEventListener('click',ev=>ev.stopImmediatePropagation(),{capture:true,once:true});
+    const suppress=ev=>ev.stopImmediatePropagation();
+    el('grip').addEventListener('click',suppress,{capture:true,once:true});
+    setTimeout(()=>el('grip').removeEventListener('click',suppress,true),400);
   }
 };
 function resetSummary(){
+  locator?.remove();
   cancelSearch();
   previewController?.abort();
   clearTimeout(previewTimer);
@@ -91,51 +94,125 @@ function requestSummary(){
     }catch{if(!controller.signal.aborted)station.textContent='ประเมินขนาดสถานีไม่ได้ กรุณาตรวจสอบสมมติฐาน';}
   },350);
 }
+let areaPromise,typingTimer,locator;
 function cancelSearch(){
+  clearTimeout(typingTimer);
   searchController?.abort();
   el('matches').hidden=true;
+  el('matches').replaceChildren();
+}
+function navigateArea(lat,lon,label,zoom){
+  clearPin();
+  if(locator)locator.remove();
+  locator=L.circleMarker([lat,lon],{radius:10,weight:3,color:'#00776a',fillOpacity:.16,interactive:false}).addTo(map);
+  map.setView([lat,lon],zoom,{animate:false});
+  el('coords').value=label;
+  statusText('ตำแหน่งโดยประมาณ • แตะจุดจริงเพื่อสร้างรายงาน');
+  el('location').textContent=label;
+}
+function showResult(row,area){
+  const button=document.createElement('button');
+  const option=provinceOption(row.province);
+  const name=area?row.tambon:row.name;
+  const title=document.createElement('strong');
+  const detail=document.createElement('small');
+  button.type='button';
+  button.disabled=!option||option.disabled;
+  title.textContent=name;
+  const kind=area?'ดูพื้นที่':row.kind==='competitor'?'สถานีชาร์จ':'สถานที่';
+  detail.textContent=[kind,row.district,row.th||row.province_th,row.zip,button.disabled?'รอข้อมูล':''].filter(Boolean).join(' · ');
+  button.append(title,detail);
+  button.onclick=async()=>{
+    if(!canLeaveProject())return;
+    el('coords').blur();
+    cancelSearch();
+    if(latestHeatmapData?.province!==row.province){
+      el('province').value=row.province;
+      const pending=loadMap();
+      const active=request;
+      await pending;
+      if(active!==request||!latestHeatmapData)return;
+    }
+    if(area)return navigateArea(row.lat,row.lon,[name,row.district,row.zip].join(' · '),13);
+    choose(row.lat,row.lon);
+    const field=el('reports').querySelector('input[maxlength]');
+    if(field)field.value=name.slice(0,64);
+  };
+  return button;
 }
 document.addEventListener('click',e=>{if(!el('search').contains(e.target))cancelSearch();});
 el('province').addEventListener('change',cancelSearch);
-el('coords').addEventListener('keydown',e=>{if(e.key==='Escape')cancelSearch();});
+el('coords').addEventListener('input',e=>{
+  cancelSearch();
+  const q=e.target.value.trim();
+  if(q.length>=2&&!readLocation(q)&&!q.includes('://')){
+    typingTimer=setTimeout(()=>searchSite(),450);
+  }
+});
+el('search').addEventListener('keydown',e=>{
+  if(e.key==='Escape'){cancelSearch();el('coords').focus();}
+  if(el('matches').hidden||!['ArrowUp','ArrowDown'].includes(e.key))return;
+  const options=[el('coords'),...el('matches').querySelectorAll('button:enabled')];
+  e.preventDefault();
+  options[(options.indexOf(e.target)+(e.key==='ArrowDown'?1:-1)+options.length)%options.length].focus();
+});
 async function searchSite(event){
-  event.preventDefault();
+  event?.preventDefault();
   cancelSearch();
   const q=el('coords').value.trim();
-  const coords=q.match(/^(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)$/);
-  if(coords){if(canLeaveProject())choose(+coords[1],+coords[2]);return;}
+  const coords=readLocation(q);
+  if(coords){
+    if(canLeaveProject())choose(...coords);
+    return;
+  }
   const box=el('matches');
   box.hidden=false;
   expandSheet(false);
+  if(q.includes('://')||q.length>160){box.textContent='ลิงก์นี้ไม่มีพิกัดหมุดที่อ่านได้ กรุณาคัดลอกละติจูดและลองจิจูด';return;}
   if(q.length<2){box.textContent='กรอกอย่างน้อย 2 ตัวอักษร';return;}
-  box.textContent='กำลังค้นหาในฐานข้อมูล TH-EVI…';
   const controller=searchController=new AbortController();
-  try{
-    const data=await json('/api/place-search?'+new URLSearchParams({q,province:el('province').value}),controller.signal);
+  const province=el('province').value;
+  const places=document.createElement('div'),areas=document.createElement('div');
+  places.textContent='กำลังค้นหาสถานที่…';
+  box.replaceChildren(places,areas);
+  if(event)el('coords').blur();
+  if(!areaPromise)areaPromise=json('/static/th-areas.json').then(data=>areaIndex(data.areas,
+    Object.fromEntries(Array.from(el('province').options,o=>[o.text.split(' ·')[0],o.value]))));
+  const localAreas=areaPromise.then(index=>{
     if(controller.signal.aborted)return;
-    box.replaceChildren();
-    for(const result of data.results){
-      const option=provinceOption(result.province);
-      const button=document.createElement('button');
-      button.type='button';
-      button.disabled=!option||option.disabled;
-      button.textContent=[result.name,result.kind==='poi'?'สถานที่':result.kind==='station'?'สถานีชาร์จ':'',result.district,result.province_th,button.disabled?'รอข้อมูล':''].filter(Boolean).join(' · ');
-      button.onclick=async()=>{
-        if(!canLeaveProject())return;
-        cancelSearch();
-        if(latestHeatmapData?.province!==result.province){
-          el('province').value=result.province;
-          const pending=loadMap();
-          const current=request;
-          await pending;
-          if(current!==request||!latestHeatmapData)return;
-        }
-        choose(result.lat,result.lon);
-        const field=el('reports').querySelector('input[maxlength]');
-        if(field)field.value=result.name.slice(0,64);
-      };
-      box.append(button);
+    const results=findAreas(index,q,province);
+    if(results.length){
+      areas.textContent='พื้นที่โดยประมาณ • เลือกแล้วแตะหมุดจริง';
+      areas.append(...results.map(row=>showResult(row,true)));
     }
-    if(!data.results.length)box.textContent='ไม่พบในฐานข้อมูล ลองชื่ออื่นหรือวางพิกัด';
-  }catch{if(!controller.signal.aborted)box.textContent='ค้นหาไม่ได้ ลองวางพิกัดหรือแตะแผนที่';}
+  }).catch(()=>{areaPromise=null;areas.textContent='โหลดข้อมูลตำบลไม่ได้';});
+  try{
+    if(/(?:^|\s)[0-9๐-๙]{5}(?:$|\s)/.test(q)){
+      await localAreas;
+      places.textContent=areas.childElementCount?'':'ไม่พบพื้นที่ตามรหัสนี้ ลองค้นหาด้วยชื่อตำบล';
+      return;
+    }
+    const data=await json('/api/place-search?'+new URLSearchParams({q,province}),controller.signal);
+    if(controller.signal.aborted)return;
+    await localAreas;
+    if(controller.signal.aborted)return;
+    places.textContent=data.results.length?'สถานที่และสถานี':areas.childElementCount?'':'ไม่พบสถานที่ตรงชื่อ ลองเลือกพื้นที่หรือวางพิกัด';
+    places.append(...data.results.map(row=>showResult(row,false)));
+  }catch{if(!controller.signal.aborted)places.textContent='ค้นหาสถานที่ไม่ได้ ลองใช้พิกัด';}
 }
+el('gps').onclick=()=>{
+  if(!navigator.geolocation){statusText('อุปกรณ์นี้ไม่รองรับตำแหน่ง กรุณาวางพิกัด',true);return;}
+  if(!latestHeatmapData)return;
+  const gps=el('gps');
+  gps.disabled=true;
+  gps.textContent='กำลังระบุตำแหน่ง…';
+  const before=request,previous=marker;
+  function done(){gps.disabled=false;gps.textContent='◎ ตำแหน่งฉัน';}
+  navigator.geolocation.getCurrentPosition(({coords})=>{
+    done();
+    if(request!==before||marker!==previous||!canLeaveProject())return;
+    navigateArea(coords.latitude,coords.longitude,'ตำแหน่งฉัน ±'+Math.round(coords.accuracy)+' ม.',16);
+    statusText('ตรวจจังหวัดให้ตรงกับตำแหน่ง แล้วแตะจุดจริง');
+  },()=>{done();statusText('เข้าถึงตำแหน่งไม่ได้ ลองค้นหาหรือวางพิกัด',true);},
+  {enableHighAccuracy:true,timeout:12000,maximumAge:30000});
+};

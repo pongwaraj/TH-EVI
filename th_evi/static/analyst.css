@@ -170,3 +170,22 @@ body:not(.expanded) #retry{position:absolute;top:40px;right:10px}
 #sheet:has(#message.error) #retry{position:static}
 #grip{box-shadow:0 2px 0 #edf3f5}
 }
+#matches{padding:0;max-height:min(52dvh,490px);overscroll-behavior:contain}
+#matches>div:not(:empty){background:#edf5f6;padding:8px;color:#36586b;font-size:13px}
+#matches button{padding:10px;margin-top:4px;min-height:56px}
+#matches small{display:block;font-weight:400;line-height:1.55}
+#matches button:focus-visible{outline-offset:-3px}
+#gps{position:absolute;bottom:24px;right:10px;z-index:500;color:#055d5a;background:white;box-shadow:0 2px 10px #112e4838;border:1px solid #bccfd3;border-radius:24px;font-size:14px}
+@media(max-width:900px){
+.tools{position:relative;z-index:2100}
+#search{position:static}
+#matches{left:5px;right:5px;max-height:42dvh}
+#sheet{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+#coords:focus{position:absolute;inset:5px 70px 5px 5px;width:calc(100% - 76px);height:46px;background:white;z-index:1}
+#search button:not(#matches button){min-width:60px}
+#sheet input,#sheet select,#sheet textarea{font-size:16px}
+#reports summary{min-height:40px;padding:8px 0}
+#reports details{padding:4px 0}
+#reports .projectFields{margin-bottom:32px}
+#grip{min-height:48px}
+}
