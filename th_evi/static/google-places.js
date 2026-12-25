@@ -26,6 +26,7 @@
     const host=document.createElement('section');
     container.append(host);
     try{
+      if(!availability)availability=endpoint('status').catch(()=>{availability=null;return {enabled:false};});
       if(!(await availability).enabled||!host.isConnected)return;
     }catch{return;}
     const button=document.createElement('button');
@@ -33,7 +34,8 @@
     button.textContent=english?'Search with Google Places':'ค้นเพิ่มเติมกับ Google Places';
     button.style.cssText='width:100%;min-height:44px;background:#edf5f6;color:#075960;font-weight:bold;border:0;border-radius:8px';
     host.append(button);
-    button.onclick=async()=>{
+    button.onclick=async event=>{
+      event.stopPropagation();
       if(disabled||button.disabled)return;
       button.disabled=true;
       const message=document.createElement('div');
@@ -77,5 +79,5 @@
       }catch{fallback(false);}
     };
   };
-  const availability=endpoint('status').catch(()=>({enabled:false}));
+  let availability;
 })(window);

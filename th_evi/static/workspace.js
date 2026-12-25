@@ -147,7 +147,7 @@ function showResult(row,area){
   };
   return button;
 }
-document.addEventListener('click',e=>{if(!el('search').contains(e.target))cancelSearch();});
+document.addEventListener('click',e=>{if(!e.composedPath().includes(el('search')))cancelSearch();});
 el('province').addEventListener('change',cancelSearch);
 el('coords').addEventListener('input',e=>{
   cancelSearch();
