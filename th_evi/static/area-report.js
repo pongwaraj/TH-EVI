@@ -21,7 +21,18 @@ async function downloadAreaPdf(button) {
   button.disabled = true;
   status.textContent = en ? 'Preparing PDF…' : 'กำลังจัดทำรายงาน…';
   try {
-    await collectReportMaps(payload, owner);
+    if (word) {
+      const data = latestHeatmapData;
+      if (!data || data.province !== payload.province) throw reportMapError('กรุณาเลือกหมุดใหม่');
+      // Freeze the layers before loading tiles. Panning or changing filters must
+      // never associate a different map with the report already being prepared.
+      const layers = L.layerGroup(heatmapLayer.getLayers());
+      payload.location_only = panel.dataset.locationOnly === 'true' || !layers.getLayers().length;
+      const info = {layer:currentMetric(), year:data.year, resolution_km:Number(data.resolution_km)};
+      await reportFrame(payload, L.latLng(payload.lat,payload.lon), {layers,info});
+    } else {
+      await collectReportMaps(payload, owner);
+    }
     const response = await fetch(word ? '/api/analyst/'+word+'.docx' : pair ? '/api/analysis-pair.zip' : owner ? '/api/owner-analysis.pdf' : '/api/area-analysis.pdf', {
       method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
     });
@@ -139,7 +150,12 @@ async function collectReportMaps(pin, owner = false) {
     layer, year: data.year, resolution_km: Number(data.resolution_km)
   });
   if (owner) return;
-  // A separate north-up Leaflet view keeps the 5 km ring inside the frame.
+  await reportFrame(pin, center);
+}
+
+async function reportFrame(pin, center, word) {
+  // Project both Word maps onto identical north-up tiles at zoom 13.
+  // Keep the full 5 km ring, independent of screen size and browser zoom.
   const host = document.createElement('div');
   const zoom = 13;
   const metersPerPixel = 40075016.686 * Math.cos(pin.lat*Math.PI/180) / (256*2**zoom);
@@ -160,6 +176,9 @@ async function collectReportMaps(pin, owner = false) {
       base.once('load', () => { clearTimeout(timer); resolve(); });
       base.addTo(view);
     });
+    if (word && !pin.location_only) {
+      pin.heatmap = ProposalHeatmap.capture(view, word.layers, pin, word.info);
+    }
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = side;
     const ctx = canvas.getContext('2d');

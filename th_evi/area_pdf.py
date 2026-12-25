@@ -66,7 +66,14 @@ class Pin(BaseModel):
     def nearby(self, records, radius=3):
         result = []
         for row in records:
-            km = distance_km(self.lat, self.lon, float(row["lat"]), float(row["lon"]))
+            # Some directory entries have no confirmed coordinates yet.
+            try:
+                lat, lon = float(row.get("lat")), float(row.get("lon"))
+            except (TypeError, ValueError):
+                continue
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                continue
+            km = distance_km(self.lat, self.lon, lat, lon)
             if km <= radius:
                 result.append((km, row))
         return sorted(result, key=lambda pair: pair[0])

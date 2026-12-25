@@ -47,6 +47,10 @@ function draw(){
     }
   }
 }
+function setPanelCoverage(panel, locationOnly){
+  panel.dataset.locationOnly = String(locationOnly);
+  panel.querySelectorAll('[data-pair],[data-owner-pdf],button[onclick]').forEach(b=>b.hidden=locationOnly);
+}
 function choose(lat,lon){
   const data = latestHeatmapData;
   if(!data) return;
@@ -59,7 +63,8 @@ function choose(lat,lon){
     if(p.coverage_fragments) return p.coverage_fragments.some(b=>L.latLngBounds(b).contains([lat,lon]));
     return Math.abs(p.lat-lat)<=data.lat_step_deg/2 && Math.abs(p.lon-lon)<=data.lon_step_deg/2;
   });
-  if(!point) return statusText('จุดนี้อยู่นอกพื้นที่ข้อมูล กรุณาเลือกจุดใหม่หรือตรวจสอบจังหวัด',true);
+  if (!point && (lat < 5 || lat > 21 || lon < 97 || lon > 106))
+    return statusText('ตรวจสอบพิกัดในประเทศไทยและจังหวัดที่เลือก',true);
   marker = L.marker([lat,lon]).addTo(map);
   focusSite();
   el('coords').blur();
@@ -67,7 +72,8 @@ function choose(lat,lon){
   el('location').textContent = el('province').selectedOptions[0].text+' · '+lat.toFixed(6)+', '+lon.toFixed(6);
   el('clear').hidden = false;
   statusText('เลือกทำเลแล้ว • แตะแผนที่เพื่อเปลี่ยนจุด');
-  showScores(point);
+  showScores(point || {});
+  if(!point) statusText('หมุดนี้ไม่มีข้อมูล Heat Map • ตรวจสอบจังหวัดและระบุจำนวนครั้งชาร์จเองเพื่อประมาณการ');
   if(!canDownload){
     el('hint').textContent='บัญชีนี้ดูแผนที่ได้เท่านั้น';
     return;
@@ -75,6 +81,12 @@ function choose(lat,lon){
   el('reports').innerHTML = areaReportPanel({lat,lon,province:data.province,year:data.year,scenario:data.scenario,mode:data.mode});
   setupProject();
   arrangeReport();
+  const panel = el('reports').firstElementChild;
+  setPanelCoverage(panel, !point);
+  if(!point) {
+    el('hint').textContent='ออก Word ได้ทั้งสองฉบับโดยใช้แผนที่ทำเล ไม่มีคะแนนหรือสี Heat Map';
+    return;
+  }
   el('hint').textContent = 'หากยังไม่มีข้อมูลการใช้งานจริง ให้ใช้รายงานเพื่อคัดกรองเบื้องต้น';
 }
 async function json(url,signal){
@@ -89,6 +101,16 @@ function mapUrl(province, resolution_km){
 // Start the default map while the account and province list load in parallel.
 const initialUrl = mapUrl('Chiang Mai','1');
 let initialMap = json(initialUrl).catch(()=>null);
+async function locationSurface(province, resolution_km) {
+  const label = el('province').selectedOptions[0].text.split(' ·')[0];
+  const areas = (await json('/static/th-areas.json')).areas.filter(row=>row[0]===label);
+  const lat = areas.map(row=>row[6]), lon = areas.map(row=>row[7]);
+  const bounds = lat.length ? {lat_min:Math.min(...lat)-.06,lat_max:Math.max(...lat)+.06,
+    lon_min:Math.min(...lon)-.06,lon_max:Math.max(...lon)+.06} :
+    {lat_min:13.45,lat_max:13.98,lon_min:100.32,lon_max:100.96};
+  return {province,year,resolution_km:Number(resolution_km),mode:'urban',scenario:'base',
+    points:[],locationOnly:true,bounds};
+}
 async function loadMap(){
   el('loading').hidden=false;
   el('loading').textContent='กำลังโหลด '+el('province').selectedOptions[0].text+'…';
@@ -110,9 +132,11 @@ async function loadMap(){
     const hit = mapCache.get(url);
     const pending = url===initialUrl ? initialMap : null;
     initialMap=null;
-    const data = hit && hit.until>Date.now() ? hit.data : (await pending) || await json(url,signal);
+    const noGrid = el('province').selectedOptions[0].dataset.noGrid==='true';
+    const data = hit && hit.until>Date.now() ? hit.data : noGrid
+      ? await locationSurface(province,el('grid').value) : (await pending) || await json(url,signal);
     if(signal.aborted) return;
-    if(!data.points?.length) throw Error('Empty map');
+    if(!data.locationOnly && !data.points?.length) throw Error('Empty map');
     HeatCells.prepare(data);
     if(data!==hit?.data){
       mapCache.set(url,{data,until:Date.now()+300000});
@@ -124,10 +148,13 @@ async function loadMap(){
     draw();
     focusSite();
     el('coords').disabled = el('search').querySelector('button').disabled = false;
-    statusText('พร้อมวิเคราะห์ • เลือกจุดบนแผนที่');
+    el('metric').disabled=el('grid').disabled=!!data.locationOnly;
+    document.querySelector('.legend').hidden=!!data.locationOnly;
+    statusText(data.locationOnly ? 'จังหวัดนี้ยังไม่มี Heat Map • ปักหมุดเพื่อออก Word ได้' : 'พร้อมวิเคราะห์ • เลือกจุดบนแผนที่');
     if(retained){
       choose(retained.pos.lat,retained.pos.lng);
       if(marker && retained.panel){
+        setPanelCoverage(retained.panel, el('reports').firstElementChild.dataset.locationOnly==='true');
         retained.panel.querySelector('[data-report-status]').textContent = '';
         el('reports').replaceChildren(retained.panel);
         requestSummary();
@@ -158,8 +185,8 @@ async function start(){
     select.replaceChildren();
     for(const {label,value} of list){
       const missing = coverage?.missing?.includes(value);
-      const option = new Option(label+(missing?' · รอข้อมูล':''),value);
-      option.disabled = !!missing;
+      const option = new Option(label+(missing?' · แผนที่ทำเลเท่านั้น':''),value);
+      option.dataset.noGrid = String(!!missing);
       select.add(option);
     }
     select.value = 'Chiang Mai';

@@ -12,13 +12,19 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from PIL import Image, ImageDraw
 
 from . import analyst_auth, analyst_data, area_engine, spatial
-from .area_pdf import HERE
-from .owner_pdf import OwnerPin, OwnerReport
+from .area_pdf import HERE, Pin
+from .owner_pdf import OwnerReport
+from .owner_proposal import HeatmapSnapshot
+from .heatmap import generate_province_heatmap
 
 router = APIRouter()
 
 NAVY, TEAL, GREY = "14324B", "00706B", "455E70"
 CASES = ("Low", "Base", "Best")
+
+
+class WordPin(Pin):
+    location_only: bool = False
 
 
 def element(name, **attrs):
@@ -98,7 +104,8 @@ def table(doc, rows, widths):
 
 def location_image(r):
     pin = r.pin
-    source = pin.heatmap.model_copy(update={"png_base64": pin.competition_map}).image_stream()
+    source = HeatmapSnapshot(png_base64=pin.competition_map, layer="demand",
+                             resolution_km=1, year=pin.year).image_stream()
     with Image.open(source) as im:
         side = im.width
         if side != im.height or abs(side - 11600 / (40075016.686 * cos(radians(pin.lat)) / 2**21)) > 2:
@@ -133,13 +140,27 @@ def picture(p, stream, width, height):
 def maps(doc, r):
     pin = r.pin
     heading(doc, "ตำแหน่งโครงการและสถานีชาร์จใกล้เคียง")
+    # Paired 82 mm frames keep map scale and marker size comparable on A4.
+    base = location_image(r)
+    caption = "หมุดส้มคือทำเล • จุดน้ำเงินคือคู่แข่ง DC"
+    if pin.location_only:
+        picture(doc.add_paragraph(), base, 8.2, 8.2)
+        line(doc, caption, 14, GREY, True, 0).alignment = WD_ALIGN_PARAGRAPH.CENTER
+        line(doc, "ยังไม่มีข้อมูล Heat Map ที่หมุดนี้ จึงแสดงเฉพาะแผนที่ทำเล   •   © OpenStreetMap contributors", 14, GREY)
+        return
     layer = "ความต้องการ" if pin.heatmap.layer == "demand" else "โอกาสสุทธิ"
-    t = doc.add_table(rows=1, cols=2)
-    for cell, stream, label in zip(t.rows[0].cells, (location_image(r), pin.heatmap.image_stream()),
-            ("หมุดส้มคือทำเล • จุดน้ำเงินคือคู่แข่ง DC", f"TH-EVI • {layer} • กริด {pin.heatmap.resolution_km:g} กม.")):
-        picture(cell.paragraphs[0], stream, 8.15, 6.15)
-        line(cell, label, 13, GREY, True, 0).alignment = WD_ALIGN_PARAGRAPH.CENTER
-    line(doc, "สีอ่อนถึงม่วงแสดงระดับจากต่ำไปสูงในแผนที่เดียวกัน     •     © OpenStreetMap contributors", 13, GREY)
+    t = doc.add_table(rows=2, cols=2)
+    t.autofit = False
+    for j, (stream, label) in enumerate([
+        (base, caption),
+        (pin.heatmap.image_stream(), f"TH-EVI • {layer} • กริด {pin.heatmap.resolution_km:g} กม."),
+    ]):
+        t.columns[j].width = Cm(8.6)
+        cell = t.cell(0, j)
+        cell.vertical_alignment = 1
+        picture(cell.paragraphs[0], stream, 8.2, 8.2)
+        line(t.cell(1, j), label, 13, GREY, True, 1).alignment = WD_ALIGN_PARAGRAPH.CENTER
+    line(doc, "หมุดฟ้าคือทำเลที่เลือก สีอ่อนถึงม่วงแสดงระดับจากต่ำไปสูงในแผนที่เดียวกัน   •   © OpenStreetMap contributors", 13, GREY)
 
 
 def brief(doc, r):
@@ -156,23 +177,23 @@ def brief(doc, r):
     else:
         line(doc, "ยังไม่มีจำนวนครั้งชาร์จฐานสำหรับจุดนี้ ควรสำรวจปริมาณรถและเวลาจอดก่อนประเมินยอดชาร์จ")
     heading(doc, "การแข่งขันและข้อเสนอสำหรับผู้บริหาร")
-    names = " • ".join(f"{row['name'][:32]} ({km:.2f} กม.)" for km, row in r.rivals[:3])
+    names = " • ".join(f"{row['name'][:28]} ({km:.2f} กม.)" for km, row in r.rivals[:3])
     line(doc, f"พบคู่แข่ง DC ในรัศมี 5 กม. จำนวน {len(r.rivals)} แห่ง" + ("   " + names if names else " ตามข้อมูล TH-EVI"))
     nearby = " • ".join(f"{row['name'][:32]} ({km:.2f} กม.)" for km, row in r.pois[:2])
     if nearby:
         line(doc, "จุดสนใจใกล้เคียง   " + nearby)
-    line(doc, plan.reason)
-    line(doc, "สำรวจทางเข้าออก การใช้ช่องจอดช่วงเร่งด่วน และกำลังไฟที่จุดติดตั้งก่อนสรุปขนาดสถานี", 15, GREY)
+    line(doc, plan.reason, 15)
+    line(doc, "ตรวจทางเข้าออก จำนวนช่องจอดช่วงเร่งด่วน และกำลังไฟก่อนสรุปขนาดสถานี", 15, GREY)
 
 
 def proposal(doc, r):
     pin, plan = r.pin, r.proposal
     line(doc, "ข้อเสนอโครงการสถานีชาร์จรถยนต์ไฟฟ้า", 21, TEAL, True)
-    line(doc, "เสนอจัดสรรพื้นที่จอดรถสำหรับให้บริการชาร์จระหว่างที่ลูกค้าใช้บริการในบริเวณโครงการ")
+    line(doc, "จัดสรรช่องจอดให้ลูกค้าชาร์จรถระหว่างใช้บริการในพื้นที่โครงการ")
     maps(doc, r)
     heading(doc, "รูปแบบสถานีที่เสนอให้สำรวจ")
     line(doc, plan.description, 17, NAVY, True)
-    picture(doc.add_paragraph(), r.art(), 15.5, 6.4)
+    picture(doc.add_paragraph(), r.art(), 15.5, 6.1)
     line(doc, "ภาพจำลองประกอบการหารือ ตำแหน่งติดตั้งจริงขึ้นอยู่กับผลสำรวจพื้นที่และระบบไฟฟ้า", 14, GREY)
     p = line(doc, "รายรับของเจ้าของพื้นที่", 25, NAVY, True, 0)
     p.paragraph_format.page_break_before = True
@@ -202,14 +223,28 @@ def proposal(doc, r):
 
 
 def build(pin, owner):
-    if not pin.competition_map or pin.year != pin.heatmap.year or not spatial._slug_for_province(pin.province):
-        raise ValueError("Map mismatch")
-    grid = float(pin.heatmap.resolution_km)
-    if grid not in (0.25, 0.5, 1, 2):
-        raise ValueError("Invalid grid")
-    cell = area_engine.analyze_area_cell(pin.lat, pin.lon, pin.province, pin.year, pin.scenario, pin.mode, grid)
-    if cell["eligibility_status"] == "outside_support":
-        raise ValueError("No coverage")
+    if (not pin.competition_map or pin.province not in dict(spatial.THAILAND_PROVINCE_PAIRS).values()
+            or not (5 <= pin.lat <= 21 and 97 <= pin.lon <= 106)):
+        raise ValueError("Invalid location")
+    if pin.location_only:
+        if pin.heatmap:
+            raise ValueError("Unexpected heatmap")
+    else:
+        if not pin.heatmap or pin.year != pin.heatmap.year:
+            raise ValueError("Map mismatch")
+        grid = float(pin.heatmap.resolution_km)
+        if grid not in (0.25, 0.5, 1, 2):
+            raise ValueError("Invalid grid")
+        # Match the Analyst map endpoint. Legacy provinces don't use fixed support cells.
+        if area_engine.use_pilot(pin.province, "auto"):
+            cell = area_engine.analyze_area_cell(pin.lat, pin.lon, pin.province, pin.year, pin.scenario, pin.mode, grid)
+            covered = cell["eligibility_status"] != "outside_support"
+        else:
+            surface = generate_province_heatmap(pin.province, pin.year, pin.scenario, grid, pin.mode, method="auto")
+            covered = any(abs(p["lat"] - pin.lat) <= surface["lat_step_deg"] / 2 and
+                          abs(p["lon"] - pin.lon) <= surface["lon_step_deg"] / 2 for p in surface["points"])
+        if not covered:
+            pin = pin.model_copy(update={"location_only": True, "heatmap": None})
     report = OwnerReport(pin)
     doc = frame(report, owner)
     (proposal if owner else brief)(doc, report)
@@ -219,7 +254,7 @@ def build(pin, owner):
 
 
 @router.post("/api/analyst/{kind}.docx")
-def download_word(kind: Literal["area", "proposal"], pin: OwnerPin, user=Depends(analyst_auth.reports)):
+def download_word(kind: Literal["area", "proposal"], pin: WordPin, user=Depends(analyst_auth.reports)):
     try:
         content = build(pin, kind == "proposal")
     except ValueError as exc:
