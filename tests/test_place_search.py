@@ -138,3 +138,10 @@ def test_advisory_profile(csv_only, query, venue, area, model):
 def test_cafe_name_does_not_imply_highway():
     profile = search.recommend({"id": "unknown", "name": "คาเฟ่"}, None)
     assert profile["area"] == "ยังไม่ระบุ"
+
+def test_address_and_network_lookup(monkeypatch):
+    record=point(address="123 ถนนเชียงใหม่", network="TestCharge", district="แม่ริม")
+    monkeypatch.setattr(search, "reference_catalog", lambda: ([record],False))
+    monkeypatch.setattr(search, "saved_sites", lambda: ([],False))
+    for q in ("๑๒๓ ถนนเชียงใหม่","TestCharge อ.แม่ริม","Test Store จ.เชียงใหม่"):
+        assert search.search_places(q)["results"][0]["address"]==record["address"]

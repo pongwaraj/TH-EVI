@@ -100,8 +100,10 @@
     for (const [text, href] of [['\u00a9 MapTiler', 'https://www.maptiler.com/copyright/'], ['\u00a9 OpenStreetMap contributors', 'https://www.openstreetmap.org/copyright']]) {
       const a = doc.createElement('a'); a.textContent = text; a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; credit.append(a);
     }
+    const fallback = doc.createElement('div');
+    let areas;
     form.append(input, button);
-    container.append(label, form, resultsBox, credit, status);
+    container.append(label, form, resultsBox, credit, status, fallback);
     let target = null, marker = null, generation = 0, loading = false;
     let suggestions = [], active = -1, searchGeneration = 0, searchTimer, searchController, composing = false;
     const places = root.THEVIPlaceSearch?.create({ getProvince, getCenter: () => map.getCenter() });
@@ -111,6 +113,7 @@
       active = -1; credit.hidden = target?.source !== 'maptiler';
     }
     function cancelSearch() {
+      fallback.replaceChildren();
       clearTimeout(searchTimer); searchGeneration++; searchController?.abort(); searchController = null;
     }
     function setActive(index) {
@@ -148,7 +151,22 @@
       const timer = setTimeout(() => controller.abort(), 12000);
       message(strings().searching);
       try {
-        const result = await places.search(query, controller.signal);
+        const en = doc.documentElement.lang === 'en';
+        if (typeof mapsLookup === 'function') fallback.append(mapsLookup(query,en));
+        const areaResults = async () => {
+          if (typeof areaIndex !== 'function' || typeof PROVINCE_API_VALUES === 'undefined') return [];
+          try {
+            if (!areas) areas = fetch('/static/th-areas.json').then(r=>r.json())
+              .then(data=>areaIndex(data.areas,PROVINCE_API_VALUES));
+            return findAreas(await areas,query,getProvince()).filter(row=>row.province).slice(0,5)
+              .map(row=>({...row,name:row.tambon,source:'area',kind:'area',
+                address:[en?'Approximate area • select actual site':'พื้นที่โดยประมาณ • แตะจุดจริง',row.district,row.th,row.zip].join(' · ')}));
+          } catch {areas=null;return [];}
+        };
+        const [lookup, nearby] = await Promise.allSettled([places.search(query, controller.signal),areaResults()]);
+        if (lookup.status==='rejected' && !nearby.value?.length) throw lookup.reason;
+        const result = lookup.value || {results:[], partial:true};
+        result.results.push(...(nearby.value||[]));
         if (request !== searchGeneration || input.value.trim() !== query) return false;
         showResults(result.results);
         message(result.results.length ? (result.partial ? strings().partial : '') :
@@ -173,6 +191,7 @@
       input.placeholder = copy.placeholder;
       if (!target) return;
       if (loading) { message(copy.loading); return; }
+      if (target.source === 'area') {message(target.address,'warning');return;}
       const data = getHeatmap();
       const extent = data?.bounds;
       if (!data) { message(copy.unloaded, "warning"); return; }
@@ -206,6 +225,11 @@
         links.append(link);
       }
       box.append(title, coordinates, links);
+      if (point.source==='area') {
+        const warning=doc.createElement('p');
+        warning.textContent=point.address;
+        box.append(warning);
+      }
       if (showProfile && point.profile) {
         const info = doc.createElement("div");
         const {venue, area, model, reason} = point.profile;
@@ -213,7 +237,7 @@
         info.style.whiteSpace = "pre-line";
         box.append(info);
       }
-      if (onReport) {
+      if (onReport && point.source !== 'area') {
         root.salesActions?.(box, point);
         const button = doc.createElement("button");
         button.type = "button";
@@ -246,10 +270,10 @@
       input.value = point.name || `${point.lat.toFixed(6)}, ${point.lon.toFixed(6)}`;
       if (marker) marker.remove();
       marker = root.L.marker([point.lat, point.lon], { title: strings().selected, alt: strings().selected, zIndexOffset: 1000 }).addTo(map);
-      marker.bindPopup(popup(point));
+      marker.bindPopup(popup(point), {autoPan:false, maxHeight: Math.max(100,map.getSize().y/2-90)});
       map.stop();
-      map.setView([point.lat, point.lon], Math.max(15, map.getZoom()), { animate: false });
-      if (onPoint) onPoint(point);
+      map.setView([point.lat, point.lon], point.source==='area'?13:Math.max(15, map.getZoom()), { animate: false });
+      if (onPoint && point.source !== 'area') onPoint(point);
       loading = true;
       refresh();
       try {
@@ -258,7 +282,7 @@
         loading = false;
         refresh();
         if (onReport && marker?.openPopup) {
-          marker.bindPopup(popup(point));
+          marker.bindPopup(popup(point), {autoPan:false, maxHeight: Math.max(100,map.getSize().y/2-90)});
           marker.openPopup();
         }
       } catch (error) {

@@ -6,6 +6,7 @@ from functools import lru_cache
 import json
 import logging
 import math
+import re
 from threading import Lock
 from time import monotonic
 import unicodedata
@@ -145,6 +146,8 @@ def saved_sites() -> tuple[list[dict], bool]:
 
 
 def search_places(query: str, province: str = '', limit: int = 8) -> dict:
+    query = re.sub(r'(^|[ ,])(?:ต\.|อ\.|จ\.|จังหวัด|ตำบล|อำเภอ|แขวง|เขต)(?=[ก-ฮเ-ไ])', r'\1', query)
+    query = query.translate(str.maketrans("๐๑๒๓๔๕๖๗๘๙","0123456789"))
     compact = normalize(query)
     if len(compact) < 2:
         return {'results': [], 'partial': False}
@@ -163,7 +166,8 @@ def search_places(query: str, province: str = '', limit: int = 8) -> dict:
         names = [row.get('name') or str(row['record_id']), alias.get('name_th', ''),
                  alias.get('name_en', ''), *alias.get('aliases', [])]
         name_keys = [normalize(name) for name in names if name]
-        haystack = normalize(' '.join(names + [canonical, province_th, row.get('district') or '']))
+        fields = [row.get(key) or '' for key in ('district','address','operator','network','category')]
+        haystack = normalize(' '.join(names + [canonical, province_th] + fields))
         if compact not in haystack and not all(token in haystack for token in tokens):
             continue
         score = (0 if compact in name_keys else 1 if any(compact in name for name in name_keys) else 2,
@@ -172,6 +176,8 @@ def search_places(query: str, province: str = '', limit: int = 8) -> dict:
         result = {'id': f"{canonical}/{row['kind']}/{row['record_id']}", 'name': name,
                   'province': canonical, 'province_th': province_th, 'district': row.get('district') or '',
                   'lat': float(row['lat']), 'lon': float(row['lon']), 'kind': row['kind'], 'source': 'th_evi'}
+        if row.get('address'):
+            result['address'] = row['address']
         if row.get('ref', '').startswith('north_'):
             result.update(phone=row.get('phone',''), source_url=row.get('source_url',''), category=row.get('category',''))
         result['profile'] = recommend(result, row.get('category'))

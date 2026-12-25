@@ -90,6 +90,9 @@ async function selected(page, point) {
       assert(heatRequests.includes('Chiang Rai'));
       assert.equal(await page.locator(workspace === 'planning' ? '#province' : '#heatmap-province').inputValue(), 'เชียงราย');
 
+      // A point outside the visible grid must survive completion of the fit animation.
+      await page.waitForTimeout(600);
+      await selected(page, cr);
       await input.fill('none');
       await page.waitForFunction(() => document.getElementById('map-coordinate-status').textContent === 'ไม่พบสถานที่');
       assert.equal(await list.isVisible(), false);
@@ -128,6 +131,12 @@ async function selected(page, point) {
       await page.locator('#coordinate-search').screenshot({ path: path.join(output, `${workspace}-mobile-control.png`) });
       await page.getByRole('option', { name: /กาดฝรั่ง/ }).click(); await selected(page, cm);
 
+      await input.click();
+      await input.fill('สันทรายน้อย 50210');
+      await list.locator('li').filter({hasText:'สันทรายน้อย'}).filter({hasText:'50210'}).first().click();
+      await page.waitForFunction(()=>document.getElementById('map-coordinate-status').textContent.includes('โดยประมาณ'));
+      await page.waitForFunction(()=>!document.querySelector('.leaflet-popup button'));
+      assert.equal(await page.evaluate(()=>coordinateSearch.getTarget().source),'area');
       external = true;
       await page.reload({ waitUntil: 'networkidle' });
       await input.fill('external'); await page.getByRole('option', { name: /External Cafe/ }).waitFor();

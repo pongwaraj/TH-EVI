@@ -7,11 +7,12 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <link rel="stylesheet" href="/static/map-coordinates.css">
-<script src="/static/place-search.js"></script>
+<script src="/static/area-search.js?v=93"></script>
+<script src="/static/place-search.js?v=93"></script>
 <script src="/static/heat-cells.js"></script>
 <script src="/static/traffic.js"></script>
 <script src="/static/heat-coverage.js"></script>
-<script src="/static/map-coordinates.js?v=64"></script>
+<script src="/static/map-coordinates.js?v=93"></script>
 <link rel="stylesheet" href="/static/site-forecast.css">
 <script src="/static/demand-calibration.js"></script>
 <script src="/static/site-forecast.js?v=airport1"></script>
@@ -1328,7 +1329,7 @@ async function loadHeatmap() {
     THEVISiteForecast.showTourism(tourismLayer, data);
     renderDistrictList(data);
     if (mode === "district") drawDistrictSummaries(data);
-    if (data.bounds && (!coordinateSearch.getTarget() || !cellAtPin(coordinateSearch.getTarget()))) {
+    if (data.bounds && !coordinateSearch.getTarget()) {
       map.fitBounds([
         [data.bounds.lat_min, data.bounds.lon_min],
         [data.bounds.lat_max, data.bounds.lon_max]

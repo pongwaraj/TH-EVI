@@ -110,7 +110,13 @@ function navigateArea(lat,lon,label,zoom){
   statusText('ตำแหน่งโดยประมาณ • แตะจุดจริงเพื่อสร้างรายงาน');
   el('location').textContent=label;
 }
+const placeProvider=THEVIPlaceSearch.create({getProvince:()=>el('province').value,getCenter:()=>map.getCenter()});
 function showResult(row,area){
+  if(row.source==='maptiler'){
+    const region=row.province.replace(/จังหวัด|Province/gi,'').trim().toLowerCase();
+    const option=Array.from(el('province').options).find(o=>o.value.toLowerCase()===region||o.text.split(' ·')[0]===region);
+    row.province=option?.value;
+  }
   const button=document.createElement('button');
   const option=provinceOption(row.province);
   const name=area?row.tambon:row.name;
@@ -120,7 +126,7 @@ function showResult(row,area){
   button.disabled=!option||option.disabled;
   title.textContent=name;
   const kind=area?'ดูพื้นที่':row.kind==='competitor'?'สถานีชาร์จ':'สถานที่';
-  detail.textContent=[kind,row.district,row.th||row.province_th,row.zip,button.disabled?'รอข้อมูล':''].filter(Boolean).join(' · ');
+  detail.textContent=[kind,row.address,row.district,row.th||row.province_th,row.zip,button.disabled?'รอข้อมูล':''].filter(Boolean).join(' · ');
   button.append(title,detail);
   button.onclick=async()=>{
     if(!canLeaveProject())return;
@@ -133,6 +139,7 @@ function showResult(row,area){
       await pending;
       if(active!==request||!latestHeatmapData)return;
     }
+    if(row.source==='maptiler')return navigateArea(row.lat,row.lon,name,16);
     if(area)return navigateArea(row.lat,row.lon,[name,row.district,row.zip].join(' · '),13);
     choose(row.lat,row.lon);
     const field=el('reports').querySelector('input[maxlength]');
@@ -174,7 +181,7 @@ async function searchSite(event){
   const province=el('province').value;
   const places=document.createElement('div'),areas=document.createElement('div');
   places.textContent='กำลังค้นหาสถานที่…';
-  box.replaceChildren(places,areas);
+  box.replaceChildren(places,areas,mapsLookup(q));
   if(event)el('coords').blur();
   if(!areaPromise)areaPromise=json('/static/th-areas.json').then(data=>areaIndex(data.areas,
     Object.fromEntries(Array.from(el('province').options,o=>[o.text.split(' ·')[0],o.value]))));
@@ -187,16 +194,22 @@ async function searchSite(event){
     }
   }).catch(()=>{areaPromise=null;areas.textContent='โหลดข้อมูลตำบลไม่ได้';});
   try{
-    if(/(?:^|\s)[0-9๐-๙]{5}(?:$|\s)/.test(q)){
+    if(/^[0-9๐-๙]{5}$/.test(q)){
       await localAreas;
       places.textContent=areas.childElementCount?'':'ไม่พบพื้นที่ตามรหัสนี้ ลองค้นหาด้วยชื่อตำบล';
       return;
     }
-    const data=await json('/api/place-search?'+new URLSearchParams({q,province}),controller.signal);
+    const data=event ? await placeProvider.search(q,controller.signal)
+      : await json('/api/place-search?'+new URLSearchParams({q,province}),controller.signal);
     if(controller.signal.aborted)return;
     await localAreas;
     if(controller.signal.aborted)return;
     places.textContent=data.results.length?'สถานที่และสถานี':areas.childElementCount?'':'ไม่พบสถานที่ตรงชื่อ ลองเลือกพื้นที่หรือวางพิกัด';
+    if(data.results.some(row=>row.source==='maptiler')){
+      const credits=document.createElement('small');
+      credits.innerHTML=' · <a href="https://www.maptiler.com/copyright/" target="_blank" rel="noopener">© MapTiler</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>';
+      places.append(credits);
+    }
     places.append(...data.results.map(row=>showResult(row,false)));
   }catch{if(!controller.signal.aborted)places.textContent='ค้นหาสถานที่ไม่ได้ ลองใช้พิกัด';}
 }

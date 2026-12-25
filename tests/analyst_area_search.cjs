@@ -13,3 +13,6 @@ assert.deepEqual(readLocation('https://www.google.com/maps/search/?api=1&query=1
 assert.deepEqual(readLocation('18.83 99.05'),[18.83,99.05]);
 assert.equal(readLocation('https://maps.app.goo.gl/xyz'),null);
 assert.equal(readLocation('https://www.google.com/maps/@18.83,99.05,13z'),null);
+assert.equal(findAreas(index,'7-11','Chiang Mai').length,0);
+assert.equal(findAreas(index,'offline','Chiang Mai').length,0);
+assert(findAreas(index,'123 หมู่ 4 ต.สันทรายน้อย 50210','Chiang Mai').some(r=>r.tambon==='สันทรายน้อย'));
