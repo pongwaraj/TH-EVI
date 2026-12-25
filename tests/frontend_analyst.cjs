@@ -29,6 +29,10 @@ assert(['127.0.0.1','localhost'].includes(new URL(base).hostname) && user && pas
     await field.fill(title);
     const terms=p.locator('#reports details').filter({has:p.locator('[name=payment]')});
     await p.click('#reports [data-area-report] > details > summary');
+    const assumptions=p.locator('#reports [name=visits]');
+    await p.locator('#reports details details').filter({has:p.locator('[name=visits]')}).locator('summary').click();
+    await assumptions.fill('27');
+    await p.fill('#reports [name=session_kwh]','30');
     await terms.last().locator(':scope > summary').click();
     await p.selectOption('#reports [name=payment]','rent');
     await p.fill('#reports [name=rent]','3500');
@@ -43,21 +47,29 @@ assert(['127.0.0.1','localhost'].includes(new URL(base).hostname) && user && pas
     await p.waitForSelector('[data-pid]');
     assert.equal(await field.inputValue(),title);
     assert.equal(await p.inputValue('.stage'),'analysis');
+    assert.equal(Number(await assumptions.inputValue()),27);
     assert.equal(await p.inputValue('#reports [name=payment]'),'rent');
     assert.equal(Number(await p.inputValue('#reports [name=rent]')),3500);
     assert.equal(Number(await p.inputValue('#reports [name=rate]')),0.8);
     await p.selectOption('.stage','proposal');
     await p.click('.saveProject');
     await p.waitForSelector('[data-revision="2"]');
-    for(const [selector,ext] of [['button[onclick]:not([data-pair]):not([data-owner-pdf])','pdf'],['[data-pair]','zip']]){
+    for(const [selector,ext] of [['button[onclick]:not([data-pair]):not([data-owner-pdf])','pdf'],['[data-owner-pdf]','owner.pdf'],['[data-pair]','zip']]){
       const [download]=await Promise.all([p.waitForEvent('download'),p.click('#reports '+selector)]);
       await download.saveAs('tmp/analyst-flow.'+ext);
       console.log(download.suggestedFilename());
     }
+    assert.match(await p.innerText('[data-report-status]'),/ZIP/);
+    for(const kind of ['area','proposal']){
+      const [file]=await Promise.all([p.waitForEvent('download'),p.click('[data-word='+kind+']')]);
+      assert.ok(file.suggestedFilename().endsWith('.docx'));
+      await file.saveAs('tmp/analyst-'+kind+'.docx');
+      console.log(file.suggestedFilename());
+    }
     await p.click('#recent');
     await p.locator('#events article').filter({hasText:title}).first().waitFor();
     assert.match(await p.innerText('.saveState'),/บันทึกแล้ว/);
-    assert.match(await p.innerText('[data-report-status]'),/ZIP/);
+    assert.match(await p.innerText('[data-report-status]'),/Word/);
     assert.deepEqual(errors,[]);
   }catch(e){
     console.log(errors,await p.locator('body').innerText().then(t=>t.slice(-420)));

@@ -83,11 +83,12 @@ STATIC_DIR.mkdir(exist_ok=True)
 
 from .area_pdf import router as area_pdf_router
 from .owner_pdf import router as owner_pdf_router
-from . import analyst_projects, places_budget
+from . import analyst_projects, places_budget, analyst_word
 
 app = FastAPI(title="TH-EVI", version="0.2.0")
 app.include_router(analyst_auth.router)
 app.include_router(analyst_projects.router)
+app.include_router(analyst_word.router, dependencies=[Depends(analyst_auth.same_site), Depends(analyst_auth.reports)])
 app.include_router(places_budget.router)
 app.get("/api/heatmap/display")(analyst_data.map_payload)
 app.include_router(area_pdf_router, dependencies=[Depends(analyst_auth.same_site), Depends(analyst_auth.reports)])

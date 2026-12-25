@@ -59,7 +59,17 @@ function arrangeReport(){
   pair.textContent='ทั้งสองฉบับ · ZIP สำหรับทีม';
   const note=document.createElement('small');
   note.textContent='ตรวจค่าพื้นที่ก่อนส่งลูกค้า • ส่งเฉพาะข้อเสนอเจ้าของพื้นที่';
-  panel.replaceChildren(title,settings,note,owner,area,pair,status,project);
+  const words=document.createElement('div');
+  words.className='word-actions';
+  for(const [kind,label] of [['proposal','Proposal · Word'],['area','วิเคราะห์พื้นที่ · Word']]){
+    const button=document.createElement('button');
+    button.type='button';
+    button.dataset.word=kind;
+    button.textContent=label;
+    button.onclick=()=>downloadAreaPdf(button);
+    words.append(button);
+  }
+  panel.replaceChildren(title,settings,note,owner,area,pair,words,status,project);
   panel.addEventListener('input',e=>{if(e.target.name)requestSummary()});
   requestSummary();
 }

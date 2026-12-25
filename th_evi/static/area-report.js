@@ -2,6 +2,8 @@ async function downloadAreaPdf(button) {
   const panel = button.closest('[data-area-report]');
   const status = panel.querySelector('[data-report-status]');
   const en = panel.dataset.language === 'en';
+  const word = button.dataset.word;
+  const format = word ? 'Word' : 'PDF';
   const pair = button.hasAttribute('data-pair');
   const owner = button.hasAttribute('data-owner-pdf');
   const payload = JSON.parse(decodeURIComponent(panel.dataset.areaReport));
@@ -20,7 +22,7 @@ async function downloadAreaPdf(button) {
   status.textContent = en ? 'Preparing PDF…' : 'กำลังจัดทำรายงาน…';
   try {
     await collectReportMaps(payload, owner);
-    const response = await fetch(pair ? '/api/analysis-pair.zip' : owner ? '/api/owner-analysis.pdf' : '/api/area-analysis.pdf', {
+    const response = await fetch(word ? '/api/analyst/'+word+'.docx' : pair ? '/api/analysis-pair.zip' : owner ? '/api/owner-analysis.pdf' : '/api/area-analysis.pdf', {
       method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
     });
     if (response.status === 401 || response.status === 403) {
@@ -33,20 +35,20 @@ async function downloadAreaPdf(button) {
       }
       return;
     }
-    if (!response.ok || !response.headers.get('content-type')?.includes(pair ? 'application/zip' : 'application/pdf')) {
+    if (!response.ok || !response.headers.get('content-type')?.includes(word ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : pair ? 'application/zip' : 'application/pdf')) {
       status.textContent = response.status === 422
         ? (en ? 'Insufficient coverage. Choose a different point.' : 'ข้อมูลไม่เพียงพอ กรุณาเลือกหมุดอื่น')
-        : (en ? 'PDF unavailable. Retry.' : 'สร้าง PDF ไม่สำเร็จ กรุณาลองอีกครั้ง');
+        : (en ? 'PDF unavailable. Retry.' : 'สร้าง '+format+' ไม่สำเร็จ กรุณาลองอีกครั้ง');
       return;
     }
     const link = document.createElement('a');
     link.href = URL.createObjectURL(await response.blob());
-    link.download = (owner ? 'TH-EVI-Owner-' : 'TH-EVI-') + payload.lat.toFixed(5) + '-' + payload.lon.toFixed(5) + (pair ? '.zip' : '.pdf');
+    link.download = word ? 'TCE-'+word+'-'+payload.lat.toFixed(5)+'-'+payload.lon.toFixed(5)+'.docx' : (owner ? 'TH-EVI-Owner-' : 'TH-EVI-') + payload.lat.toFixed(5) + '-' + payload.lon.toFixed(5) + (pair ? '.zip' : '.pdf');
     document.body.appendChild(link);
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-    status.textContent = pair ? 'ZIP • ส่งให้เจ้าของพื้นที่เฉพาะ Owner-Analysis.pdf' : (en ? 'PDF ready' : 'จัดทำรายงานแล้ว');
+    status.textContent = pair ? 'ZIP • ส่งให้เจ้าของพื้นที่เฉพาะ Owner-Analysis.pdf' : (en ? 'PDF ready' : 'จัดทำรายงาน '+format+' แล้ว');
   } catch (error) {
     if (error.mapMessage) { status.textContent = error.mapMessage; return; }
     status.textContent = en ? 'Check your connection and retry.' : 'โปรดตรวจการเชื่อมต่อแล้วลองใหม่';

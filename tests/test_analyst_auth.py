@@ -6,7 +6,8 @@ from th_evi import analyst_auth as auth
 from th_evi.api import app
 
 BASE = "/api/analyst/"
-REPORTS = ["/api/area-analysis.pdf", "/api/owner-analysis.pdf", "/api/analysis-pair.zip"]
+REPORTS = ["/api/area-analysis.pdf", "/api/owner-analysis.pdf", "/api/analysis-pair.zip",
+           BASE + "area.docx", BASE + "proposal.docx"]
 PASSWORD = "only-for-isolated-tests"
 
 
