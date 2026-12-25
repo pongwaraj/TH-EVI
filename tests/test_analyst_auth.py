@@ -131,14 +131,19 @@ def test_analyst_preview(client, monkeypatch):
     from types import SimpleNamespace
     from th_evi import area_pdf
     def example(pin):
-        return SimpleNamespace(proposal=SimpleNamespace(description="DC 120", basis="sample"),
+        return SimpleNamespace(proposal=SimpleNamespace(description="DC 120", basis="sample",
+                               demand=pin.visits, cases=[("Low", pin.visits_low, []),
+                               ("Base", pin.visits, []), ("Best", pin.visits_best, [])]),
                                rivals=[(2.9, {}), (3.1, {})])
     monkeypatch.setattr(area_pdf, "Report", example)
     url=BASE+"projects/preview"
     body=dict(province="Chiang Mai",lat=18.822,lon=99.042)
     assert client.post(url,json=body).status_code==401
     login(client,"manager")
-    assert client.post(url,json=body).json()==dict(station="DC 120",basis="sample",rivals=1)
+    assert client.post(url,json=body).json()==dict(station="DC 120",basis="sample",rivals=1,targets=[])
+    custom = dict(body, visits_low=11, visits=27, visits_best=35, business="restaurant")
+    assert client.post(url,json=custom).json()["targets"] == [11,27,35]
+    assert client.post(url,json=dict(custom,visits_low=30)).status_code == 422
     assert client.post(url,json={**body,"rent":-1}).status_code==422
     assert client.get(BASE+"projects").json()==[]
     assert client.get(BASE+"history").json()["items"]==[]

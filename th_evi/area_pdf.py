@@ -12,7 +12,8 @@ from typing import Literal
 from . import analyst_data, analyst_auth
 from fastapi import Depends, APIRouter, HTTPException, Response
 from fpdf import FPDF
-from pydantic import AliasChoices, BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field, model_validator
+from .analyst_context import Business, PROFILES, station_rows
 
 from . import area_engine, spatial, traffic
 from .area_maps import competition_pages, heat_page
@@ -43,6 +44,20 @@ class Pin(BaseModel):
     mode: str = Field(default="urban", pattern="^(urban|community|district)$")
 
     visits: Decimal | None = Field(default=None, ge=0, le=4000, decimal_places=2)
+    visits_low: Decimal | None = Field(default=None, ge=0, le=5000, decimal_places=2)
+    visits_best: Decimal | None = Field(default=None, ge=0, le=5000, decimal_places=2)
+    business: Business = "general"
+    site_address: str = Field(default="", max_length=120)
+    demand_note: str = Field(default="", max_length=155)
+
+    @model_validator(mode="after")
+    def ordered_visits(self):
+        if self.visits_low is not None or self.visits_best is not None:
+            if self.visits is None or not (self.visits_low or 0) <= self.visits <= (
+                self.visits_best if self.visits_best is not None else 5000
+            ):
+                raise ValueError("ระบุ Base และเรียง Low ≤ Base ≤ Best")
+        return self
     sale: Decimal = Field(default=Decimal("7.90"), gt=0, le=100, decimal_places=2)
     energy_cost: Decimal = Field(default=Decimal(3), ge=0, le=100, decimal_places=2)
     fee: Decimal = Field(default=Decimal(5), ge=0, le=100, decimal_places=2)
@@ -437,6 +452,10 @@ class Report(FPDF):
         )
 
     @cached_property
+    def local_stations(self):
+        return station_rows(self)
+
+    @cached_property
     def proposal(self):
         from .area_returns import compare
 
@@ -448,6 +467,23 @@ class Report(FPDF):
             reference = round(Decimal(sample["orders"]) / sample["days"], 2)
         return compare(self.pin, reference)
 
+    def market_context(self):
+        kind, audience, action = PROFILES[self.pin.business]
+        self.start("SITE PROFILE", "กลุ่มลูกค้าและสถานีรอบทำเล")
+        self.label(17, 59, kind, 16, TEAL, True)
+        self.paragraph(72, "กลุ่มเป้าหมายคือ" + audience + "\n" + action)
+        self.label(17, 114, "สถานีใกล้ที่สุดในรัศมี 5 กม. ตามระยะทางตรง", 14, TEAL, True)
+        rows = []
+        for km, _, name, info, status in self.local_stations[:5]:
+            rows.append((name, f"{km:.2f}", f"{info['max_kw']:g}" if info["max_kw"] else "—",
+                         f"{info['guns']:g}" if info["guns"] else "—", status))
+        self.table(128, [70, 21, 26, 20, 39], ["สถานี", "กม.", "kW สูงสุด", "หัว", "ประเภท"],
+                   rows or [("ยังไม่มีข้อมูลสถานีในรัศมีนี้", "—", "—", "—", "—")])
+        if self.pin.site_address:
+            self.label(17, 209, self.pin.site_address, 12)
+        self.note("ขอบเขตข้อมูล", "รายการรอยืนยันใช้ประกอบการสำรวจเท่านั้น ขีดหมายถึงไม่มีข้อมูล",
+                  "แผนที่คู่แข่ง DC แสดงเฉพาะสถานีที่เข้าเกณฑ์ของระบบ")
+
     def selected_terms(self):
         plan = self.proposal
         self.start("PROJECT TERMS", "แบบสถานีที่ใช้ในข้อเสนอเจ้าของพื้นที่")
@@ -455,6 +491,8 @@ class Report(FPDF):
         self.paragraph(82, plan.reason)
         plan.income_table(self, 116)
         self.paragraph(185, plan.basis)
+        if self.pin.demand_note:
+            self.paragraph(204, self.pin.demand_note)
         self.note(
             "ต้นทุนพื้นที่ที่หักในผลตอบแทน",
             plan.terms,
@@ -489,6 +527,7 @@ class Report(FPDF):
 
         add_brief(self, cell)
         self.selected_terms()
+        self.market_context()
         self.site_pages()
         if self.meta:
             self.operations()

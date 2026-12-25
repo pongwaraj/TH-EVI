@@ -9,7 +9,10 @@ from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
 from fastapi import APIRouter, Depends, HTTPException, Response
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
+
+from .analyst_context import PROFILES
+from .area_pdf import traffic
 
 from . import analyst_auth, analyst_data, area_engine, spatial
 from .area_pdf import HERE, Pin
@@ -81,12 +84,12 @@ def frame(report, owner):
     p._p.append(element("fldSimple", instr="PAGE"))
     doc.core_properties.title = f"{label} · {report.name}"
     doc.core_properties.author = "TCE Project"
-    line(doc, report.name, 25, NAVY, True, 0)
+    line(doc, report.name, 25 if len(report.name)<43 else 20, NAVY, True, 0)
     line(doc, f"{report.region}     •     พิกัด {report.coords}     •     ปีวิเคราะห์ {report.pin.year + 543}", 14, GREY)
     return doc
 
 
-def table(doc, rows, widths):
+def table(doc, rows, widths, *, highlight=True):
     t = doc.add_table(rows=len(rows), cols=len(widths))
     t.autofit = False
     for col, width in zip(t.columns, widths):
@@ -95,14 +98,14 @@ def table(doc, rows, widths):
         for j, value in enumerate(row):
             cell = t.cell(i, j)
             cell.width = Cm(widths[j])
-            fill = NAVY if not i else "D6EEEB" if i == 2 else "ECF4FA"
+            fill = NAVY if not i else "D6EEEB" if highlight and i == 2 else "ECF4FA"
             cell._tc.get_or_add_tcPr().append(element("shd", fill=fill))
-            p = line(doc, value, 15, "FFFFFF" if not i else NAVY, i in (0, 2), 2, cell.paragraphs[0])
-            p.alignment = WD_ALIGN_PARAGRAPH.RIGHT if i and j else WD_ALIGN_PARAGRAPH.CENTER
+            p = line(doc, value, 15, "FFFFFF" if not i else NAVY, i == 0 or (highlight and i == 2), 2, cell.paragraphs[0])
+            p.alignment = WD_ALIGN_PARAGRAPH.RIGHT if i and j and (highlight or j > 1) else WD_ALIGN_PARAGRAPH.LEFT if i and j == 1 else WD_ALIGN_PARAGRAPH.CENTER
             p.paragraph_format.space_after = Pt(2)
 
 
-def location_image(r):
+def location_image(r, numbered=False):
     pin = r.pin
     source = HeatmapSnapshot(png_base64=pin.competition_map, layer="demand",
                              resolution_km=1, year=pin.year).image_stream()
@@ -117,10 +120,25 @@ def location_image(r):
         return log(tan(pi / 4 + radians(lat) / 2))
     def dot(x, y, radius, color):
         draw.ellipse((x-radius, y-radius, x+radius, y+radius), fill=color, outline="white", width=3)
-    for _, row in r.rivals:
+    points = r.local_stations[:5] if numbered else r.rivals
+    occupied = [(mid, mid)]
+    font = ImageFont.truetype(str(HERE / "fonts" / "Sarabun-Bold.ttf"), 21)
+    for number, (_, row, *_) in enumerate(points, 1):
         x = mid + (float(row["lon"]) - pin.lon) * 2**21 / 360
         dy = (y(pin.lat) - y(float(row["lat"]))) * 2**21 / (2*pi)
-        dot(x, mid + dy, 9, "#14324B")
+        if not numbered:
+            dot(x, mid + dy, 9, "#14324B")
+            continue
+        y0 = mid + dy
+        candidates = ((x + dx, y0 + dy) for radius in (0, 38, 76, 114)
+                      for dx, dy in ((0, radius), (radius, 0), (0, -radius), (-radius, 0),
+                                     (radius, radius), (-radius, radius), (radius, -radius), (-radius, -radius)))
+        a, b = next(((a, b) for a, b in candidates if 17 <= a <= side-17 and 17 <= b <= side-17
+                     and all((a-u)**2 + (b-v)**2 >= 35**2 for u, v in occupied)), (x, y0))
+        occupied.append((a, b))
+        draw.line((x, y0, a, b), fill="#14324B", width=3)
+        dot(a, b, 16, "#14324B")
+        draw.text((a, b), str(number), fill="white", font=font, anchor="mm")
     dot(mid, mid, 13, "#E44E1C")
     stream = BytesIO()
     img.save(stream, "PNG")
@@ -137,12 +155,14 @@ def picture(p, stream, width, height):
     p.add_run().add_picture(stream, width=Cm(width))
 
 
-def maps(doc, r):
+def maps(doc, r, numbered=False):
     pin = r.pin
     heading(doc, "ตำแหน่งโครงการและสถานีชาร์จใกล้เคียง")
     # Paired 82 mm frames keep map scale and marker size comparable on A4.
-    base = location_image(r)
+    base = location_image(r, numbered)
     caption = "หมุดส้มคือทำเล" + (" • จุดน้ำเงินคือคู่แข่ง DC" if r.rivals else "")
+    if numbered and r.local_stations:
+        caption = "หมุดส้มคือทำเล • หมายเลขตรงกับตารางสถานี"
     if pin.location_only:
         picture(doc.add_paragraph(), base, 8.2, 8.2)
         line(doc, caption, 14, GREY, True, 0).alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -166,27 +186,70 @@ def maps(doc, r):
 def brief(doc, r):
     plan, pin = r.proposal, r.pin
     line(doc, plan.description, 17, NAVY, True)
-    maps(doc, r)
+    maps(doc, r, numbered=True)
     heading(doc, "ประมาณการใช้บริการสถานี")
     if plan.demand is not None:
-        rows = [("กรณี", "ครั้งชาร์จ/วัน", "kWh/วัน", "ครั้งชาร์จ/เดือน")]
-        for label, (_, row) in zip(CASES, plan.rows):
-            rows.append((label, f"{row['sessions']:,.2f}", f"{row['energy']/365:,.1f}", f"{row['sessions']*365/12:,.0f}"))
-        table(doc, rows, (3, 4.3, 4.5, 5.4))
+        rows = [("กรณี", "ดีมานด์/วัน", "รองรับ/วัน", "kWh/วัน", "ครั้งชาร์จ/เดือน")]
+        for label, (_, target, _), (_, row) in zip(CASES, plan.cases, plan.rows):
+            rows.append((label, f"{target:,.2f}", f"{row['sessions']:,.2f}", f"{row['energy']/365:,.1f}", f"{row['sessions']*365/12:,.0f}"))
+        table(doc, rows, (2.4, 3.4, 3.4, 3.4, 4.6))
         line(doc, plan.basis, 14, GREY)
     else:
         line(doc, "ยังไม่มีจำนวนครั้งชาร์จฐานสำหรับจุดนี้ ควรสำรวจปริมาณรถและเวลาจอดก่อนประเมินยอดชาร์จ")
-    heading(doc, "การแข่งขันและข้อเสนอสำหรับผู้บริหาร")
-    names = " • ".join(f"{row['name'][:28]} ({km:.2f} กม.)" for km, row in r.rivals[:3])
-    if r.rivals:
-        line(doc, f"พบคู่แข่ง DC ในรัศมี 5 กม. จำนวน {len(r.rivals)} แห่ง   {names}")
-    else:
-        line(doc, "TH-EVI ยังไม่มีข้อมูลพิกัดคู่แข่ง DC ในรัศมี 5 กม. ควรตรวจสอบสถานีในพื้นที่เพิ่มเติม")
-    nearby = " • ".join(f"{row['name'][:32]} ({km:.2f} กม.)" for km, row in r.pois[:2])
-    if nearby:
-        line(doc, "จุดสนใจใกล้เคียง   " + nearby)
+    label, audience, action = PROFILES[pin.business]
+    heading(doc, "ข้อเสนอสำหรับผู้บริหาร")
+    line(doc, f"{label} • กลุ่มเป้าหมายคือ{audience}")
     line(doc, plan.reason, 15)
-    line(doc, "ตรวจทางเข้าออก จำนวนช่องจอดช่วงเร่งด่วน และกำลังไฟก่อนสรุปขนาดสถานี", 15, GREY)
+    if any(row["limited"] for _, row in plan.rows):
+        line(doc, "บางกรณีมีความต้องการเกินกำลังบริการ ควรประเมินการเพิ่มช่องจอดก่อนใช้ยอดเป้าหมาย", 14, TEAL)
+
+    if not (r.local_stations or r.pois or pin.business != "general" or pin.site_address
+            or pin.demand_note or r.road.get("status") == "section_match"):
+        line(doc, "TH-EVI ยังไม่มีข้อมูลพิกัดคู่แข่ง DC ในรัศมี 5 กม. ควรตรวจสอบสถานีในพื้นที่เพิ่มเติม")
+        line(doc, action)
+        return
+
+    p = line(doc, "ตลาดและการแข่งขันรอบทำเล", 24, NAVY, True, 0)
+    p.paragraph_format.page_break_before = True
+    line(doc, r.name, 18, GREY)
+    if pin.site_address:
+        line(doc, pin.site_address, 15, GREY)
+    heading(doc, "โอกาสของทำเลและพฤติกรรมการจอด")
+    if plan.demand is not None:
+        daily = plan.rows[1][1]["sessions"]
+        line(doc, f"กรณีฐานต้องให้บริการเฉลี่ย {daily / plan.bays:,.1f} ครั้งต่อช่องต่อวัน "
+                  f"เพื่อรองรับ {daily:,.2f} ครั้งต่อวันใน {plan.bays} ช่องจอด")
+    line(doc, action)
+    if pin.demand_note:
+        line(doc, "สมมติฐานผู้วิเคราะห์ • " + pin.demand_note, 15)
+    if r.pois:
+        heading(doc, "จุดสนใจในรัศมี 3 กม.")
+        for distance, poi in r.pois[:3]:
+            line(doc, f"{poi['name'][:65]}   •   {distance:.2f} กม.", 15)
+    heading(doc, "การจราจรและการเข้าถึง")
+    if r.road.get("status") == "section_match" and r.road["road_distance_m"] <= traffic.PIN_RADIUS_M:
+        counter = r.road["counter"]
+        line(doc, f"ทางหลวง {r.road['route']} กม. {counter['km']} มีรถเฉลี่ย {counter['aadt']:,} คัน/วัน "
+                  f"ตามข้อมูลกรมทางหลวง ปี 2568 เป็นยอดบนช่วงถนน ไม่ใช่จำนวนรถเข้าพื้นที่", 15)
+    else:
+        line(doc, "ตรวจปริมาณรถผ่านทั้งสองทิศทาง จุดกลับรถ และระยะเดินจากช่องชาร์จถึงทางเข้า", 15)
+    heading(doc, "สถานีชาร์จในรัศมี 5 กม.")
+    if r.local_stations:
+        line(doc, f"พบ {len(r.local_stations)} จุด • แสดง {min(5, len(r.local_stations))} จุดที่ใกล้ที่สุดตามระยะทางตรง", 15)
+        rows = [("จุด", "สถานี", "กม.", "kW สูงสุด", "หัว", "ประเภท")]
+        for n, (km, _, name, info, status) in enumerate(r.local_stations[:5], 1):
+            power = info["max_kw"]
+            guns = info["guns"]
+            rows.append((str(n), name if len(name) <= 54 else name[:53]+"…", f"{km:.2f}",
+                         f"{power:g}" if power else "—", f"{guns:g}" if guns else "—", status))
+        table(doc, rows, (1.2, 6.1, 1.8, 2.9, 1.4, 3.8), highlight=False)
+        line(doc, "ขีดหมายถึงไม่มีข้อมูล • รายการรอยืนยันใช้ระบุตำแหน่งเท่านั้น ควรตรวจสอบกำลังและหัวชาร์จกับผู้ให้บริการ", 14, GREY)
+    if not r.rivals:
+        line(doc, "TH-EVI ยังไม่มีข้อมูลพิกัดคู่แข่ง DC ที่ผ่านเกณฑ์ในรัศมี 5 กม. ควรตรวจสอบสถานีในพื้นที่เพิ่มเติม", 15)
+    else:
+        km, nearest = r.rivals[0]
+        line(doc, f"เข้าเกณฑ์คู่แข่ง DC จำนวน {len(r.rivals)} แห่ง จุดใกล้สุดคือ {nearest['name'][:45]} ({km:.2f} กม.) ควรเทียบทางเข้าและเวลารอจริง", 15)
+    line(doc, "ที่มา   TH-EVI • ข้อมูลสถานที่และสถานีชาร์จรายจังหวัด • ระยะทางเส้นตรงจากหมุดโครงการ", 13, GREY)
 
 
 def proposal(doc, r):

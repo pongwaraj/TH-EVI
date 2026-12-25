@@ -112,4 +112,5 @@ def preview(pin: Pin, user=Depends(auth.reports)):
     report = Report(pin)
     plan = report.proposal
     return {"station": plan.description, "basis": plan.basis.splitlines()[0],
+            "targets": [float(target) for _, target, _ in plan.cases] if plan.demand is not None else [],
             "rivals": sum(distance <= 3 for distance, _ in report.rivals)}

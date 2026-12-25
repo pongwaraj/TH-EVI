@@ -40,3 +40,40 @@ def test_word_maps(monkeypatch, owner, covered):
     else:
         explicit = pin.model_copy(update={"location_only": True, "heatmap": None})
         assert len(Document(BytesIO(word.build(explicit, owner))).inline_shapes) == 1 + owner
+
+
+@pytest.mark.parametrize("values", [
+    dict(visits_low=1), dict(visits_best=10), dict(visits=20, visits_low=21),
+    dict(visits=5, visits_best=0), dict(visits=-1), dict(business="unknown")
+])
+def test_invalid_analyst_inputs(values):
+    with pytest.raises(ValueError):
+        word.WordPin(lat=18.9, lon=98.95, province="Chiang Mai", **values)
+
+
+def test_custom_scenarios_and_context(monkeypatch):
+    from th_evi.area_returns import compare
+    from th_evi.analyst_context import PROFILES, Business
+    from typing import get_args
+    assert set(PROFILES) == set(get_args(Business))
+    pin = word.WordPin(lat=18.907381, lon=98.947295, province="Chiang Mai", site="Mae Rim",
+                       business="restaurant", visits_low=11, visits=27, visits_best=35, session_kwh=30,
+                       competition_map=image("gray"), location_only=True)
+    plan = compare(pin)
+    assert [v for _, v, _ in plan.cases] == [11, 27, 35]
+    assert [r["energy"]/365 for _, r in plan.rows] == [330, 810, 1050]
+    assert "75%" not in plan.basis
+    assert [v for _, v, _ in compare(pin.model_copy(update={"visits_low": 0})).cases] == [0, 27, 35]
+    original = pin.model_copy(update={"visits_low": None, "visits_best": None})
+    assert [float(v) for _, v, _ in compare(original).cases] == [20.25, 27, 33.75]
+    nearby = dict(name="Station A", lat=18.909, lon=98.947, station_id="a", active=True)
+    monkeypatch.setattr(word.spatial, "load_competitors_for_province",
+                        lambda province, include: [nearby, nearby] if include else [])
+    monkeypatch.setattr(word.spatial, "load_pois_for_province", lambda *args: [])
+    report = word.OwnerReport(pin)
+    assert not report.rivals and len(report.local_stations) == 1
+    doc = Document(BytesIO(word.build(pin, False)))
+    xml = doc.element.xml
+    assert "รับประทานอาหาร" in xml and "Station A" in xml and "รอยืนยัน" in xml
+    assert "1,050.0" in xml and "810.0" in xml
+    assert "ชาร์จ AC ข้ามคืน" in Document(BytesIO(word.build(pin.model_copy(update={"business":"hotel"}), False))).element.xml

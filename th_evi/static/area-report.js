@@ -8,7 +8,7 @@ async function downloadAreaPdf(button) {
   const owner = button.hasAttribute('data-owner-pdf');
   const payload = JSON.parse(decodeURIComponent(panel.dataset.areaReport));
   payload.site = panel.querySelector('input').value.trim();
-  for (const field of panel.querySelectorAll('input[name]')) {
+  for (const field of panel.querySelectorAll('input[name],select[name=business]')) {
 
     if (!field.reportValidity()) {
       panel.querySelectorAll('details').forEach(d=>{if(d.contains(field))d.open=true});

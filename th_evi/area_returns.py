@@ -14,7 +14,9 @@ def compare(pin, reference=None):
     demand = D(str(reference)) if observed else pin.visits
     prices = load_evhub_sinexcel_prices().set_index("package_code")
     cases = []
-    for name, factor in CASES:
+    targets = (pin.visits_low, demand, pin.visits_best)
+    for (name, factor), override in zip(CASES, targets):
+        daily = override if override is not None else round((demand or D(0)) * factor, 2)
         rows = []
         for code in PACKAGES:
             item = prices.loc[code]
@@ -23,7 +25,7 @@ def compare(pin, reference=None):
             bays = int(item.parking_stalls)
             cabinets = 2 if code == "INT-M-4-120" else 1
             plan = Plan(
-                demand=round((demand or D(0)) * factor, 2),
+                demand=daily,
                 cabinets=cabinets,
                 kw=power,
                 bays_per_unit=bays // cabinets,
@@ -106,7 +108,9 @@ class Proposal:
             self.basis = "รอยืนยันจำนวนครั้งชาร์จต่อวัน จึงยังไม่ประมาณรายรับตามหน่วยไฟ"
         else:
             source = "ข้อมูลสถานีเดิม 4–17 ธ.ค. 2569" if observed else "สมมติฐานผู้วิเคราะห์"
-            self.basis = f"ฐาน {demand:.2f} ครั้ง/วัน ({source}) • {pin.session_kwh} kWh/ครั้ง\nทดสอบ 75% / 100% / 125% จำกัดตามกำลังบริการ คิด 365 วัน ÷ 12 เดือน"
+            low = "75% ของฐาน" if pin.visits_low is None else "กำหนดเอง"
+            best = "125% ของฐาน" if pin.visits_best is None else "กำหนดเอง"
+            self.basis = f"ฐาน {demand:.2f} ครั้ง/วัน ({source}) • {pin.session_kwh} kWh/ครั้ง\nLow {low} • Best {best} • จำกัดตามกำลังบริการ คิด 365 วัน ÷ 12 เดือน"
         self.rent = pin.rent * self.bays
         self.rate = pin.share
 
@@ -254,7 +258,7 @@ def add_brief(pdf, cell):
         pdf.label(
             17,
             y,
-            f"{name}   /   {['75', '100', '125'][i]}%   •   {target:.2f} ครั้งต่อวัน",
+            f"{name}   /   {['Low', 'Base', 'Best'][i]}   •   {target:.2f} ครั้งต่อวัน",
             12,
             bold=True,
         )

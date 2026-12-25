@@ -51,8 +51,43 @@ function showScores(point){
 function arrangeReport(){
   const panel=el('reports').firstElementChild;
   const [title,returns,terms,project,pair,area,owner,status]=panel.children;
+  const business=document.createElement('label');
+  business.textContent='ประเภทกิจการ';
+  const venue=document.createElement('select');
+  venue.name='business';
+  for(const [code,name] of Object.entries({
+    general:'พื้นที่ทั่วไป',restaurant:'ร้านอาหาร',cafe:'คาเฟ่',hotel:'โรงแรม',mall:'ศูนย์การค้า',
+    residential:'ที่พักอาศัย',hospital:'โรงพยาบาล',fuel:'สถานีบริการน้ำมัน',tourism:'แหล่งท่องเที่ยว',
+    education:'สถานศึกษา',retail:'ร้านค้าปลีก',office:'สำนักงาน'
+  })) venue.add(new Option(name,code));
+  business.append(venue);
+  const base=returns.querySelector('[name=visits]');
+  const baseLabel=base.closest('label');
+  baseLabel.firstChild.textContent='Base';
+  const range=document.createElement('div');
+  range.style.cssText='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-items:center';
+  baseLabel.before(range);
+  function scenario(name,label){
+    const wrapper=document.createElement('label');
+    wrapper.textContent=label;
+    const field=base.cloneNode();
+    field.name=name;
+    field.max='5000';
+    field.placeholder='อัตโนมัติ';
+    wrapper.append(field);
+    return wrapper;
+  }
+  range.append(scenario('visits_low','Low'),baseLabel,scenario('visits_best','Best'));
+  returns.querySelector('summary').textContent='ดีมานด์รายวันและต้นทุน';
+  returns.querySelector('p').textContent='ครั้งชาร์จต่อวัน • เว้น Low หรือ Best เพื่อใช้ 75% หรือ 125% ของ Base ตามลำดับ หากเว้นทั้งหมดจะใช้ยอดจริงเฉพาะจุดที่มีข้อมูล';
   const settings=document.createElement('details');
-  settings.innerHTML='<summary>ตั้งค่าการวิเคราะห์และค่าพื้นที่</summary>';
+  settings.innerHTML='<summary>ดีมานด์ Low / Base / Best และเงื่อนไขโครงการ</summary>';
+  const address=document.createElement('label');
+  address.innerHTML='ที่อยู่หรือถนน (ถ้ามี)<input name="site_address" maxlength="120">';
+  settings.append(address);
+  const noteField=document.createElement('label');
+  noteField.innerHTML='สมมติฐานดีมานด์ในรายงาน (ถ้ามี)<input name="demand_note" maxlength="155" placeholder="เช่น เปิด 24 ชม. กรณี Best มีโปรโมชันร่วมกับร้าน">';
+  range.after(noteField);
   settings.append(returns,terms);
   owner.textContent='ข้อเสนอเจ้าของพื้นที่ · PDF';
   area.textContent='วิเคราะห์พื้นที่ · PDF สำหรับทีม';
@@ -69,8 +104,8 @@ function arrangeReport(){
     button.onclick=()=>downloadAreaPdf(button);
     words.append(button);
   }
-  panel.replaceChildren(title,settings,note,owner,area,pair,words,status,project);
-  panel.addEventListener('input',e=>{if(e.target.name)requestSummary()});
+  panel.replaceChildren(title,business,settings,note,owner,area,pair,words,status,project);
+  panel.addEventListener('input',e=>{if(e.target.name && e.target.type!=='text')requestSummary()});
   requestSummary();
 }
 function requestSummary(){
@@ -80,6 +115,12 @@ function requestSummary(){
   if(!panel)return;
   const payload=JSON.parse(decodeURIComponent(panel.dataset.areaReport));
   const station=el('station');
+  const [low,base,best]=['visits_low','visits','visits_best'].map(k=>panel.querySelector('[name='+k+']'));
+  const invalid=(low.value!==''||best.value!=='') &&
+    (base.value===''||low.valueAsNumber>base.valueAsNumber||best.valueAsNumber<base.valueAsNumber);
+  const warning='กรอก Base และเรียงจำนวนครั้งให้ Low ≤ Base ≤ Best';
+  base.setCustomValidity(invalid?warning:'');
+  if(invalid){station.textContent=warning;return;}
   const fee=panel.querySelector('[name=payment]').value==='rent'
     ? 'ค่าเช่า '+panel.querySelector('[name=rent]').value+' บาท/ช่อง/เดือน'
     : 'ส่วนแบ่ง '+panel.querySelector('[name=rate]').value+' บาท/kWh';
@@ -99,7 +140,8 @@ function requestSummary(){
       const title=document.createElement('b');
       title.textContent=data.station;
       const basis=document.createElement('small');
-      basis.textContent=data.basis+' · พบคู่แข่ง DC ใน 3 กม. '+data.rivals+' แห่ง';
+      basis.textContent=(data.targets?.length?'Low / Base / Best '+data.targets.join(' / ')+' ครั้งต่อวัน · ':'')+
+        data.basis+' · '+(data.rivals?'คู่แข่ง DC ใน 3 กม. '+data.rivals+' แห่ง':'ยังไม่มีคู่แข่ง DC ที่เข้าเกณฑ์ใน 3 กม.');
       station.replaceChildren(title,basis);
     }catch{if(!controller.signal.aborted)station.textContent='ประเมินขนาดสถานีไม่ได้ กรุณาตรวจสอบสมมติฐาน';}
   },350);
