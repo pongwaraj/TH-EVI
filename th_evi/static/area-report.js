@@ -8,7 +8,8 @@ async function downloadAreaPdf(button) {
   const owner = button.hasAttribute('data-owner-pdf');
   const payload = JSON.parse(decodeURIComponent(panel.dataset.areaReport));
   payload.site = panel.querySelector('input').value.trim();
-  for (const field of panel.querySelectorAll('input[name],select[name=business]')) {
+  for (const field of panel.querySelectorAll('input[name],select[name=business],select[name^=invest_]')) {
+    if(field.name.startsWith('invest_') && word!=='investment')continue;
 
     if (!field.reportValidity()) {
       panel.querySelectorAll('details').forEach(d=>{if(d.contains(field))d.open=true});
@@ -18,6 +19,15 @@ async function downloadAreaPdf(button) {
     if (field.value !== '') payload[field.name] = field.value;
   }
   payload.payment = panel.querySelector('[name=payment]').value;
+  if(word==='investment'){
+    const specs=[payload.invest_kw,payload.invest_units,payload.invest_ports];
+    if(!payload.invest_capex || (specs.some(Boolean)&&!specs.every(Boolean))){
+      panel.querySelector('[data-investment]').open=true;
+      status.textContent=!payload.invest_capex?'กรอกงบลงทุนก่อนออกข้อเสนอ':'กรอกข้อมูลตู้และช่องจอดให้ครบ หรือเว้นทั้งสามช่อง';
+      panel.querySelector('[data-invest-preview]').textContent=status.textContent;
+      return;
+    }
+  }
   button.disabled = true;
   status.textContent = en ? 'Preparing PDF…' : 'กำลังจัดทำรายงาน…';
   try {
@@ -47,6 +57,10 @@ async function downloadAreaPdf(button) {
       return;
     }
     if (!response.ok || !response.headers.get('content-type')?.includes(word ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : pair ? 'application/zip' : 'application/pdf')) {
+      if(word==='investment' && response.status===422){
+        status.textContent='ตรวจสอบดีมานด์ Base งบลงทุน ขนาดตู้ และข้อมูลแผนที่';
+        return;
+      }
       status.textContent = response.status === 422
         ? (en ? 'Insufficient coverage. Choose a different point.' : 'ข้อมูลไม่เพียงพอ กรุณาเลือกหมุดอื่น')
         : (en ? 'PDF unavailable. Retry.' : 'สร้าง '+format+' ไม่สำเร็จ กรุณาลองอีกครั้ง');

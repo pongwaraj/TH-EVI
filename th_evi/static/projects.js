@@ -96,7 +96,10 @@ async function openProject(item){
   panel.querySelector('input[maxlength]').value=d.site;
   panel.querySelector('.stage').value=d.stage;
   panel.querySelector('textarea').value=d.notes;
-  for(const field of panel.querySelectorAll('[name]')) field.value=d[field.name]??(field.name==='business'?'general':'');
+  for(const field of panel.querySelectorAll('[name]')) {
+    const defaults={business:'general',invest_case:'base',invest_land:'none',invest_growth:'10'};
+    field.value=d[field.name]??defaults[field.name]??'';
+  }
   panel.querySelector('.saveProject').textContent='บันทึกการเปลี่ยนแปลง';
   panel.querySelector('.saveState').textContent='เจ้าของงาน '+item.owner+' · '+thaiTime(item.updated);
   requestSummary();

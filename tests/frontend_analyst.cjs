@@ -44,6 +44,15 @@ assert(['127.0.0.1','localhost'].includes(new URL(base).hostname) && user && pas
     await p.selectOption('#reports [name=payment]','rent');
     await p.fill('#reports [name=rent]','3500');
     await p.fill('#reports [name=rate]','0.80');
+    await p.click('[data-investment] summary');
+    await p.fill('[name=invest_capex]','4600000');
+    await p.fill('[name=invest_growth]','15');
+    await p.selectOption('[name=invest_case]','best');
+    await p.selectOption('[name=invest_land]','rent');
+    await p.fill('[name=invest_kw]','180');
+    await p.fill('[name=invest_units]','2');
+    await p.fill('[name=invest_ports]','2');
+    await p.locator('[data-invest-preview]').filter({hasText:'DC 180 kW'}).waitFor();
     await p.selectOption('.stage','analysis');
     await p.click('.saveProject');
     await p.waitForSelector('[data-pid][data-revision="1"]');
@@ -60,6 +69,10 @@ assert(['127.0.0.1','localhost'].includes(new URL(base).hostname) && user && pas
     assert.equal(Number(await p.inputValue('#reports [name=visits_best]')),35);
     assert.equal(await p.inputValue('#reports [name=site_address]'),'เชียงใหม่');
     assert.equal(await p.inputValue('#reports [name=demand_note]'),'เปิด 24 ชั่วโมง');
+    assert.equal(await p.inputValue('[name=invest_capex]'),'4600000');
+    assert.equal(await p.inputValue('[name=invest_case]'),'best');
+    assert.equal(await p.inputValue('[name=invest_land]'),'rent');
+    assert.equal(await p.inputValue('[name=invest_growth]'),'15');
     assert.equal(await p.inputValue('#reports [name=payment]'),'rent');
     assert.equal(Number(await p.inputValue('#reports [name=rent]')),3500);
     assert.equal(Number(await p.inputValue('#reports [name=rate]')),0.8);
@@ -72,7 +85,7 @@ assert(['127.0.0.1','localhost'].includes(new URL(base).hostname) && user && pas
       console.log(download.suggestedFilename());
     }
     assert.match(await p.innerText('[data-report-status]'),/ZIP/);
-    for(const kind of ['area','proposal']){
+    for(const kind of ['area','proposal','investment']){
       const [file]=await Promise.all([p.waitForEvent('download'),p.click('[data-word='+kind+']')]);
       assert.ok(file.suggestedFilename().endsWith('.docx'));
       await file.saveAs('tmp/analyst-'+kind+'.docx');

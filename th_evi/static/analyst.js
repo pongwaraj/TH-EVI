@@ -265,7 +265,7 @@ async function showHistory(reset){
       const meta=document.createElement('div');
       const open=document.createElement('button');
       const province=Array.from(el('province').options).find(o=>o.value===item.province);
-      const kind={area:'Area Analysis',owner:'Owner Analysis',pair:'Area + Owner · ZIP',word:'Area Analysis · Word',proposal:'Proposal · Word'}[item.kind];
+      const kind={area:'Area Analysis',owner:'Owner Analysis',pair:'Area + Owner · ZIP',word:'Area Analysis · Word',proposal:'Proposal · Word',invest:'Investment Proposal · Word'}[item.kind];
       title.textContent=(item.site||'ไม่ระบุชื่อ')+' · '+(province?.text||item.province);
       const when=new Date(item.created*1000).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'});
       meta.textContent=[kind,item.username,when,item.lat.toFixed(5)+', '+item.lon.toFixed(5)].join(' · ');

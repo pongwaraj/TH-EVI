@@ -64,7 +64,7 @@ def heading(doc, label):
     p.paragraph_format.keep_with_next = True
 
 
-def frame(report, owner):
+def frame(report, owner, investor=False):
     doc = Document()
     s = doc.sections[0]
     s.page_width, s.page_height = Cm(21), Cm(29.7)
@@ -74,12 +74,12 @@ def frame(report, owner):
     p.style = doc.styles["Normal"]
     p.paragraph_format.tab_stops.add_tab_stop(Cm(17.1), WD_TAB_ALIGNMENT.RIGHT)
     p.add_run().add_picture(str(HERE / "static/tce-logo.png"), width=Cm(2.25))
-    label = "SITE PROPOSAL" if owner else "AREA ANALYSIS"
+    label = "INVESTMENT PROPOSAL" if investor else "SITE PROPOSAL" if owner else "AREA ANALYSIS"
     text(p, f"\t{label}     /     {report.region}", 13, GREY, True)
     p = s.footer.paragraphs[0]
     p.style = doc.styles["Normal"]
     p.paragraph_format.tab_stops.add_tab_stop(Cm(17.1), WD_TAB_ALIGNMENT.RIGHT)
-    audience = "ข้อเสนอสำหรับเจ้าของพื้นที่" if owner else "เอกสารสำหรับผู้บริหาร"
+    audience = "ข้อเสนอการลงทุนสถานีชาร์จ" if investor else "ข้อเสนอสำหรับเจ้าของพื้นที่" if owner else "เอกสารสำหรับผู้บริหาร"
     text(p, f"TCE PROJECT     •     {audience}\t", 13, GREY, True)
     p._p.append(element("fldSimple", instr="PAGE"))
     doc.core_properties.title = f"{label} · {report.name}"
@@ -89,7 +89,7 @@ def frame(report, owner):
     return doc
 
 
-def table(doc, rows, widths, *, highlight=True):
+def table(doc, rows, widths, *, highlight=True, finance=False):
     t = doc.add_table(rows=len(rows), cols=len(widths))
     t.autofit = False
     for col, width in zip(t.columns, widths):
@@ -98,10 +98,11 @@ def table(doc, rows, widths, *, highlight=True):
         for j, value in enumerate(row):
             cell = t.cell(i, j)
             cell.width = Cm(widths[j])
-            fill = NAVY if not i else "D6EEEB" if highlight and i == 2 else "ECF4FA"
+            emphasis = (highlight and i == 2) or (finance and i == len(rows)-1)
+            fill = NAVY if not i else "D6EEEB" if emphasis else "ECF4FA" if i % 2 else "F6FAFC"
             cell._tc.get_or_add_tcPr().append(element("shd", fill=fill))
-            p = line(doc, value, 15, "FFFFFF" if not i else NAVY, i == 0 or (highlight and i == 2), 2, cell.paragraphs[0])
-            p.alignment = WD_ALIGN_PARAGRAPH.RIGHT if i and j and (highlight or j > 1) else WD_ALIGN_PARAGRAPH.LEFT if i and j == 1 else WD_ALIGN_PARAGRAPH.CENTER
+            p = line(doc, value, 13 if finance else 15, "FFFFFF" if not i else NAVY, i == 0 or emphasis, 2, cell.paragraphs[0])
+            p.alignment = WD_ALIGN_PARAGRAPH.RIGHT if i and j and (highlight or finance or j > 1) else WD_ALIGN_PARAGRAPH.LEFT if i and j == 1 else WD_ALIGN_PARAGRAPH.CENTER
             p.paragraph_format.space_after = Pt(2)
 
 
@@ -233,6 +234,10 @@ def brief(doc, r):
                   f"ตามข้อมูลกรมทางหลวง ปี 2568 เป็นยอดบนช่วงถนน ไม่ใช่จำนวนรถเข้าพื้นที่", 15)
     else:
         line(doc, "ตรวจปริมาณรถผ่านทั้งสองทิศทาง จุดกลับรถ และระยะเดินจากช่องชาร์จถึงทางเข้า", 15)
+    nearby_table(doc, r)
+
+
+def nearby_table(doc, r):
     heading(doc, "สถานีชาร์จในรัศมี 5 กม.")
     if r.local_stations:
         line(doc, f"พบ {len(r.local_stations)} จุด • แสดง {min(5, len(r.local_stations))} จุดที่ใกล้ที่สุดตามระยะทางตรง", 15)
@@ -288,7 +293,7 @@ def proposal(doc, r):
         line(doc, f"{i}.  {value}")
 
 
-def build(pin, owner):
+def build(pin, owner, investor=False):
     if (not pin.competition_map or pin.province not in dict(spatial.THAILAND_PROVINCE_PAIRS).values()
             or not (5 <= pin.lat <= 21 and 97 <= pin.lon <= 106)):
         raise ValueError("Invalid location")
@@ -312,20 +317,24 @@ def build(pin, owner):
         if not covered:
             pin = pin.model_copy(update={"location_only": True, "heatmap": None})
     report = OwnerReport(pin)
-    doc = frame(report, owner)
-    (proposal if owner else brief)(doc, report)
+    doc = frame(report, owner, investor)
+    if investor:
+        from .investment_word import render
+        render(doc, report)
+    else:
+        (proposal if owner else brief)(doc, report)
     out = BytesIO()
     doc.save(out)
     return out.getvalue()
 
 
 @router.post("/api/analyst/{kind}.docx")
-def download_word(kind: Literal["area", "proposal"], pin: WordPin, user=Depends(analyst_auth.reports)):
+def download_word(kind: Literal["area", "proposal", "investment"], pin: WordPin, user=Depends(analyst_auth.reports)):
     try:
-        content = build(pin, kind == "proposal")
+        content = build(pin, kind == "proposal", kind == "investment")
     except ValueError as exc:
         raise HTTPException(422, "ข้อมูลแผนที่ไม่เพียงพอสำหรับทำเลนี้") from exc
-    analyst_data.record(user, pin, "word" if kind == "area" else "proposal")
+    analyst_data.record(user, pin, {"area":"word", "proposal":"proposal", "investment":"invest"}[kind])
     return Response(content, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                     headers={"Cache-Control": "no-store", "Content-Disposition":
                              f'attachment; filename="TH-EVI-{kind}-{pin.lat:.5f}-{pin.lon:.5f}.docx"'})

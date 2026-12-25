@@ -89,6 +89,21 @@ function arrangeReport(){
   noteField.innerHTML='สมมติฐานดีมานด์ในรายงาน (ถ้ามี)<input name="demand_note" maxlength="155" placeholder="เช่น เปิด 24 ชม. กรณี Best มีโปรโมชันร่วมกับร้าน">';
   range.after(noteField);
   settings.append(returns,terms);
+  const investment=document.createElement('details');
+  investment.dataset.investment='';
+  investment.innerHTML=`<summary>แผนลงทุน 10 ปี · สำหรับผู้ลงทุน</summary>
+    <p>ใช้ดีมานด์ ราคาไฟ และต้นทุนจากการวิเคราะห์ด้านบน ระบุงบตามใบเสนอราคา</p>
+    <label>งบลงทุน (บาท)<input name="invest_capex" type="number" min="0.01" max="1000000000" step=".01"></label>
+    <label>กรณีลงทุน<select name="invest_case"><option value="low">Low</option><option value="base" selected>Base</option><option value="best">Best</option></select></label>
+    <label>เติบโตต่อปี (%)<input name="invest_growth" type="number" min="0" max="100" step=".01" value="10" required></label>
+    <p>เว้นทั้ง 3 ช่องเพื่อใช้ขนาดที่แนะนำ หรือกรอกให้ครบตามใบเสนอราคา</p>
+    <label>กำลังต่อตู้ (kW)<input type="number" name="invest_kw" min="10" max="1000"></label>
+    <label>จำนวนตู้<input type="number" name="invest_units" min="1" max="12"></label>
+    <label>ช่องจอดต่อตู้<input type="number" name="invest_ports" min="1" max="2"></label>
+    <label>ค่าใช้พื้นที่ในแผนลงทุน<select name="invest_land">
+      <option value="none">ไม่มีค่าใช้พื้นที่</option><option value="rent">ค่าเช่าตามเงื่อนไขเจ้าของพื้นที่</option>
+      <option value="share">GP ตามเงื่อนไขเจ้าของพื้นที่</option></select></label>
+    <p data-invest-preview role="status"></p>`;
   owner.textContent='ข้อเสนอเจ้าของพื้นที่ · PDF';
   area.textContent='วิเคราะห์พื้นที่ · PDF สำหรับทีม';
   pair.textContent='ทั้งสองฉบับ · ZIP สำหรับทีม';
@@ -96,15 +111,16 @@ function arrangeReport(){
   note.textContent='ตรวจค่าพื้นที่ก่อนส่งลูกค้า • ส่งเฉพาะข้อเสนอเจ้าของพื้นที่';
   const words=document.createElement('div');
   words.className='word-actions';
-  for(const [kind,label] of [['proposal','Proposal · Word'],['area','วิเคราะห์พื้นที่ · Word']]){
+  for(const [kind,label] of [['proposal','Proposal · Word'],['area','วิเคราะห์พื้นที่ · Word'],['investment','Investment Proposal · Word']]){
     const button=document.createElement('button');
     button.type='button';
     button.dataset.word=kind;
+    if(kind==='investment')button.style.gridColumn='1 / -1';
     button.textContent=label;
     button.onclick=()=>downloadAreaPdf(button);
     words.append(button);
   }
-  panel.replaceChildren(title,business,settings,note,owner,area,pair,words,status,project);
+  panel.replaceChildren(title,business,settings,investment,note,owner,area,pair,words,status,project);
   panel.addEventListener('input',e=>{if(e.target.name && e.target.type!=='text')requestSummary()});
   requestSummary();
 }
@@ -115,6 +131,8 @@ function requestSummary(){
   if(!panel)return;
   const payload=JSON.parse(decodeURIComponent(panel.dataset.areaReport));
   const station=el('station');
+  const forecast=panel.querySelector('[data-invest-preview]');
+  forecast.textContent='';
   const [low,base,best]=['visits_low','visits','visits_best'].map(k=>panel.querySelector('[name='+k+']'));
   const invalid=(low.value!==''||best.value!=='') &&
     (base.value===''||low.valueAsNumber>base.valueAsNumber||best.valueAsNumber<base.valueAsNumber);
@@ -143,6 +161,7 @@ function requestSummary(){
       basis.textContent=(data.targets?.length?'Low / Base / Best '+data.targets.join(' / ')+' ครั้งต่อวัน · ':'')+
         data.basis+' · '+(data.rivals?'คู่แข่ง DC ใน 3 กม. '+data.rivals+' แห่ง':'ยังไม่มีคู่แข่ง DC ที่เข้าเกณฑ์ใน 3 กม.');
       station.replaceChildren(title,basis);
+      forecast.textContent=data.investment||'ระบุงบลงทุนเพื่อดูยอดรวมและระยะคืนทุน';
     }catch{if(!controller.signal.aborted)station.textContent='ประเมินขนาดสถานีไม่ได้ กรุณาตรวจสอบสมมติฐาน';}
   },350);
 }

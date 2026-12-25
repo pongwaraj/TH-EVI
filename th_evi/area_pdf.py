@@ -49,6 +49,13 @@ class Pin(BaseModel):
     business: Business = "general"
     site_address: str = Field(default="", max_length=120)
     demand_note: str = Field(default="", max_length=155)
+    invest_capex: Decimal | None = Field(default=None, gt=0, le=10**9, decimal_places=2)
+    invest_growth: Decimal = Field(default=Decimal(10), ge=0, le=100, decimal_places=2)
+    invest_case: Literal["low", "base", "best"] = "base"
+    invest_land: Literal["none", "rent", "share"] = "none"
+    invest_kw: int | None = Field(default=None, ge=10, le=1000)
+    invest_units: int | None = Field(default=None, ge=1, le=12)
+    invest_ports: int | None = Field(default=None, ge=1, le=2)
 
     @model_validator(mode="after")
     def ordered_visits(self):

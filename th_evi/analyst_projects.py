@@ -111,6 +111,11 @@ def preview(pin: Pin, user=Depends(auth.reports)):
         raise HTTPException(422)
     report = Report(pin)
     plan = report.proposal
+    extra = {}
+    if pin.invest_capex:
+        from .analyst_investment import summary
+        extra["investment"] = summary(pin, plan)
     return {"station": plan.description, "basis": plan.basis.splitlines()[0],
+            **extra,
             "targets": [float(target) for _, target, _ in plan.cases] if plan.demand is not None else [],
             "rivals": sum(distance <= 3 for distance, _ in report.rivals)}
