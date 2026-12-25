@@ -16,7 +16,7 @@
 <script defer src="/static/projects.js?v=93"></script>
 <script defer src="/static/area-search.js?v=93"></script>
 <script defer src="/static/place-search.js?v=93"></script>
-<script defer src="/static/google-places.js?v=95"></script>
+<script defer src="/static/google-places.js?v=96"></script>
 <script defer src="/static/workspace.js?v=95"></script>
 </head>
 <body>
@@ -52,7 +52,7 @@
 <main>
 <section class="tools" aria-label="เลือกทำเล">
 <label>จังหวัด<select aria-label="จังหวัด" id="province" disabled><option>กำลังโหลด…</option></select></label>
-<form id="search"><label>ค้นหาทำเล<input aria-label="ชื่อสถานที่ อำเภอ หรือละติจูด ลองจิจูด" id="coords" type="search" enterkeyhint="search" aria-controls="matches" maxlength="2048" placeholder="สถานที่ ตำบล รหัสไปรษณีย์ หรือพิกัด" autocomplete="off" required></label><button>ค้นหา</button><div id="matches" aria-label="ผลการค้นหา" hidden></div></form>
+<form id="search"><label>ค้นหาทำเล<input aria-label="ชื่อสถานที่ อำเภอ หรือละติจูด ลองจิจูด" id="coords" disabled type="search" enterkeyhint="search" aria-controls="matches" maxlength="2048" placeholder="สถานที่ ตำบล รหัสไปรษณีย์ หรือพิกัด" autocomplete="off" required></label><button disabled>ค้นหา</button><div id="matches" aria-label="ผลการค้นหา" hidden></div></form>
 </section>
 <section class="canvas" aria-label="แผนที่">
 <div class="layers"><select id="metric" aria-label="ชั้นข้อมูล"><option value="demand">ความต้องการในพื้นที่</option><option value="net">โอกาสหลังหักการแข่งขัน</option></select>

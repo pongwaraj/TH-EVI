@@ -74,6 +74,15 @@
           select(lat,lon);
         });
         host.append(list);
+        host.scrollIntoView({block:'nearest'});
+        const local=host.closest('#matches')?.firstElementChild;
+        if(local){
+          const observer=new MutationObserver(()=>{
+            if(host.isConnected)host.scrollIntoView({block:'nearest'});
+          });
+          observer.observe(local,{childList:true});
+          setTimeout(()=>observer.disconnect(),16000);
+        }
         timer=setTimeout(()=>fallback(false),16000);
         text.textQuery=query+', Thailand';
       }catch{fallback(false);}
