@@ -18,17 +18,12 @@ const base = process.env.TH_EVI_BASE_URL || "http://127.0.0.1:8000";
       map.setView(pin,15,{animate:false});
       heatmapLayer.getLayers().find(l => l.getBounds().contains(pin)).fire("click",{latlng:pin});
     });
-    const compare = page.locator("[data-calibrated]");
-    await compare.waitFor();
-    const sessions = await compare.getAttribute("data-calibrated");
-    console.log("Planning", sessions);
-    assert.equal(sessions, "14.38");
-    const venue = page.locator("[data-venue-type]");
-    assert.equal(await venue.inputValue(), "residential");
-    await venue.selectOption("tourism");
-    assert.equal(await compare.getAttribute("data-calibrated"), "12.76");
-    await venue.selectOption("residential");
-    assert.equal(await compare.getAttribute("data-calibrated"), sessions);
+    // Chiang Mai Planning now uses two local anchors. Executive still offers
+    // the independent three-station venue model as an editable comparison.
+    await page.getByText(/ปรับเทียบ Meta Mall และ Super EV Hub/).first().waitFor();
+    assert.equal(await page.locator("[data-calibrated]").count(),0);
+    const sessions = "14.38";
+    console.log("Planning dual reference OK");
     await page.goto(base+"/executive", {waitUntil:"domcontentloaded"});
     await page.waitForSelector("#province option:nth-child(2)", {state:"attached"});
     await page.fill("#coords","18.803613, 99.030278");

@@ -128,7 +128,7 @@ async function loadMap(){
     if(retained){
       choose(retained.pos.lat,retained.pos.lng);
       if(marker && retained.panel){
-        retained.panel.querySelector('[role=status]').textContent = '';
+        retained.panel.querySelector('[data-report-status]').textContent = '';
         el('reports').replaceChildren(retained.panel);
         requestSummary();
       }

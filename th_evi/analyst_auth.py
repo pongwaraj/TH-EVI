@@ -222,19 +222,36 @@ def change(name: str, body: Access, user=Depends(admin)):
     return {"ok": True}
 
 
-if __name__ == "__main__":
+def initialize_schema():
+    # Import table declarations before creating metadata, including on a fresh CLI run.
+    from . import analyst_data, analyst_projects, places_budget  # noqa: F401
+    schema.create_all(engine())
+
+
+def main():
     import argparse
     import getpass
     parser = argparse.ArgumentParser()
-    parser.add_argument("username")
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("username", nargs="?")
+    target.add_argument("--init-schema", action="store_true", help="Create missing tables only")
     args = parser.parse_args()
+    if args.init_schema:
+        initialize_schema()
+        return
     password = getpass.getpass("Admin password (12-128 characters): ")
     if password != getpass.getpass("Confirm: "):
         raise SystemExit("Passwords do not match")
     account = Credentials(username=args.username, password=password)
-    schema.create_all(engine())
+    initialize_schema()
     with engine().begin() as db:
         if db.scalar(select(users.c.username).limit(1)):
             raise SystemExit("Already provisioned")
         db.execute(insert(users).values(username=account.username.lower(), role="admin",
             password_hash=hash_password(account.password), active=True))
+
+
+if __name__ == "__main__":
+    # Use the same module instance as the routes that register tables on auth.schema.
+    from .analyst_auth import main as run
+    run()

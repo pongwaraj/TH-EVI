@@ -99,9 +99,9 @@ async function locationIs(page, lat, lon) {
       await paste(page,'https://www.google.com/maps/place/site/@18.1,99.1,14z/data=!3d18.829376!4d99.005497');
       await locationIs(page,18.829376,99.005497);
       await page.locator('.leaflet-marker-icon[title="จุดที่เลือก"]').click();
-      await page.getByRole('link',{name:'Google Maps',exact:true}).waitFor();
-      assert.match(await page.getByRole('link',{name:'Google Maps',exact:true}).getAttribute('href'),/18.829376,99.005497/);
-      assert.match(await page.getByRole('link',{name:'Street View',exact:true}).getAttribute('href'),/cbll=18.829376,99.005497/);
+      await page.locator('.leaflet-popup').getByRole('link',{name:'Google Maps',exact:true}).waitFor();
+      assert.match(await page.locator('.leaflet-popup').getByRole('link',{name:'Google Maps',exact:true}).getAttribute('href'),/18.829376,99.005497/);
+      assert.match(await page.locator('.leaflet-popup').getByRole('link',{name:'Street View',exact:true}).getAttribute('href'),/cbll=18.829376,99.005497/);
       await page.evaluate(() => map.closePopup());
 
       await page.screenshot({path:path.join(output,`${workspace}-desktop.png`)});

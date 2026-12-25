@@ -12,7 +12,11 @@ const base = process.env.TH_EVI_BASE_URL || "http://127.0.0.1:8057";
     for (const route of ["planning","executive"]) {
       await p.goto(base+"/"+route,{waitUntil:"domcontentloaded"});
       const planning = route==="planning";
-      if (planning) await p.fill("#province-search","เชียงใหม่");
+      if (planning) {
+        await p.fill("#province-search","เชียงใหม่");
+        await p.click("#map-settings > summary");
+        await p.selectOption("#metric","demand");
+      }
       else await p.selectOption("#province","Chiang Mai");
       for (const size of planning ? ["1.0","0.5","0.25"] : ["0.5","0.25"]) {
         const response = p.waitForResponse(r=>r.url().includes("/api/heatmap?") && r.url().includes("resolution_km="+size));

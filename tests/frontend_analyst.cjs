@@ -1,0 +1,66 @@
+const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const assert = require('node:assert/strict');
+const base = process.env.TH_EVI_BASE_URL;
+const {ANALYST_TEST_USERNAME:user, ANALYST_TEST_PASSWORD:pass} = process.env;
+assert(['127.0.0.1','localhost'].includes(new URL(base).hostname) && user && pass,
+  'Provide an isolated local test server and Analyst test credentials');
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE_PATH});
+  const p=await browser.newPage({viewport:{width:1440,height:960}});
+  p.setDefaultTimeout(120000);
+  const errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  p.on('response',r=>{if(r.url().startsWith(base+'/api/')) console.log(r.status(),r.url().split('?')[0])});
+  const title='QA เชียงใหม่ '+Date.now();
+  try{
+    await p.goto(base+'/analyst',{waitUntil:'domcontentloaded'});
+    await p.fill('[name=username]',user);
+    await p.fill('[name=password]',pass);
+    await p.click('#login button');
+    await p.waitForFunction(()=>typeof heatmapLayer!=='undefined' && heatmapLayer.getLayers().length>0);
+    const pos=await p.evaluate(()=>{
+      const pin=[18.8222883,99.0424964];
+      map.setView(pin,15,{animate:false});
+      const {x,y}=map.latLngToContainerPoint(pin);
+      return {x,y};
+    });
+    await p.locator('#map').click({position:pos});
+    const field=p.locator('#reports input[maxlength]');
+    await field.fill(title);
+    const terms=p.locator('#reports details').filter({has:p.locator('[name=payment]')});
+    await p.click('#reports [data-area-report] > details > summary');
+    await terms.last().locator(':scope > summary').click();
+    await p.selectOption('#reports [name=payment]','rent');
+    await p.fill('#reports [name=rent]','3500');
+    await p.fill('#reports [name=rate]','0.80');
+    await p.selectOption('.stage','analysis');
+    await p.click('.saveProject');
+    await p.waitForSelector('[data-pid][data-revision="1"]');
+    await p.reload({waitUntil:'domcontentloaded'});
+    await p.waitForSelector('#coords:enabled');
+    await p.click('#projects');
+    await p.locator('#projectList button').filter({hasText:title}).click();
+    await p.waitForSelector('[data-pid]');
+    assert.equal(await field.inputValue(),title);
+    assert.equal(await p.inputValue('.stage'),'analysis');
+    assert.equal(await p.inputValue('#reports [name=payment]'),'rent');
+    assert.equal(Number(await p.inputValue('#reports [name=rent]')),3500);
+    assert.equal(Number(await p.inputValue('#reports [name=rate]')),0.8);
+    await p.selectOption('.stage','proposal');
+    await p.click('.saveProject');
+    await p.waitForSelector('[data-revision="2"]');
+    for(const [selector,ext] of [['button[onclick]:not([data-pair]):not([data-owner-pdf])','pdf'],['[data-pair]','zip']]){
+      const [download]=await Promise.all([p.waitForEvent('download'),p.click('#reports '+selector)]);
+      await download.saveAs('tmp/analyst-flow.'+ext);
+      console.log(download.suggestedFilename());
+    }
+    await p.click('#recent');
+    await p.locator('#events article').filter({hasText:title}).first().waitFor();
+    assert.match(await p.innerText('.saveState'),/บันทึกแล้ว/);
+    assert.match(await p.innerText('[data-report-status]'),/ZIP/);
+    assert.deepEqual(errors,[]);
+  }catch(e){
+    console.log(errors,await p.locator('body').innerText().then(t=>t.slice(-420)));
+    throw e;
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

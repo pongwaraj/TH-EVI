@@ -192,3 +192,21 @@ def test_activation(client):
     assert client.post(BASE+'login',json=dict(data,replacement=PASSWORD)).is_success
     assert client.get(BASE+'me').json()['role']=='analyst'
     assert client.post(BASE+'login',json=data).status_code==422
+
+def test_cli_creates_every_analyst_table_on_fresh_database(tmp_path):
+    import os
+    import subprocess
+    import sys
+    from sqlalchemy import inspect
+
+    url = "sqlite:///" + (tmp_path / "analyst.sqlite").as_posix()
+    for _ in range(2):
+        subprocess.run([sys.executable, "-m", "th_evi.analyst_auth", "--init-schema"],
+                       env=dict(os.environ, TH_EVI_DB_URL=url), check=True)
+    engine = create_engine(url)
+    try:
+        assert set(inspect(engine).get_table_names()) == set(auth.schema.tables)
+        with engine.connect() as conn:
+            assert conn.execute(auth.users.select()).first() is None
+    finally:
+        engine.dispose()

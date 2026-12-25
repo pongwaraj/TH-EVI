@@ -1,6 +1,6 @@
 async function downloadAreaPdf(button) {
   const panel = button.closest('[data-area-report]');
-  const status = panel.querySelector('[role=status]');
+  const status = panel.querySelector('[data-report-status]');
   const en = panel.dataset.language === 'en';
   const pair = button.hasAttribute('data-pair');
   const owner = button.hasAttribute('data-owner-pdf');
@@ -97,7 +97,7 @@ function areaReportPanel(pin, en = false) {
     ${en ? 'Download Area Analysis · Thai PDF' : 'ดาวน์โหลด Area Analysis · PDF'}</button>
     <button data-owner-pdf type="button" onclick="downloadAreaPdf(this)" style="width:100%;padding:10px;background:#0c253c;color:white;border:0;border-radius:6px;font-weight:bold;cursor:pointer">
       ${en ? 'Download Owner Analysis · Thai PDF' : 'ดาวน์โหลด Owner Analysis · PDF'}</button>
-    <div role="status" aria-live="polite"></div></div>`;
+    <div data-report-status role="status" aria-live="polite"></div></div>`;
 }
 
 function reportMapError(message) {

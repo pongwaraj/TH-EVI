@@ -40,15 +40,19 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
       if (hold) { heldRoute = route; onHeld(); return; }
       await route.fulfill({json: outside});
     });
-    const popup = () => page.evaluate(() => estimateMarker.getPopup().getContent());
+    const score = () => page.evaluate(() => estimateMarker.getPopup().getContent().dataset.demandScore);
+    const popup = () => page.evaluate(() => {
+      const content = estimateMarker.getPopup().getContent();
+      return typeof content === 'string' ? content : content.textContent;
+    });
     await page.evaluate(() => quickEstimate(18.85, 99.05));
     assert.equal(requests, 0, 'Covered pilot cell should reuse its own cached score');
-    assert.match(await popup(), /77/);
+    assert.equal(await score(), '77');
 
     await page.evaluate(() => quickEstimate(18.85, 99.101));
     assert.equal(requests, 1, 'Outside click must query backend, not borrow a neighbouring score');
     assert.match(await popup(), /พิกัดนี้อยู่นอกพื้นที่/);
-    assert.doesNotMatch(await popup(), /77/);
+    assert.equal(await score(), undefined);
 
     await page.evaluate(() => { document.getElementById('year').value = '2027'; });
     await page.evaluate(() => quickEstimate(18.85, 99.05));
@@ -62,8 +66,8 @@ const {chromium} = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     await page.evaluate(() => quickEstimate(18.85, 99.05));
     await heldRoute.fulfill({json: {...outside, demand_score: 999}});
     await page.evaluate(() => window.pendingClick);
-    assert.match(await popup(), /77/, 'Older response must not overwrite a newer cached click');
-    assert.doesNotMatch(await popup(), /999/);
+    assert.equal(await score(), '77', 'Older response must not overwrite a newer cached click');
+    assert.notEqual(await score(), '999');
 
     held = new Promise(resolve => { onHeld = resolve; });
     await page.evaluate(() => { window.pendingClick = quickEstimate(18.85, 99.101); });

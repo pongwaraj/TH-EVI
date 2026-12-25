@@ -1510,6 +1510,16 @@ function showAreaDemandPopup(lat, lon, summary) {
     '</div>';
   const content = document.createElement('div');
   content.innerHTML = popupContent;
+  if (summary.eligibility_status === "outside_support") {
+    const warning = document.createElement("p");
+    warning.setAttribute("role", "status");
+    warning.textContent = currentLang === "th"
+      ? "พิกัดนี้อยู่นอกพื้นที่ที่มีข้อมูล Heat Map ตัวเลขสถานีเป็นการประเมินแยกต่างหาก"
+      : "This pin is outside Heat Map coverage. Station estimates are calculated separately.";
+    content.prepend(warning);
+  } else if (Number.isFinite(summary.demand_score)) {
+    content.dataset.demandScore = summary.demand_score;
+  }
   estimateMarker.bindPopup(content, { maxWidth: Math.min(360, Math.max(180, map.getSize().x - 90)),
     maxHeight: Math.min(440, Math.max(160, map.getSize().y - 110)) }).openPopup();
   const popup = estimateMarker.getPopup();
@@ -1603,6 +1613,7 @@ async function quickEstimate(lat, lon, heatPoint = null) {
     showAreaDemandPopup(lat, lon, {
       metric,
       area_score: pointMetricScore(nearbyHeatPoint, metric),
+      eligibility_status: nearbyHeatPoint.eligibility_status,
       corridor: nearbyHeatPoint.corridor,
       demand_score: nearbyHeatPoint.demand_score,
       competition_score: nearbyHeatPoint.competition_score,
