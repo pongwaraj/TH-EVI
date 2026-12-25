@@ -112,6 +112,9 @@ def preview(pin: Pin, user=Depends(auth.reports)):
     report = Report(pin)
     plan = report.proposal
     extra = {}
+    if "lease_years" in pin.model_fields_set:
+        from .landowner import preview as lease_preview
+        extra["landowner"] = lease_preview(pin, plan)
     if pin.invest_capex:
         from .analyst_investment import summary
         extra["investment"] = summary(pin, plan)

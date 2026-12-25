@@ -56,6 +56,13 @@ class Pin(BaseModel):
     invest_kw: int | None = Field(default=None, ge=10, le=1000)
     invest_units: int | None = Field(default=None, ge=1, le=12)
     invest_ports: int | None = Field(default=None, ge=1, le=2)
+    lease_years: int = Field(default=15, ge=10, le=15)
+    lease_interval: int = Field(default=3, ge=1, le=15)
+    lease_step: Decimal = Field(default=Decimal(10), ge=0, le=100, decimal_places=2)
+    lease_growth: Decimal = Field(default=Decimal(10), ge=0, le=100, decimal_places=2)
+    lease_case: Literal["low", "base", "best"] = "base"
+    lease_bays: int | None = Field(default=None, ge=1, le=24)
+    lease_kw: int | None = Field(default=None, ge=1, le=10000)
 
     @model_validator(mode="after")
     def ordered_visits(self):

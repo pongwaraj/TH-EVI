@@ -64,7 +64,7 @@ def heading(doc, label):
     p.paragraph_format.keep_with_next = True
 
 
-def frame(report, owner, investor=False):
+def frame(report, owner, investor=False, landowner=False):
     doc = Document()
     s = doc.sections[0]
     s.page_width, s.page_height = Cm(21), Cm(29.7)
@@ -75,6 +75,8 @@ def frame(report, owner, investor=False):
     p.paragraph_format.tab_stops.add_tab_stop(Cm(17.1), WD_TAB_ALIGNMENT.RIGHT)
     p.add_run().add_picture(str(HERE / "static/tce-logo.png"), width=Cm(2.25))
     label = "INVESTMENT PROPOSAL" if investor else "SITE PROPOSAL" if owner else "AREA ANALYSIS"
+    if landowner:
+        label = "LANDOWNER PROPOSAL"
     text(p, f"\t{label}     /     {report.region}", 13, GREY, True)
     p = s.footer.paragraphs[0]
     p.style = doc.styles["Normal"]
@@ -293,7 +295,7 @@ def proposal(doc, r):
         line(doc, f"{i}.  {value}")
 
 
-def build(pin, owner, investor=False):
+def build(pin, owner, investor=False, landowner=False):
     if (not pin.competition_map or pin.province not in dict(spatial.THAILAND_PROVINCE_PAIRS).values()
             or not (5 <= pin.lat <= 21 and 97 <= pin.lon <= 106)):
         raise ValueError("Invalid location")
@@ -317,8 +319,11 @@ def build(pin, owner, investor=False):
         if not covered:
             pin = pin.model_copy(update={"location_only": True, "heatmap": None})
     report = OwnerReport(pin)
-    doc = frame(report, owner, investor)
-    if investor:
+    doc = frame(report, owner or landowner, investor, landowner)
+    if landowner:
+        from .landowner import render
+        render(doc, report)
+    elif investor:
         from .investment_word import render
         render(doc, report)
     else:
@@ -329,12 +334,12 @@ def build(pin, owner, investor=False):
 
 
 @router.post("/api/analyst/{kind}.docx")
-def download_word(kind: Literal["area", "proposal", "investment"], pin: WordPin, user=Depends(analyst_auth.reports)):
+def download_word(kind: Literal["area", "proposal", "investment", "landowner"], pin: WordPin, user=Depends(analyst_auth.reports)):
     try:
-        content = build(pin, kind == "proposal", kind == "investment")
+        content = build(pin, kind == "proposal", kind == "investment", kind == "landowner")
     except ValueError as exc:
         raise HTTPException(422, "ข้อมูลแผนที่ไม่เพียงพอสำหรับทำเลนี้") from exc
-    analyst_data.record(user, pin, {"area":"word", "proposal":"proposal", "investment":"invest"}[kind])
+    analyst_data.record(user, pin, {"area":"word", "proposal":"proposal", "investment":"invest", "landowner":"lease"}[kind])
     return Response(content, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                     headers={"Cache-Control": "no-store", "Content-Disposition":
                              f'attachment; filename="TH-EVI-{kind}-{pin.lat:.5f}-{pin.lon:.5f}.docx"'})
