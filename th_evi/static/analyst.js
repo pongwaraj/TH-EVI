@@ -201,9 +201,27 @@ async function start(){
   }
 }
 el('province').onchange = el('grid').onchange = event=>{
-  if(latestHeatmapData&&!canLeaveProject()){
-    el('province').value=latestHeatmapData.province;
-    el('grid').value=String(latestHeatmapData.resolution_km);
+  const state = document.querySelector('#reports .saveState');
+  if(latestHeatmapData && state && (state.dataset.dirty || state.textContent==='กำลังบันทึก…')){
+    // Keep the controls and the visible report in sync until the user commits.
+    const select = event.currentTarget;
+    const target = select.value;
+    const label = select.selectedOptions[0].text.split(' ·')[0];
+    const changingProvince = select.id==='province';
+    select.value = changingProvince ? latestHeatmapData.province : String(latestHeatmapData.resolution_km);
+    const dialog = el('switchMap');
+    if(dialog.open || state.textContent==='กำลังบันทึก…') return;
+    el('switchMessage').textContent = changingProvince
+      ? 'หากเปลี่ยนไปยัง'+label+' ข้อมูลที่ยังไม่ได้บันทึกจะหายไป หากต้องการบันทึก ให้เลือกอยู่หน้าเดิมก่อน'
+      : 'เปลี่ยนขนาดกริดเป็น '+label+' และคงข้อมูลที่กรอกไว้ที่หมุดเดิมหรือไม่';
+    el('switchAccept').textContent = changingProvince ? 'เปลี่ยนจังหวัดโดยไม่บันทึก' : 'เปลี่ยนขนาดกริด';
+    dialog.returnValue = 'stay';
+    dialog.onclose = ()=>{
+      if(dialog.returnValue!=='switch' || !state.isConnected) return;
+      select.value = target;
+      loadMap();
+    };
+    dialog.showModal();
     return;
   }
   loadMap();

@@ -70,6 +70,34 @@ assert(['127.0.0.1','localhost'].includes(new URL(base).hostname) && user && pas
     await p.locator('#events article').filter({hasText:title}).first().waitFor();
     assert.match(await p.innerText('.saveState'),/บันทึกแล้ว/);
     assert.match(await p.innerText('[data-report-status]'),/Word/);
+    await p.keyboard.press('Escape');
+    const original=await p.inputValue('#province');
+    const draft=title+' draft';
+    await field.fill(draft);
+    for(const [target,coords] of [['Bangkok','13.7563, 100.5018'],[original,'18.907381, 98.947295']]){
+      const from=await p.inputValue('#province');
+      const pin=await p.inputValue('#coords');
+      await p.selectOption('#province',target);
+      await p.click('#switchMap [value=stay]');
+      assert.equal(await p.inputValue('#province'),from);
+      assert.equal(await p.inputValue('#coords'),pin);
+      assert.equal(await field.inputValue(),draft);
+      await p.selectOption('#province',target);
+      await p.click('#switchAccept');
+      await p.waitForSelector('#coords:enabled');
+      assert.equal(await p.inputValue('#province'),target);
+      assert.equal(await p.isDisabled('#grid'),target==='Bangkok');
+      assert.equal(await field.count(),0);
+      await p.fill('#coords',coords);
+      await p.press('#coords','Enter');
+      await field.fill(draft);
+    }
+    await p.selectOption('#province','Bangkok');
+    await p.waitForSelector('#switchMap[open]');
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('#switchMap',{state:'hidden'});
+    assert.equal(await p.inputValue('#province'),original);
+    assert.equal(await field.inputValue(),draft);
     assert.deepEqual(errors,[]);
   }catch(e){
     console.log(errors,await p.locator('body').innerText().then(t=>t.slice(-420)));

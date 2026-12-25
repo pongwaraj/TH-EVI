@@ -12,7 +12,7 @@
 <script defer src="/static/proposal-heatmap.js"></script>
 <script defer src="/static/area-report.js?v=45"></script>
 <script defer src="/static/staff.js"></script>
-<script defer src="/static/analyst.js?v=98"></script>
+<script defer src="/static/analyst.js?v=99"></script>
 <script defer src="/static/projects.js?v=93"></script>
 <script defer src="/static/area-search.js?v=93"></script>
 <script defer src="/static/place-search.js?v=93"></script>
@@ -21,6 +21,14 @@
 </head>
 <body>
 <header><img src="/static/tce-logo.png" alt="TCE"><h1>TH-EVI <span>Analyst</span></h1><time></time><button id="projects" hidden>โครงการ</button><button id="recent" hidden>ประวัติ</button><button id="manage" hidden>จัดการทีม</button><button id="logout">ออกจากระบบ</button></header>
+<dialog id="switchMap" aria-labelledby="switchTitle" aria-describedby="switchMessage" style="max-width:460px">
+  <h2 id="switchTitle">มีข้อมูลที่ยังไม่ได้บันทึก</h2>
+  <p id="switchMessage"></p>
+  <form method="dialog" style="flex-wrap:wrap;justify-content:flex-end">
+    <button value="stay" autofocus>อยู่หน้าเดิม</button>
+    <button value="switch" id="switchAccept">เปลี่ยนจังหวัด</button>
+  </form>
+</dialog>
 <dialog id="portfolio">
 <div class="row"><h2>โครงการ</h2><button id="closeProjects">ปิด</button></div>
 <div class="row"><input type="search" id="findProject" placeholder="ค้นหาชื่อ จังหวัด หรือผู้ดูแล" aria-label="ค้นหาโครงการ"><select id="filterStage" aria-label="เลือกสถานะ"><option value="">ทุกสถานะ</option></select></div>
