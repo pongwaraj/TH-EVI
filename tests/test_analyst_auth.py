@@ -178,3 +178,17 @@ def test_daily_limit_and_rollover(client):
     b.reserve(7750,day+timedelta(days=1))
     with auth.engine().connect() as db:
         assert dict(db.execute(select(b.usage)).all())=={"2026-12-31":250,"2026-12":250,"2027-01-01":1,"2027-01":1}
+
+
+def test_activation(client):
+    import time
+    data=dict(username='temporary',password='testtemp')
+    stored=auth.hash_password(auth.SecretStr(data['password']))
+    with auth.engine().begin() as db:
+        db.execute(insert(auth.users).values(username='temporary',role='analyst',active=True,
+            password_hash=stored+':'+str(int(time.time())+600)))
+    assert client.post(BASE+'login',json=data).json()=={'change_required':True}
+    assert client.get(BASE+'me').status_code==401
+    assert client.post(BASE+'login',json=dict(data,replacement=PASSWORD)).is_success
+    assert client.get(BASE+'me').json()['role']=='analyst'
+    assert client.post(BASE+'login',json=data).status_code==422

@@ -61,6 +61,11 @@ class Access(BaseModel):
     active: bool
 
 
+class Login(Credentials):
+    password: SecretStr = Field(min_length=8, max_length=128)
+    replacement: SecretStr | None = Field(None, min_length=12, max_length=128)
+
+
 class NewUser(Credentials):
     role: Literal["viewer", "analyst", "admin"]
 
@@ -123,7 +128,7 @@ def throttle(db, key, ceiling, now):
 
 
 @router.post("/login", dependencies=[Depends(same_site)])
-def login(body: Credentials, request: Request, response: Response):
+def login(body: Login, request: Request, response: Response):
     name = body.username.lower()
     now = int(time.time())
     address = request.client.host if request.client else "unknown"
@@ -137,12 +142,29 @@ def login(body: Credentials, request: Request, response: Response):
     if not allowed:
         raise HTTPException(429, "ลองใหม่ในอีก 15 นาที")
     stored = row.password_hash if row else "0"*32 + ":" + "0"*64
-    if not hmac.compare_digest(hash_password(body.password, stored.split(":")[0]), stored) or not row or not row.active:
+    # Temporary hashes carry an absolute activation deadline after the digest.
+    salt, value, *deadline = stored.split(":")
+    valid = hmac.compare_digest(hash_password(body.password, salt), salt+":"+value)
+    if not valid or not row or not row.active:
+        if len(body.password.get_secret_value()) < 12:
+            raise HTTPException(422, "ตรวจสอบชื่อผู้ใช้หรือรหัสผ่าน")
         raise HTTPException(401, "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง")
+    replacement = stored
+    if deadline:
+        if now >= int(deadline[0]):
+            raise HTTPException(401, "รหัสชั่วคราวหมดอายุ กรุณาติดต่อผู้ดูแล")
+        if body.replacement is None:
+            response.headers["Cache-Control"] = "no-store"
+            return {"change_required": True}
+        if body.replacement == body.password:
+            raise HTTPException(422, "กรุณาใช้รหัสใหม่")
+        replacement = hash_password(body.replacement)
+    elif body.replacement is not None:
+        raise HTTPException(409, "กรุณาเข้าสู่ระบบใหม่")
     token = secrets.token_urlsafe(32)
     with engine().begin() as db:
         result = db.execute(update(users).where(users.c.username == name, users.c.active.is_(True),
-            users.c.password_hash == stored).values(session_hash=digest(token), expires=now+TTL))
+            users.c.password_hash == stored).values(password_hash=replacement, session_hash=digest(token), expires=now+TTL))
         if not result.rowcount:
             raise HTTPException(401)
         db.execute(delete(limits).where(limits.c.key.in_([digest(name),digest("ip:"+address)])))

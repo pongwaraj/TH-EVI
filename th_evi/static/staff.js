@@ -18,7 +18,19 @@ const staffSession = (async()=>{
       const button = login.querySelector('button');
       button.disabled=true;
       try{
-        await api('login','POST',Object.fromEntries(new FormData(login)));
+        const data=Object.fromEntries(new FormData(login));
+        if(data.replacement && data.replacement!==byId('repeat').value) throw Error('รหัสผ่านใหม่ไม่ตรงกัน');
+        const result=await api('login','POST',data);
+        if(result.change_required){
+          byId('activate').hidden=false;
+          byId('activate').disabled=false;
+          login.elements.username.readOnly=login.elements.password.readOnly=true;
+          button.textContent='ตั้งรหัสใหม่และเข้าสู่ระบบ';
+          button.disabled=false;
+          feedback('ตั้งรหัสผ่านใหม่อย่างน้อย 12 ตัวอักษร');
+          login.elements.replacement.focus();
+          return;
+        }
         location.replace('/analyst');
       }catch(e){ feedback(e.message); button.disabled=false; }
     };

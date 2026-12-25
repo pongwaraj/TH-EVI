@@ -2,7 +2,7 @@
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="icon" href="/static/tce-logo.png"><title>เข้าสู่ระบบ | TH-EVI Analyst</title>
 <link rel="stylesheet" href="/static/analyst.css">
-<script defer src="/static/staff.js"></script></head>
+<script defer src="/static/staff.js?v=activation1"></script></head>
 <body class="entry">
 <form id="login">
 <img src="/static/tce-logo.png" width="88" alt="TCE">
@@ -10,6 +10,10 @@
 <div>เข้าสู่ระบบสำหรับพนักงาน</div>
 <label>ชื่อผู้ใช้<input name="username" required autocomplete="username" autocapitalize="none" maxlength="48"></label>
 <label>รหัสผ่าน<input name="password" type="password" required autocomplete="current-password" maxlength="128"></label>
+<fieldset id="activate" hidden disabled style="border:0;padding:0;min-width:0">
+<label>รหัสผ่านใหม่<input name="replacement" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+<label>ยืนยันรหัสผ่านใหม่<input id="repeat" type="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+</fieldset>
 <button>เข้าสู่ระบบ</button>
 <div id="feedback" role="alert"></div>
 </form></body></html>
