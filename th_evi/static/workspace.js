@@ -181,7 +181,13 @@ async function searchSite(event){
   const province=el('province').value;
   const places=document.createElement('div'),areas=document.createElement('div');
   places.textContent='กำลังค้นหาสถานที่…';
-  box.replaceChildren(places,areas,mapsLookup(q));
+  const extra=document.createElement('section');
+  box.replaceChildren(places,areas,extra,mapsLookup(q));
+  window.offerPlaces?.(extra,q,(lat,lon)=>{
+    if(!canLeaveProject())return;
+    navigateArea(lat,lon,'ตรวจสอบตำแหน่งจาก Google',16);
+    statusText('ตรวจจังหวัดให้ตรงกับตำแหน่ง แล้วแตะจุดจริง');
+  });
   if(event)el('coords').blur();
   if(!areaPromise)areaPromise=json('/static/th-areas.json').then(data=>areaIndex(data.areas,
     Object.fromEntries(Array.from(el('province').options,o=>[o.text.split(' ·')[0],o.value]))));

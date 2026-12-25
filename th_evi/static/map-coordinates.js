@@ -152,6 +152,13 @@
       message(strings().searching);
       try {
         const en = doc.documentElement.lang === 'en';
+        root.offerPlaces?.(fallback, query, (lat,lon)=>{
+          cancelSearch(); hideResults(); generation++; loading=false;
+          if(marker) marker.remove();
+          marker=null; target=null;
+          map.setView([lat,lon],16,{animate:false});
+          message(en?'Check the province and select the actual site':'ตรวจสอบจังหวัดแล้วเลือกจุดจริงบนแผนที่','warning');
+        }, en);
         if (typeof mapsLookup === 'function') fallback.append(mapsLookup(query,en));
         const areaResults = async () => {
           if (typeof areaIndex !== 'function' || typeof PROVINCE_API_VALUES === 'undefined') return [];

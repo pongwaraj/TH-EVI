@@ -141,3 +141,40 @@ def test_analyst_preview(client, monkeypatch):
     assert client.post(url,json={**body,"rent":-1}).status_code==422
     assert client.get(BASE+"projects").json()==[]
     assert client.get(BASE+"history").json()["items"]==[]
+
+
+def test_google_budget_defaults_and_limits(client, monkeypatch):
+    from th_evi import places_budget as budget
+    from sqlalchemy.exc import OperationalError
+    endpoint=BASE+"places/reserve"
+    monkeypatch.delenv("TH_EVI_PLACES_QUOTA_VERIFIED",raising=False)
+    monkeypatch.setenv("TH_EVI_PLACES_BROWSER_KEY","test-only")
+    assert client.post(endpoint,json={}).status_code==401
+    login(client,"manager")
+    assert client.post(endpoint,json={}).json()=={"enabled":False}
+    monkeypatch.setenv("TH_EVI_PLACES_QUOTA_VERIFIED","yes")
+    monkeypatch.setenv("TH_EVI_PLACES_MONTHLY_LIMIT","2")
+    assert client.post(endpoint,json={},headers={"sec-fetch-site":"cross-site"}).status_code==403
+    for _ in range(2):
+        result=client.post(endpoint,json={})
+        assert result.json()["key"]=="test-only" and "no-store" in result.headers["cache-control"]
+    assert client.post(endpoint,json={}).json()=={"enabled":False,"reason":"limit"}
+    def down(*args):
+        raise OperationalError("down",{},Exception())
+    monkeypatch.setattr(budget,"reserve",down)
+    assert client.post(endpoint,json={}).json()=={"enabled":False,"reason":"unavailable"}
+
+
+def test_daily_limit_and_rollover(client):
+    from th_evi import places_budget as b
+    from datetime import datetime,timezone,timedelta
+    from sqlalchemy import select
+    day=datetime(2026,12,31,tzinfo=timezone.utc)
+    with auth.engine().begin() as db:
+        db.execute(b.usage.insert(),[dict(period="2026-12-31",reserved=249),dict(period="2026-12",reserved=249)])
+    b.reserve(7750,day)
+    with pytest.raises(b.Exhausted):
+        b.reserve(7750,day)
+    b.reserve(7750,day+timedelta(days=1))
+    with auth.engine().connect() as db:
+        assert dict(db.execute(select(b.usage)).all())=={"2026-12-31":250,"2026-12":250,"2027-01-01":1,"2027-01":1}
