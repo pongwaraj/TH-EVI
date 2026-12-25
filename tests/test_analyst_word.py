@@ -28,7 +28,11 @@ def test_word_maps(monkeypatch, owner, covered):
     pin = word.WordPin(lat=18.9, lon=98.95, province="Chiang Mai", site="Mae Rim",
                        year=2026, visits=27, competition_map=image("gray"),
                        heatmap=dict(layer="demand", resolution_km=.5, year=2026, png_base64=image("red")))
-    shapes = Document(BytesIO(word.build(pin, owner))).inline_shapes
+    doc = Document(BytesIO(word.build(pin, owner)))
+    shapes = doc.inline_shapes
+    assert "จุดน้ำเงิน" not in doc.element.xml
+    if not owner:
+        assert "ยังไม่มีข้อมูลพิกัดคู่แข่ง DC" in doc.element.xml
     assert len(shapes) == 1 + covered + owner
     if covered:
         for item in (shapes[0], shapes[1]):

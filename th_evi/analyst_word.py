@@ -142,7 +142,7 @@ def maps(doc, r):
     heading(doc, "ตำแหน่งโครงการและสถานีชาร์จใกล้เคียง")
     # Paired 82 mm frames keep map scale and marker size comparable on A4.
     base = location_image(r)
-    caption = "หมุดส้มคือทำเล • จุดน้ำเงินคือคู่แข่ง DC"
+    caption = "หมุดส้มคือทำเล" + (" • จุดน้ำเงินคือคู่แข่ง DC" if r.rivals else "")
     if pin.location_only:
         picture(doc.add_paragraph(), base, 8.2, 8.2)
         line(doc, caption, 14, GREY, True, 0).alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -178,7 +178,10 @@ def brief(doc, r):
         line(doc, "ยังไม่มีจำนวนครั้งชาร์จฐานสำหรับจุดนี้ ควรสำรวจปริมาณรถและเวลาจอดก่อนประเมินยอดชาร์จ")
     heading(doc, "การแข่งขันและข้อเสนอสำหรับผู้บริหาร")
     names = " • ".join(f"{row['name'][:28]} ({km:.2f} กม.)" for km, row in r.rivals[:3])
-    line(doc, f"พบคู่แข่ง DC ในรัศมี 5 กม. จำนวน {len(r.rivals)} แห่ง" + ("   " + names if names else " ตามข้อมูล TH-EVI"))
+    if r.rivals:
+        line(doc, f"พบคู่แข่ง DC ในรัศมี 5 กม. จำนวน {len(r.rivals)} แห่ง   {names}")
+    else:
+        line(doc, "TH-EVI ยังไม่มีข้อมูลพิกัดคู่แข่ง DC ในรัศมี 5 กม. ควรตรวจสอบสถานีในพื้นที่เพิ่มเติม")
     nearby = " • ".join(f"{row['name'][:32]} ({km:.2f} กม.)" for km, row in r.pois[:2])
     if nearby:
         line(doc, "จุดสนใจใกล้เคียง   " + nearby)
