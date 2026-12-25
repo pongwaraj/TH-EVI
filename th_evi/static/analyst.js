@@ -215,9 +215,9 @@ el('province').onchange = el('grid').onchange = event=>{
       ? 'หากเปลี่ยนไปยัง'+label+' ข้อมูลที่ยังไม่ได้บันทึกจะหายไป หากต้องการบันทึก ให้เลือกอยู่หน้าเดิมก่อน'
       : 'เปลี่ยนขนาดกริดเป็น '+label+' และคงข้อมูลที่กรอกไว้ที่หมุดเดิมหรือไม่';
     el('switchAccept').textContent = changingProvince ? 'เปลี่ยนจังหวัดโดยไม่บันทึก' : 'เปลี่ยนขนาดกริด';
-    dialog.returnValue = 'stay';
-    dialog.onclose = ()=>{
-      if(dialog.returnValue!=='switch' || !state.isConnected) return;
+    // Commit before the deferred close event can race with another selection.
+    dialog.querySelector('form').onsubmit = event=>{
+      if(event.submitter?.value!=='switch' || !state.isConnected) return;
       select.value = target;
       loadMap();
     };
