@@ -23,7 +23,6 @@ def render(pdf):
     pin, plan = pdf.pin, pdf.proposal
     cases = [("ต่ำ", "Low"), ("ฐาน", "Base"), ("สูง", "Best")]
     values, basis, confidence = pdf.brief_values
-    automatic = bool(values and plan.demand is None)
     pdf.start("01   /   LOCATION", pdf.name)
     pdf.image(location_image(pdf, pin_only=True), 17, 62, 121, 121)
     for i, (label, en) in enumerate(cases):
@@ -63,7 +62,7 @@ def render(pdf):
     pdf.label(17, 264, "ควรตรวจสอบทางเข้า จำนวนหัวที่พร้อมใช้งาน และเวลาเปิดบริการก่อนสรุปผล", 11, TEAL)
 
     pdf.start("04   /   CHARGING DEMAND", "ประมาณการจำนวนครั้งชาร์จ")
-    pdf.label(17, 65, "จำนวนครั้งชาร์จต่อวันตามกำลังบริการจำลอง" if automatic else "ความต้องการก่อนจำกัดด้วยขนาดสถานี   /   ครั้งต่อวัน", 14, TEAL, True)
+    pdf.label(17, 65, "ความต้องการก่อนจำกัดด้วยขนาดสถานี   /   ครั้งต่อวัน", 14, TEAL, True)
     table = []
     for i, (label, en) in enumerate(cases):
         y = 83 + i*19
@@ -74,15 +73,14 @@ def render(pdf):
             if v:
                 pdf.box(53, y, 107*float(v/max(values)), 7, TEAL if i == 1 else NAVY)
             pdf.label(161, y, f"{v:,.2f}", 13, NAVY, True, 32, "R")
-            table.append((en, f"{v:,.2f}", f"{(v*30).quantize(1, rounding=ROUND_HALF_UP):,}", f"{v*pin.session_kwh:,.1f}"))
+            table.append((en, f"{v:,.2f}", f"{(v*365/12).quantize(1, rounding=ROUND_HALF_UP):,}", f"{v*pin.session_kwh:,.1f}"))
         else:
             pdf.label(161, y, "รอข้อมูล", 12, GREY, False, 32, "R")
             table.append((en, "—", "—", "—"))
-    pdf.table(142, [40, 44, 46, 46], ["กรณี", "ครั้ง / วัน", "ครั้ง / 30 วัน", "kWh / วัน"], table)
+    pdf.table(142, [40, 44, 46, 46], ["กรณี", "ครั้ง / วัน", "เฉลี่ย / เดือน", "kWh / วัน"], table)
     pdf.label(17, 201, basis if values else "ยังไม่มีค่าฐาน • สำรวจจำนวนรถและพฤติกรรมการจอดก่อนประเมิน", 12, TEAL, True)
     if values:
-        pdf.label(17, 211, "ต่ำ 75% • สูง 125% ของฐาน ไม่เกินกำลังบริการจำลอง" if automatic else plan.basis.splitlines()[1].split(" • จำกัด")[0], 11, GREY)
+        pdf.label(17, 211, "ค่าเฉลี่ยรายเดือนคิดจาก 365 วัน ÷ 12 เดือน", 11, GREY)
     pdf.label(17, 220, pin.demand_note or "จำนวนครั้งชาร์จอาจรวมรถคันเดิมหลายครั้ง", 11, GREY)
-    pdf.note("ความเชื่อมั่น "+confidence, "ใช้คัดกรองเบื้องต้น ควรนับรถหน้าทำเลและตรวจสอบการเข้าถึงก่อนตัดสินใจ",
-             "ตรวจสอบสมมติฐานก่อนนำไปใช้ • กรณีต่ำและสูงเป็นกรอบวางแผน ไม่ใช่ช่วงความเชื่อมั่น")
+    pdf.note("บทสรุปผู้บริหาร • " + plan.conclusion, plan.description, plan.reason)
     return bytes(pdf.output())

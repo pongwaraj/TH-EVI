@@ -469,13 +469,35 @@ class Report(FPDF):
     def proposal(self):
         from .area_returns import compare
 
+        if self.pin.visits is not None:
+            return compare(self.pin)
+        return self.system_proposal
+
+    @cached_property
+    def system_proposal(self):
+        from .analyst_forecast import estimate
+        from .area_returns import compare
+
+        pin = self.pin.model_copy(update=dict(visits=None, visits_low=None, visits_best=None))
+
         reference = None
         if self.meta:
             sample = json.loads(
                 (DATA / "meta_mall_operations_20261217.json").read_text()
             )["holdout"]
             reference = round(Decimal(sample["orders"]) / sample["days"], 2)
-        return compare(self.pin, reference)
+            return compare(pin, reference)
+        values, basis, confidence = estimate(self)
+        if values:
+            pin = pin.model_copy(update=dict(visits_low=values[0], visits=values[1], visits_best=values[2]))
+        plan = compare(pin)
+        plan.confidence = confidence
+        if values:
+            plan.basis = (f"TH-EVI • {basis}\nLow {values[0]} • Base {values[1]} • Best {values[2]} "
+                          "• จำกัดตามกำลังบริการ คิด 365 วัน ÷ 12 เดือน")
+        else:
+            plan.basis = basis + " • " + plan.basis
+        return plan
 
     @cached_property
     def nearby_dc(self):

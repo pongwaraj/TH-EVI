@@ -1,4 +1,4 @@
-"""Chiang Mai four-page screening pilot. No automatic financial projections."""
+"""Chiang Mai screening inputs shared by Analyst previews and reports."""
 from decimal import Decimal
 from functools import lru_cache
 from .competition import distance_km
@@ -53,16 +53,17 @@ def forecast(lat, lon, year, business, energy):
 
 
 def screen(report):
-    p = report.pin
     plan = report.proposal
-    if plan.demand is not None:
-        label = ("ปานกลาง • อิงยอดเดิมเพียง 14 วัน" if plan.observed
-                 else "ไม่ได้ประเมิน • ผู้วิเคราะห์กำหนดฐานเอง")
-        return [v for _, v, _ in plan.cases], plan.basis.splitlines()[0], label
+    values = [v for _, v, _ in plan.cases] if plan.demand is not None else []
+    return values, plan.basis.splitlines()[0], plan.confidence
+
+
+def estimate(report):
+    p = report.pin
     if not report.cm or p.scenario != "base" or p.mode != "urban":
         return [], "นอกขอบเขตแบบจำลอง", "ประเมินไม่ได้"
     try:
         values, reason = forecast(p.lat, p.lon, p.year, p.business, p.session_kwh)
     except ValueError:
         return [], "ข้อมูลไม่เพียงพอสำหรับหมุดนี้", "ประเมินไม่ได้"
-    return values, f"จำลอง DC 120 kW รวม 2 หัว • 24 ชม. • {p.session_kwh} kWh/ครั้ง", "ต่ำ • "+reason
+    return values, f"สถานีอ้างอิง DC 120 kW รวม 2 หัว • 24 ชม. • {p.session_kwh} kWh/ครั้ง", "ต่ำ • "+reason

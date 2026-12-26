@@ -3,6 +3,7 @@ from io import BytesIO
 from math import cos, log, pi, radians, tan
 from typing import Literal
 
+from decimal import ROUND_HALF_UP
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
 from docx.oxml import OxmlElement
@@ -196,7 +197,7 @@ def brief(doc, r):
     if plan.demand is not None:
         rows = [("กรณี", "ดีมานด์/วัน", "รองรับ/วัน", "kWh/วัน", "ครั้งชาร์จ/เดือน")]
         for label, (_, target, _), (_, row) in zip(CASES, plan.cases, plan.rows):
-            rows.append((label, f"{target:,.2f}", f"{row['sessions']:,.2f}", f"{row['energy']/365:,.1f}", f"{row['sessions']*365/12:,.0f}"))
+            rows.append((label, f"{target:,.2f}", f"{row['sessions']:,.2f}", f"{row['energy']/365:,.1f}", f"{(row['sessions']*365/12).quantize(1, rounding=ROUND_HALF_UP):,}"))
         table(doc, rows, (2.4, 3.4, 3.4, 3.4, 4.6))
         line(doc, plan.basis, 14, GREY)
     else:
@@ -204,7 +205,7 @@ def brief(doc, r):
     label, audience, action = PROFILES[pin.business]
     heading(doc, "ข้อเสนอสำหรับผู้บริหาร")
     line(doc, f"{label} • กลุ่มเป้าหมายคือ{audience}")
-    line(doc, plan.reason, 15)
+    line(doc, plan.conclusion + " • " + plan.reason, 15)
     if any(row["limited"] for _, row in plan.rows):
         line(doc, "บางกรณีมีความต้องการเกินกำลังบริการ ควรประเมินการเพิ่มช่องจอดก่อนใช้ยอดเป้าหมาย", 14, TEAL)
 

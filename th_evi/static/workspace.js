@@ -79,7 +79,7 @@ function arrangeReport(){
   }
   range.append(scenario('visits_low','Low'),baseLabel,scenario('visits_best','Best'));
   returns.querySelector('summary').textContent='ดีมานด์รายวันและต้นทุน';
-  returns.querySelector('p').textContent='ครั้งชาร์จต่อวัน • เว้น Low หรือ Best เพื่อใช้ 75% หรือ 125% ของ Base ตามลำดับ หากเว้นทั้งหมดจะใช้ยอดจริงเฉพาะจุดที่มีข้อมูล';
+  returns.querySelector('p').textContent='ครั้งชาร์จต่อวัน • เว้น Low หรือ Best เพื่อใช้ 75% หรือ 125% ของ Base ตามลำดับ เว้นทั้งหมดเพื่อใช้ข้อมูลสถานีหรือแบบจำลองเมื่อมีข้อมูล';
   const settings=document.createElement('details');
   settings.innerHTML='<summary>ดีมานด์ Low / Base / Best และเงื่อนไขโครงการ</summary>';
   const address=document.createElement('label');
@@ -87,7 +87,17 @@ function arrangeReport(){
   settings.append(address);
   const noteField=document.createElement('label');
   noteField.innerHTML='สมมติฐานดีมานด์ในรายงาน (ถ้ามี)<input name="demand_note" maxlength="155" placeholder="เช่น เปิด 24 ชม. กรณี Best มีโปรโมชันร่วมกับร้าน">';
-  range.after(noteField);
+  const system=document.createElement('p');
+  system.dataset.defaults='';
+  const reset=document.createElement('button');
+  reset.type='button';
+  reset.textContent='คืนค่าดีมานด์ของระบบและล้างหมายเหตุ';
+  reset.addEventListener('click',()=>{
+    for(const field of panel.querySelectorAll('[name^=visits],[name=demand_note]'))field.value='';
+    base.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  range.before(system);
+  range.after(noteField,reset);
   settings.append(returns,terms);
   const investment=document.createElement('details');
   investment.dataset.investment='';
@@ -141,7 +151,7 @@ function arrangeReport(){
   panel.replaceChildren(title,business,review,area,status,settings,save,more);
   review.append(document.createElement('div'));
   review.lastChild.className='briefBasis';review.lastChild.id='station';review.lastChild.setAttribute('aria-live','polite');
-  settings.querySelector('summary').textContent='ปรับจำนวนครั้งชาร์จและเงื่อนไข';
+  settings.querySelector('summary').textContent='ปรับสมมติฐาน • ดีมานด์ ต้นทุน และเงื่อนไข';
   panel.addEventListener('input',e=>{if(e.target.name && e.target.type!=='text')requestSummary()});
   requestSummary();
 }
@@ -151,7 +161,9 @@ function requestSummary(){
   const panel=el('reports').firstElementChild;
   if(!panel)return;
   const payload=JSON.parse(decodeURIComponent(panel.dataset.areaReport));
-  payload.brief_pdf=!!panel.querySelector('[data-brief]') && panel.dataset.locationOnly!=='true';
+  payload.brief_pdf=true;
+  const defaults=panel.querySelector('[data-defaults]');
+  defaults.textContent='';
   const station=panel.querySelector('.briefBasis');
   const forecast=panel.querySelector('[data-invest-preview]');
   forecast.textContent='';
@@ -160,6 +172,10 @@ function requestSummary(){
     (base.value===''||low.valueAsNumber>base.valueAsNumber||best.valueAsNumber<base.valueAsNumber);
   const warning='กรอก Base และเรียงจำนวนครั้งให้ Low ≤ Base ≤ Best';
   base.setCustomValidity(invalid?warning:'');
+  for(const field of [low,base,best]){
+    delete payload[field.name];
+    field.placeholder='อัตโนมัติ';
+  }
   if(invalid){station.textContent=warning;return;}
   const fee=panel.querySelector('[name=payment]').value==='rent'
     ? 'ค่าเช่า '+panel.querySelector('[name=rent]').value+' บาท/ช่อง/เดือน'
@@ -195,7 +211,15 @@ function requestSummary(){
         basis.textContent=b.basis;
         const level=document.createElement('small');
         level.textContent='ความเชื่อมั่น '+b.confidence;
-        station.replaceChildren(count,basis,level);
+        defaults.textContent=b.defaults.length?'ค่าระบบ Low / Base / Best • '+b.defaults.map(v=>v.toFixed(2)).join(' / '):'ยังไม่มีค่าระบบสำหรับจุดนี้ กรุณากรอก Base';
+        if(!base.value)b.defaults.forEach((v,i)=>[low,base,best][i].placeholder=v.toFixed(2));
+        const summary=document.createElement('b');
+        summary.textContent='สรุปผู้บริหาร • '+b.conclusion;
+        const size=document.createElement('small');
+        size.textContent=b.targets.length?data.station+' • รองรับกรณีฐาน '+b.served.toFixed(2)+' ครั้ง/วัน':'กรอก Base ในส่วนปรับสมมติฐานเพื่อประเมินขนาดสถานี';
+        const reason=document.createElement('small');
+        reason.textContent=b.reason;
+        station.replaceChildren(count,basis,level,summary,size,reason);
       }else station.replaceChildren(basis);
       forecast.textContent=data.investment||'ระบุงบลงทุนเพื่อดูยอดรวมและระยะคืนทุน';
     }catch{if(!controller.signal.aborted)station.textContent='ประเมินขนาดสถานีไม่ได้ กรุณาตรวจสอบสมมติฐาน';}

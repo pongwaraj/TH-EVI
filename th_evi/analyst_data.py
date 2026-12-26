@@ -51,14 +51,10 @@ def report_snapshot(report, kind):
     data["layer"] = pin.heatmap.layer if pin.heatmap else None
     data["resolution_km"] = float(pin.heatmap.resolution_km) if pin.heatmap else None
     plan = report.proposal
-    if kind == "brief":
-        values, basis, confidence = report.brief_values
-        data["confidence"] = confidence
-    else:
-        values = [v for _, v, _ in plan.cases] if plan.demand is not None else []
-        basis = plan.basis
-        data["station"] = plan.description
-    data.update(targets=[str(x) for x in values], basis=basis)
+    from .analyst_forecast import screen
+    values, _, confidence = screen(report)
+    data.update(targets=[str(x) for x in values], basis=plan.basis, confidence=confidence,
+                station=plan.description, conclusion=plan.conclusion, reason=plan.reason)
     if kind == "invest":
         from .analyst_investment import summary
         data["investment"] = summary(pin, plan)

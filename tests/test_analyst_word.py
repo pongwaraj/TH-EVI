@@ -77,3 +77,28 @@ def test_custom_scenarios_and_context(monkeypatch):
     assert "รับประทานอาหาร" in xml and "Station A" in xml and "รอยืนยัน" in xml
     assert "1,050.0" in xml and "810.0" in xml
     assert "ชาร์จ AC ข้ามคืน" in Document(BytesIO(word.build(pin.model_copy(update={"business":"hotel"}), False))).element.xml
+
+
+def test_shared_analyst_forecast(monkeypatch):
+    from decimal import Decimal
+    from th_evi import analyst_forecast
+    from th_evi.analyst_data import report_snapshot
+    from th_evi.analyst_investment import investment
+    from th_evi.area_pdf import Pin, Report
+
+    values = tuple(map(Decimal, ("8.53", "11.37", "14.21")))
+    monkeypatch.setattr(analyst_forecast, "forecast", lambda *args: (values, "sample"))
+    pin = Pin(province="Chiang Mai", lat=18.907381, lon=98.947295, invest_capex=900000)
+    report = Report(pin)
+    assert report.brief_values[0] == list(values)
+    assert report.pin.visits is None
+    assert investment(pin, report.proposal)["first"] == values[1]
+    for kind in ("word", "owner", "brief", "invest", "pair"):
+        snapshot = report_snapshot(report, kind)
+        assert snapshot["targets"] == list(map(str, values))
+        assert snapshot["station"] == report.proposal.description
+        assert "TH-EVI" in snapshot["basis"]
+    manual = Report(pin.model_copy(update={"visits": Decimal("27")}))
+    assert manual.brief_values[0] == [20.25, 27, 33.75]
+    assert manual.system_proposal.demand == values[1]
+    assert Report(pin.model_copy(update={"mode": "district"})).proposal.demand is None

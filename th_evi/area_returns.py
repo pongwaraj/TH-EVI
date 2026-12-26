@@ -99,6 +99,8 @@ class Proposal:
         )
         if not feasible:
             self.reason = "ขนาดสูงสุดยังรองรับยอดฐานไม่ครบ ต้องออกแบบเพิ่มก่อนเสนอราคา"
+        self.conclusion = ("เก็บข้อมูลการใช้งานก่อนเลือกขนาดสถานี" if demand is None
+                           else decision(base)[0])
         self.terms = (
             f"ค่าเช่า {pin.rent:,.2f} บาท/ช่อง/เดือน"
             if pin.payment == "rent"
@@ -111,6 +113,8 @@ class Proposal:
             low = "75% ของฐาน" if pin.visits_low is None else "กำหนดเอง"
             best = "125% ของฐาน" if pin.visits_best is None else "กำหนดเอง"
             self.basis = f"ฐาน {demand:.2f} ครั้ง/วัน ({source}) • {pin.session_kwh} kWh/ครั้ง\nLow {low} • Best {best} • จำกัดตามกำลังบริการ คิด 365 วัน ÷ 12 เดือน"
+        self.confidence = ("ปานกลาง • อิงยอดเดิมเพียง 14 วัน" if observed
+                           else "ไม่ได้ประเมิน • ผู้วิเคราะห์กำหนดฐานเอง")
         self.rent = pin.rent * self.bays
         self.rate = pin.share
 
@@ -213,7 +217,7 @@ def add_brief(pdf, cell):
         "เฉลี่ยจากการชาร์จจริงที่ Meta Mall วันที่ 4–17 ธ.ค. 2569 บนสถานีเดิม 6 หัว"
         if observed
         else (
-            "ใช้สมมติฐานยอดชาร์จที่ผู้วิเคราะห์กรอก"
+            pdf.proposal.basis.splitlines()[0]
             if demand is not None
             else "ยังไม่มีข้อมูลยืนยันจำนวนครั้งชาร์จของทำเลนี้"
         ),

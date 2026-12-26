@@ -112,10 +112,16 @@ def preview(pin: Pin, user=Depends(auth.reports)):
     report = Report(pin)
     plan = report.proposal
     extra = {}
-    if pin.brief_pdf and report.cm:
+    if pin.brief_pdf:
         from .analyst_forecast import screen
         values, basis, confidence = screen(report)
-        extra["brief"] = dict(targets=[float(x) for x in values], basis=basis, confidence=confidence)
+        system = report.system_proposal
+        extra["brief"] = dict(
+            targets=[float(x) for x in values], basis=basis, confidence=confidence,
+            defaults=[float(v) for _, v, _ in system.cases] if system.demand is not None else [],
+            conclusion=plan.conclusion, reason=plan.reason,
+            served=float(plan.rows[1][1]["sessions"]) if values else None,
+        )
     if pin.invest_capex:
         from .analyst_investment import summary
         extra["investment"] = summary(pin, plan)
