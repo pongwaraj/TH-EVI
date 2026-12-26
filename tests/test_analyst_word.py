@@ -112,3 +112,35 @@ def test_shared_analyst_forecast(monkeypatch):
     assert manual.brief_values[0] == [20.25, 27, 33.75]
     assert manual.system_proposal.demand == values[1]
     assert Report(pin.model_copy(update={"mode": "district"})).proposal.demand is None
+
+
+@pytest.mark.parametrize("covered", [False, True])
+def test_compact_word_restores_archive_exactly(covered, monkeypatch):
+    import json
+    from hashlib import sha256
+    from zipfile import ZipFile
+
+    stored = []
+    monkeypatch.setattr(word.analyst_data, "record", lambda *args: stored.append(args[3]))
+    monkeypatch.setattr(word.area_engine, "use_pilot", lambda *args: False)
+    monkeypatch.setattr(word, "generate_province_heatmap", lambda *args, **kwargs: {
+        "lat_step_deg": .005, "lon_step_deg": .005, "points": [{"lat": 19.17, "lon": 99.90}]})
+    png = base64.b64decode(image("gray", 644))
+    heat = base64.b64decode(image("red", 644)) if covered else b""
+    meta = dict(lat=19.17, lon=99.90, province="Phayao", visits=12, mapBytes=len(png),
+                location_only=not covered, site="ทดสอบ")
+    if covered:
+        meta["heatmap"] = dict(layer="net", resolution_km=1, year=2026)
+    body = json.dumps(meta).encode() + b"\n" + png + heat
+    res = word.compact_word("area", body, None)
+    full = res.body
+    assets = {"heat": heat, "logo": (word.HERE / "static/tce-logo.png").read_bytes()}
+    for offset, key in json.loads(res.headers["X-Word-Spans"]):
+        full = full[:offset] + assets[key] + full[offset:]
+    assert full == stored[0]
+    assert sha256(full).hexdigest() == res.headers["X-Word-SHA256"]
+    assert len(res.body) < len(full)
+    with ZipFile(BytesIO(full)) as z:
+        assert z.testzip() is None
+        if covered:
+            assert heat in [z.read(n) for n in z.namelist() if n.startswith("word/media/")]

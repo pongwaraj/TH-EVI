@@ -1,3 +1,45 @@
+// Transfer PNGs once. The server keeps the complete DOCX in report history.
+async function fetchWord(kind, payload) {
+  const endpoint = '/api/analyst/'+kind+'.docx';
+  const legacy = () => fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  if(!window.crypto?.subtle) return legacy();
+  const bytes = value => Uint8Array.from(atob(value), c=>c.charCodeAt(0));
+  const {competition_map,heatmap,...meta}=payload;
+  const map=bytes(competition_map);
+  const heat=bytes(heatmap?.png_base64||'');
+  if(heatmap){
+    meta.heatmap={...heatmap};
+    delete meta.heatmap.png_base64;
+  }
+  meta.mapBytes=map.length;
+  const logo=await fetch('/static/tce-logo.png',{cache:'force-cache'})
+    .then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
+  if(!logo)return legacy();
+  const body=new Blob([JSON.stringify(meta)+'\n',map,heat],{type:'application/octet-stream'});
+  const res=await fetch('/api/analyst/compact/'+kind+'.docx',{method:'POST',body});
+  if(res.status===404 || res.status===405)return legacy();
+  if(!res.ok)return res;
+  const hash=res.headers.get('X-Word-SHA256');
+  if(!hash)throw reportMapError('กรุณาเข้าสู่ระบบใหม่');
+  const parts=[],shared={logo,heat};
+  const wire=new Uint8Array(await res.arrayBuffer());
+  let cursor=0, restored=0;
+  for(const [offset,key] of JSON.parse(res.headers.get('X-Word-Spans'))){
+    const source=shared[key];
+    if(!source)throw reportMapError('ไฟล์ไม่ครบ กรุณาเปิดต้นฉบับจากประวัติ');
+    const end=offset-restored;
+    parts.push(wire.subarray(cursor,end),source);
+    restored+=source.byteLength;
+    cursor=end;
+  }
+  parts.push(wire.subarray(cursor));
+  const doc=new Blob(parts,{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+  const digest=await crypto.subtle.digest('SHA-256',await doc.arrayBuffer());
+  const actual=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
+  if(actual!==hash)throw reportMapError('ไฟล์ไม่ครบ กรุณาเปิดต้นฉบับจากประวัติ');
+  return new Response(doc);
+}
+
 async function downloadAreaPdf(button) {
   const panel = button.closest('[data-area-report]');
   const status = panel.querySelector('[data-report-status]');
@@ -56,7 +98,7 @@ async function downloadAreaPdf(button) {
     } else {
       await collectReportMaps(payload, owner);
     }
-    const response = await fetch(word ? '/api/analyst/'+word+'.docx' : pair ? '/api/analysis-pair.zip' : owner ? '/api/owner-analysis.pdf' : payload.brief_pdf ? '/api/area-analysis.pdf?preview=true' : '/api/area-analysis.pdf', {
+    const response = word ? await fetchWord(word,payload) : await fetch(pair ? '/api/analysis-pair.zip' : owner ? '/api/owner-analysis.pdf' : payload.brief_pdf ? '/api/area-analysis.pdf?preview=true' : '/api/area-analysis.pdf', {
       method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
     });
     if(payload.brief_pdf && response.ok){

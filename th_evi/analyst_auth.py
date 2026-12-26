@@ -101,7 +101,9 @@ def staff(request: Request, response: Response):
 def same_site(request: Request):
     if request.headers.get("sec-fetch-site", "same-origin") not in ("same-origin", "none"):
         raise HTTPException(403)
-    if request.headers.get("content-type", "").split(";")[0] != "application/json":
+    expected = ("application/octet-stream"
+                if request.url.path.startswith("/api/analyst/compact/") else "application/json")
+    if request.headers.get("content-type", "").split(";")[0] != expected:
         raise HTTPException(415)
 
 

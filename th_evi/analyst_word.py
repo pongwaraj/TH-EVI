@@ -1,5 +1,12 @@
 """Editable A4 Analyst reports. Layout follows the TCE Mae Rim brief."""
 from io import BytesIO
+from base64 import b64encode
+from hashlib import sha256
+import json
+from time import perf_counter
+from zipfile import ZipFile, ZIP_STORED
+from fastapi import Body
+from pydantic import ValidationError
 from math import cos, log, pi, radians, tan
 from typing import Literal
 
@@ -359,11 +366,73 @@ def build(pin, owner, investor=False, *, with_report=False):
 
 @router.post("/api/analyst/{kind}.docx")
 def download_word(kind: Literal["area", "proposal", "investment"], pin: WordPin, user=Depends(analyst_auth.reports)):
+    return generate_word(kind, pin, user)
+
+
+@router.post("/api/analyst/compact/{kind}.docx")
+def compact_word(kind: Literal["area", "proposal", "investment"],
+                 body: bytes = Body(media_type="application/octet-stream"),
+                 user=Depends(analyst_auth.reports)):
+    # UTF-8 metadata line followed by the two unmodified PNG streams.
+    try:
+        metadata, images = body.split(b"\n", 1)
+        if len(metadata) > 65536 or len(images) > 4300000:
+            raise ValueError
+        fields = json.loads(metadata)
+        if not isinstance(fields, dict):
+            raise ValueError
+        n = fields.pop("mapBytes")
+        if type(n) is not int or not 0 < n <= len(images):
+            raise ValueError
+        fields["competition_map"] = b64encode(images[:n]).decode()
+        if n < len(images):
+            fields["heatmap"]["png_base64"] = b64encode(images[n:]).decode()
+        pin = WordPin.model_validate(fields)
+    except (ValueError, TypeError, KeyError, ValidationError):
+        raise HTTPException(422, "Invalid Word map payload") from None
+    return generate_word(kind, pin, user, images[n:])
+
+
+def compact_archive(content, heatmap):
+    # Store shared PNGs verbatim so clients can restore them without re-encoding.
+    shared = {"logo": (HERE / "static/tce-logo.png").read_bytes(), "heat": heatmap}
+    out = BytesIO()
+    spans = []
+    with ZipFile(BytesIO(content)) as src, ZipFile(out, "w") as dest:
+        for item in src.infolist():
+            data = src.read(item)
+            key = next((k for k, raw in shared.items() if raw and data == raw), None)
+            if key:
+                item.compress_type = ZIP_STORED
+            dest.writestr(item, data)
+            if key:
+                spans.append((out.tell() - len(data), key))
+    full = out.getvalue()
+    pieces, cursor = [], 0
+    for start, key in spans:
+        pieces.append(full[cursor:start])
+        cursor = start + len(shared[key])
+    pieces.append(full[cursor:])
+    return full, b"".join(pieces), spans
+
+
+def generate_word(kind, pin, user, heatmap=None):
+    start = perf_counter()
     try:
         content, report = build(pin, kind == "proposal", kind == "investment", with_report=True)
     except ValueError as exc:
         raise HTTPException(422, "ข้อมูลแผนที่ไม่เพียงพอสำหรับทำเลนี้") from exc
+    headers = {"Cache-Control": "no-store"}
+    wire = content
+    if heatmap is not None:
+        content, wire, spans = compact_archive(content, heatmap)
+        headers["X-Word-Spans"] = json.dumps(spans)
+        headers["X-Word-SHA256"] = sha256(content).hexdigest()
+    built = perf_counter()
     analyst_data.record(user, report.pin, {"area":"word", "proposal":"proposal", "investment":"invest"}[kind], content, report)
+    headers["Server-Timing"] = f"build;dur={(built-start)*1000:.1f}, archive;dur={(perf_counter()-built)*1000:.1f}"
+    if heatmap is not None:
+        return Response(wire, media_type="application/octet-stream", headers=headers)
     return Response(content, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                    headers={"Cache-Control": "no-store", "Content-Disposition":
+                    headers={**headers, "Content-Disposition":
                              f'attachment; filename="TH-EVI-{kind}-{pin.lat:.5f}-{pin.lon:.5f}.docx"'})
