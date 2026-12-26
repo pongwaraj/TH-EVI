@@ -130,6 +130,7 @@ function arrangeReport(){
     button.onclick=()=>downloadAreaPdf(button);
     words.append(button);
   }
+  for(const pdf of [area,owner,pair])pdf.dataset.requiresGrid='';
   const pilot=el('province').value==='Chiang Mai';
   const more=document.createElement('details');
   more.className='otherReports';
@@ -139,8 +140,7 @@ function arrangeReport(){
     full.textContent='วิเคราะห์พื้นที่ฉบับเต็ม · PDF';
     more.append(full);
     area.dataset.brief='true';
-    area.textContent='5 · ตรวจและดาวน์โหลดรายงาน 4 หน้า';
-  }else area.textContent='5 · ดาวน์โหลด Area Analysis PDF';
+  }
   more.append(investment,note,owner,pair,words);
   const review=document.createElement('div');
   review.className='siteReview';
@@ -148,7 +148,12 @@ function arrangeReport(){
   const save=document.createElement('details');
   save.innerHTML='<summary>บันทึกและติดตามโครงการ</summary>';
   save.append(project);
-  panel.replaceChildren(title,business,review,area,status,settings,save,more);
+  const areaWord=words.querySelector('[data-word=area]');
+  areaWord.textContent='5 · ดาวน์โหลดผลวิเคราะห์พื้นที่ (Word)';
+  area.textContent=pilot?'ดูตัวอย่างและดาวน์โหลด PDF 4 หน้า':'ดาวน์โหลด Area Analysis PDF';
+  const wordCoverage=document.createElement('small');
+  wordCoverage.dataset.wordCoverage='';
+  panel.replaceChildren(title,business,review,settings,wordCoverage,areaWord,area,status,save,more);
   review.append(document.createElement('div'));
   review.lastChild.className='briefBasis';review.lastChild.id='station';review.lastChild.setAttribute('aria-live','polite');
   settings.querySelector('summary').textContent='ปรับสมมติฐาน • ดีมานด์ ต้นทุน และเงื่อนไข';

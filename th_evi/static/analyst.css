@@ -189,6 +189,7 @@ body:not(.expanded) #retry{position:absolute;top:40px;right:10px}
 #reports .projectFields{margin-bottom:32px}
 #grip{min-height:48px}
 }
+#reports [data-area-report] button[data-word="area"]:not([data-pair]){width:100%;background:#11177b!important;color:white!important;border:none!important;font:600 16px/1.4 Tahoma,Arial,sans-serif;padding:10px 5px;min-height:48px;border-radius:7px;cursor:pointer}
 #reports .word-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:6px;margin-bottom:6px}
 #reports .word-actions button{font:inherit;font-size:14px;font-weight:600;padding:9px 4px;border-radius:7px;cursor:pointer}
 

@@ -49,8 +49,11 @@ function draw(){
 }
 function setPanelCoverage(panel, locationOnly){
   panel.dataset.locationOnly = String(locationOnly);
-  if(locationOnly)panel.querySelector('.otherReports').open=true;
-  panel.querySelectorAll('[data-pair],[data-owner-pdf],button[onclick]').forEach(b=>b.hidden=locationOnly);
+  // Word is available for every province, including pins outside the grid.
+  panel.querySelectorAll('button[data-requires-grid]').forEach(b=>b.hidden=locationOnly);
+  panel.querySelector('[data-word-coverage]').textContent=locationOnly
+    ? 'Word มีแผนที่ทำเล • จุดนี้ไม่มี Heat Map'
+    : 'Word มีแผนที่ทำเลและ Heat Map ตามชั้นข้อมูลที่เลือก';
 }
 function choose(lat,lon){
   const data = latestHeatmapData;
@@ -86,7 +89,7 @@ function choose(lat,lon){
   const panel = el('reports').firstElementChild;
   setPanelCoverage(panel, !point);
   if(!point) {
-    el('hint').textContent='ออก Word ได้ทั้งสองฉบับโดยใช้แผนที่ทำเล ไม่มีคะแนนหรือสี Heat Map';
+    el('hint').textContent='ดาวน์โหลด Word ได้โดยใช้แผนที่ทำเล ไม่มีคะแนนหรือสี Heat Map';
     return;
   }
   el('hint').textContent = 'หากยังไม่มีข้อมูลการใช้งานจริง ให้ใช้รายงานเพื่อคัดกรองเบื้องต้น';

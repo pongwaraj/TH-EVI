@@ -60,8 +60,11 @@ def line(doc, value, size=16, color=NAVY, bold=False, before=3, p=None):
     return p
 
 
+TCE_BLUE = "11177B"
+
+
 def heading(doc, label):
-    p = line(doc, label, 19, TEAL, True, 7)
+    p = line(doc, label, 19, TCE_BLUE if doc.core_properties.subject == "Area Analysis" else TEAL, True, 7)
     p.paragraph_format.keep_with_next = True
 
 
@@ -76,7 +79,15 @@ def frame(report, owner, investor=False):
     p.paragraph_format.tab_stops.add_tab_stop(Cm(17.1), WD_TAB_ALIGNMENT.RIGHT)
     p.add_run().add_picture(str(HERE / "static/tce-logo.png"), width=Cm(2.25))
     label = "INVESTMENT PROPOSAL" if investor else "SITE PROPOSAL" if owner else "AREA ANALYSIS"
-    text(p, f"\t{label}     /     {report.region}", 13, GREY, True)
+    if not owner and not investor:
+        doc.core_properties.subject = "Area Analysis"
+        text(p, "   TCE PROJECT", 17, TCE_BLUE, True)
+        text(p, "\tวิเคราะห์พื้นที่สถานีชาร์จ     /     AREA ANALYSIS", 14, TCE_BLUE, True)
+        border = element("pBdr")
+        border.append(element("bottom", val="single", sz=10, space=3, color="F45213"))
+        p._p.get_or_add_pPr().insert_element_before(border, "w:tabs")
+    else:
+        text(p, f"\t{label}     /     {report.region}", 13, GREY, True)
     p = s.footer.paragraphs[0]
     p.style = doc.styles["Normal"]
     p.paragraph_format.tab_stops.add_tab_stop(Cm(17.1), WD_TAB_ALIGNMENT.RIGHT)
@@ -95,12 +106,19 @@ def table(doc, rows, widths, *, highlight=True, finance=False):
     t.autofit = False
     for col, width in zip(t.columns, widths):
         col.width = Cm(width)
+    area = doc.core_properties.subject == "Area Analysis"
     for i, row in enumerate(rows):
+        props = t.rows[i]._tr.get_or_add_trPr()
+        props.append(element("cantSplit"))
+        if not i:
+            props.append(element("tblHeader"))
         for j, value in enumerate(row):
             cell = t.cell(i, j)
             cell.width = Cm(widths[j])
             emphasis = (highlight and i == 2) or (finance and i == len(rows)-1)
             fill = NAVY if not i else "D6EEEB" if emphasis else "ECF4FA" if i % 2 else "F6FAFC"
+            if area:
+                fill = TCE_BLUE if not i else "FFE9D9" if emphasis else "EFF3FB" if i % 2 else "FAFBFD"
             cell._tc.get_or_add_tcPr().append(element("shd", fill=fill))
             p = line(doc, value, 13 if finance else 15, "FFFFFF" if not i else NAVY, i == 0 or emphasis, 2, cell.paragraphs[0])
             p.alignment = WD_ALIGN_PARAGRAPH.RIGHT if i and j and (highlight or finance or j > 1) else WD_ALIGN_PARAGRAPH.LEFT if i and j == 1 else WD_ALIGN_PARAGRAPH.CENTER
@@ -179,7 +197,7 @@ def maps(doc, r, numbered=False):
     t.autofit = False
     for j, (stream, label) in enumerate([
         (base, caption),
-        (pin.heatmap.image_stream(), f"TH-EVI • {layer} • กริด {pin.heatmap.resolution_km:g} กม."),
+        (pin.heatmap.image_stream(), f"Heat Map  |  {layer}  •  กริด {pin.heatmap.resolution_km:g} กม."),
     ]):
         t.columns[j].width = Cm(8.6)
         cell = t.cell(0, j)
@@ -191,7 +209,8 @@ def maps(doc, r, numbered=False):
 
 def brief(doc, r):
     plan, pin = r.proposal, r.pin
-    line(doc, plan.description, 17, NAVY, True)
+    if plan.demand is not None:
+        line(doc, ("ขนาดที่แนะนำ   " if plan.ready else "") + plan.description, 17, TCE_BLUE, True)
     maps(doc, r, numbered=True)
     heading(doc, "ประมาณการใช้บริการสถานี")
     if plan.demand is not None:
@@ -199,13 +218,17 @@ def brief(doc, r):
         for label, (_, target, _), (_, row) in zip(CASES, plan.cases, plan.rows):
             rows.append((label, f"{target:,.2f}", f"{row['sessions']:,.2f}", f"{row['energy']/365:,.1f}", f"{(row['sessions']*365/12).quantize(1, rounding=ROUND_HALF_UP):,}"))
         table(doc, rows, (2.4, 3.4, 3.4, 3.4, 4.6))
-        line(doc, plan.basis, 14, GREY)
+        if plan.basis.startswith("TH-EVI"):
+            line(doc, plan.basis.splitlines()[0] + "   •   รายเดือนเฉลี่ยจาก 365 วัน ÷ 12", 14, GREY)
+            line(doc, "ความเชื่อมั่น" + plan.confidence, 14, GREY)
+        else:
+            line(doc, plan.basis, 14, GREY)
     else:
         line(doc, "ยังไม่มีจำนวนครั้งชาร์จฐานสำหรับจุดนี้ ควรสำรวจปริมาณรถและเวลาจอดก่อนประเมินยอดชาร์จ")
     label, audience, action = PROFILES[pin.business]
     heading(doc, "ข้อเสนอสำหรับผู้บริหาร")
-    line(doc, f"{label} • กลุ่มเป้าหมายคือ{audience}")
-    line(doc, plan.conclusion + " • " + plan.reason, 15)
+    line(doc, f"กลุ่มผู้ใช้หลักคือ{audience}" if pin.business == "general" else f"{label}  —  กลุ่มผู้ใช้หลักคือ{audience}")
+    line(doc, plan.conclusion + " เพราะ" + plan.reason if plan.ready else plan.conclusion + "  " + plan.reason, 15)
     if any(row["limited"] for _, row in plan.rows):
         line(doc, "บางกรณีมีความต้องการเกินกำลังบริการ ควรประเมินการเพิ่มช่องจอดก่อนใช้ยอดเป้าหมาย", 14, TEAL)
 
@@ -223,8 +246,9 @@ def brief(doc, r):
     heading(doc, "โอกาสของทำเลและพฤติกรรมการจอด")
     if plan.demand is not None:
         daily = plan.rows[1][1]["sessions"]
-        line(doc, f"กรณีฐานต้องให้บริการเฉลี่ย {daily / plan.bays:,.1f} ครั้งต่อช่องต่อวัน "
-                  f"เพื่อรองรับ {daily:,.2f} ครั้งต่อวันใน {plan.bays} ช่องจอด")
+        line(doc, f"กรณีฐานคาดว่าจะให้บริการ {daily:,.2f} ครั้งต่อวัน "
+                  f"เฉลี่ย {daily / plan.bays:,.1f} ครั้งต่อช่องจอด" if plan.bays > 1
+                  else f"กรณีฐานคาดว่าจะให้บริการ {daily:,.2f} ครั้งต่อวันด้วยช่องชาร์จหนึ่งช่อง")
     line(doc, action)
     if pin.demand_note:
         line(doc, "สมมติฐานผู้วิเคราะห์ • " + pin.demand_note, 15)
