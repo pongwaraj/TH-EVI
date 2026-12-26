@@ -27,8 +27,19 @@ assert(['127.0.0.1','localhost'].includes(new URL(base).hostname) && user && pas
     await p.locator('#map').click({position:pos});
     const field=p.locator('#reports input[maxlength="64"]');
     await field.fill(title);
+
+    await p.click('[data-brief]');
+    await p.waitForSelector('#briefView[open]');
+    for(let i=1;i<=4;i++){
+      assert.match(await p.innerText('#pageNumber'),new RegExp('^'+i+' / 4'));
+      await p.locator('#pageImage').evaluate(img=>img.decode());
+      if(i<4)await p.click('#nextPage');
+    }
+    const [brief] = await Promise.all([p.waitForEvent('download'),p.click('#saveBrief')]);
+    await p.click('#briefClose');
+    await brief.saveAs('tmp/analyst-brief.pdf');
     const terms=p.locator('#reports details').filter({has:p.locator('[name=payment]')});
-    await p.click('#reports [data-area-report] > details > summary');
+    await p.click('#reports [data-area-report] > details:first-of-type > summary');
     const assumptions=p.locator('#reports [name=visits]');
     await p.locator('#reports details details').filter({has:p.locator('[name=visits]')}).locator('summary').click();
     await assumptions.fill('27');
@@ -44,6 +55,7 @@ assert(['127.0.0.1','localhost'].includes(new URL(base).hostname) && user && pas
     await p.selectOption('#reports [name=payment]','rent');
     await p.fill('#reports [name=rent]','3500');
     await p.fill('#reports [name=rate]','0.80');
+    await p.click('.otherReports > summary');
     await p.click('[data-investment] summary');
     await p.fill('[name=invest_capex]','4600000');
     await p.fill('[name=invest_growth]','15');
@@ -53,6 +65,7 @@ assert(['127.0.0.1','localhost'].includes(new URL(base).hostname) && user && pas
     await p.fill('[name=invest_units]','2');
     await p.fill('[name=invest_ports]','2');
     await p.locator('[data-invest-preview]').filter({hasText:'DC 180 kW'}).waitFor();
+    await p.click('details:has(> .projectFields) > summary');
     await p.selectOption('.stage','analysis');
     await p.click('.saveProject');
     await p.waitForSelector('[data-pid][data-revision="1"]');
@@ -76,10 +89,12 @@ assert(['127.0.0.1','localhost'].includes(new URL(base).hostname) && user && pas
     assert.equal(await p.inputValue('#reports [name=payment]'),'rent');
     assert.equal(Number(await p.inputValue('#reports [name=rent]')),3500);
     assert.equal(Number(await p.inputValue('#reports [name=rate]')),0.8);
+    await p.click('details:has(> .projectFields) > summary');
+    await p.click('.otherReports > summary');
     await p.selectOption('.stage','proposal');
     await p.click('.saveProject');
     await p.waitForSelector('[data-revision="2"]');
-    for(const [selector,ext] of [['button[onclick]:not([data-pair]):not([data-owner-pdf])','pdf'],['[data-owner-pdf]','owner.pdf'],['[data-pair]','zip']]){
+    for(const [selector,ext] of [['button[onclick]:not([data-pair]):not([data-owner-pdf]):not([data-brief])','pdf'],['[data-owner-pdf]','owner.pdf'],['[data-pair]','zip']]){
       const [download]=await Promise.all([p.waitForEvent('download'),p.click('#reports '+selector)]);
       await download.saveAs('tmp/analyst-flow.'+ext);
       console.log(download.suggestedFilename());

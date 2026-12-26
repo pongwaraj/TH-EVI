@@ -6,18 +6,18 @@
 <link rel="icon" href="/static/tce-logo.png">
 <title>TH-EVI Analyst | วิเคราะห์ทำเล</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="/static/analyst.css?v=97">
+<link rel="stylesheet" href="/static/analyst.css?v=104">
 <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script defer src="/static/heat-cells.js"></script>
 <script defer src="/static/proposal-heatmap.js"></script>
-<script defer src="/static/area-report.js?v=47"></script>
+<script defer src="/static/area-report.js?v=104"></script>
 <script defer src="/static/staff.js"></script>
-<script defer src="/static/analyst.js?v=100"></script>
+<script defer src="/static/analyst.js?v=104"></script>
 <script defer src="/static/projects.js?v=95"></script>
 <script defer src="/static/area-search.js?v=93"></script>
 <script defer src="/static/place-search.js?v=93"></script>
 <script defer src="/static/google-places.js?v=96"></script>
-<script defer src="/static/workspace.js?v=99"></script>
+<script defer src="/static/workspace.js?v=104"></script>
 </head>
 <body>
 <header><img src="/static/tce-logo.png" alt="TCE"><h1>TH-EVI <span>Analyst</span></h1><time></time><button id="projects" hidden>โครงการ</button><button id="recent" hidden>ประวัติ</button><button id="manage" hidden>จัดการทีม</button><button id="logout">ออกจากระบบ</button></header>
@@ -57,13 +57,22 @@
 <p>การบันทึกสิทธิ์จะให้พนักงานเข้าสู่ระบบใหม่</p>
 <div id="feedback" role="status"></div><div id="members"></div>
 </dialog>
+<dialog id="briefView" aria-labelledby="briefTitle">
+<div class="briefBar"><div><small>AREA ANALYSIS　 /　 ตรวจเอกสาร</small><h2 id="briefTitle"></h2></div>
+<button id="briefClose">กลับไปแก้ไข</button></div>
+<div id="paper" tabindex="0"><img id="pageImage" alt=""></div>
+<div class="briefBar"><button id="prevPage" aria-label="หน้าก่อนหน้า">‹</button>
+<b id="pageNumber" aria-live="polite"></b><button id="nextPage" aria-label="หน้าถัดไป">›</button>
+<button id="zoomPage" aria-label="ขยายเอกสาร" aria-pressed="false">ขยาย</button>
+<a id="saveBrief">ดาวน์โหลด PDF</a></div>
+</dialog>
 <main>
 <section class="tools" aria-label="เลือกทำเล">
-<label>จังหวัด<select aria-label="จังหวัด" id="province" disabled><option>กำลังโหลด…</option></select></label>
+<label>1 · จังหวัด<select aria-label="จังหวัด" id="province" disabled><option>กำลังโหลด…</option></select></label>
 <form id="search"><label>ค้นหาทำเล<input aria-label="ชื่อสถานที่ อำเภอ หรือละติจูด ลองจิจูด" id="coords" disabled type="search" enterkeyhint="search" aria-controls="matches" maxlength="2048" placeholder="สถานที่ ตำบล รหัสไปรษณีย์ หรือพิกัด" autocomplete="off" required></label><button disabled>ค้นหา</button><div id="matches" aria-label="ผลการค้นหา" hidden></div></form>
 </section>
 <section class="canvas" aria-label="แผนที่">
-<div class="layers"><select id="metric" aria-label="ชั้นข้อมูล"><option value="demand">ความต้องการในพื้นที่</option><option value="net">โอกาสหลังหักการแข่งขัน</option></select>
+<div class="layers"><select id="metric" aria-label="ชั้นข้อมูล"><option value="demand">2 · ความต้องการในพื้นที่</option><option value="net">โอกาสหลังหักการแข่งขัน</option></select>
 <select id="grid" aria-label="ขนาดกริด"><option value="1">1 กม.</option><option value="0.5">500 ม.</option><option value="0.25">250 ม.</option></select>
 <button id="focus" aria-label="กลับไปยังหมุดหรือดูทั้งจังหวัด">⌖</button><button id="extent">ทั้งจังหวัด</button></div>
 <div class="mapFrame"><div id="map"></div><button id="gps" aria-label="ไปยังตำแหน่งของฉัน" title="ไปยังตำแหน่งของฉัน">◎ ตำแหน่งฉัน</button><div id="loading" role="status">กำลังเตรียมแผนที่…</div></div>
@@ -73,12 +82,12 @@
 <button id="grip" aria-expanded="false">ดูรายละเอียด</button>
 <div id="message" role="status"></div>
 <button id="retry" hidden>ลองอีกครั้ง</button>
-<div class="row"><h2>สำรวจทำเล</h2><button id="clear" hidden>ล้างหมุด</button></div>
+<div class="row"><h2>3 · ปักหมุดและตั้งชื่อ</h2><button id="clear" hidden>ล้างหมุด</button></div>
 <div id="location">แตะแผนที่บริเวณที่มีสี หรือกรอกพิกัดด้านบน</div>
-<div id="welcome"><b>เริ่มจากจุดที่มีสีเข้ม</b><p>สีม่วงแสดงคะแนนสูงเมื่อเทียบกับจุดอื่นในจังหวัด เลือก “โอกาสหลังหักการแข่งขัน” เพื่อดูผลของสถานีใกล้เคียง</p><p>พื้นที่ไม่มีสีอาจมีคะแนนต่ำหรือข้อมูลไม่เพียงพอ</p></div>
-<div id="summary" hidden><div id="scores"></div><div id="station" aria-live="polite"></div></div>
+<div id="welcome"><b>1 ค้นหาทำเล → 2 ดู Heat Map → 3 ปักหมุด</b><p>สีม่วงแสดงคะแนนสูงเมื่อเทียบกับจุดอื่นในจังหวัด เลือก “โอกาสหลังหักการแข่งขัน” เพื่อดูผลของสถานีใกล้เคียง</p><p>พื้นที่ไม่มีสีอาจมีคะแนนต่ำหรือข้อมูลไม่เพียงพอ</p></div>
+<div id="summary" hidden><div id="scores"></div></div>
 <div id="reports"></div>
-<div id="hint">เลือกทำเลเพื่อสร้างรายงาน</div>
+<div id="hint">4 ตรวจข้อมูลพื้นที่ → 5 ดาวน์โหลดรายงาน</div>
 </aside>
 </main>
 </body></html>

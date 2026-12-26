@@ -339,8 +339,9 @@ def _suppress_isolated_heat_points(
     lat_step: float,
     lon_step: float,
     mode: str,
+    local_window: bool = False,
 ) -> list[dict[str, Any]]:
-    if mode == "district" or len(points) <= 2:
+    if mode == "district" or (not local_window and len(points) <= 2):
         return points
 
     lat_limit = lat_step * ISOLATED_CELL_NEIGHBOR_FACTOR
@@ -683,7 +684,7 @@ def generate_province_heatmap(
     resolution_km: float = 1.0,
     mode: Literal["urban", "community", "district"] = "urban",
     method: str = "legacy",
-    *, dc_support_only: bool = False,
+    *, dc_support_only: bool = False, traffic_pin: tuple[float, float] | None = None,
 ) -> dict[str, Any]:
     """Generate a province heat map for urban hotspots or community coverage."""
     if scenario not in VALID_HEATMAP_SCENARIOS:
@@ -743,12 +744,20 @@ def generate_province_heatmap(
                 radius = limit or HEATMAP_MAX_ZONE_DISTANCE_FACTOR * float(row.get("radius_km") or 0)
                 margin = radius + resolution_km + 0.25
                 windows.append((y, x, margin / 110, margin / 100))
+    # Only the selected legacy cell and its isolation-test halo affect traffic.
+    # Walk the original grid axes to retain exact boundary rounding.
     grid_lat = bounds["lat_min"]
     while grid_lat <= bounds["lat_max"] + 1e-9:
+        if traffic_pin and abs(grid_lat-traffic_pin[0]) > 2.1*lat_step:
+            grid_lat += lat_step
+            continue
         if sparse_grid:
             spans = [(x-dx, x+dx) for y, x, dy, dx in windows if abs(grid_lat-y) <= dy]
         grid_lon = bounds["lon_min"]
         while grid_lon <= bounds["lon_max"] + 1e-9:
+            if traffic_pin and abs(grid_lon-traffic_pin[1]) > 2.1*lon_step:
+                grid_lon += lon_step
+                continue
             lat, lon = grid_lat, grid_lon
             land_polygons = None
             if sparse_grid and not any(w <= lon <= e for w, e in spans):
@@ -961,7 +970,10 @@ def generate_province_heatmap(
         lat_step=lat_step,
         lon_step=lon_step,
         mode=mode,
+        local_window=traffic_pin is not None,
     )
+    if traffic_pin:
+        return dict(points=points, lat_step_deg=round(lat_step, 6), lon_step_deg=round(lon_step, 6))
     layer_max_scores = {
         layer: max((p[field] for p in points), default=1.0)
         for layer, field in HEATMAP_LAYER_SCORE_FIELDS.items()

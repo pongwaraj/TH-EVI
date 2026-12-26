@@ -102,6 +102,17 @@ def road_context(lat, lon):
     return result
 
 
+def passenger_section(province, lat, lon):
+    """Use two-way passenger counts on a local section only, never full-road totals."""
+    if province.lower() not in {"chiang mai", "เชียงใหม่"}:
+        return None
+    road = road_context(lat, lon)
+    if (road["status"] == "section_match" and road["road_distance_m"] <= PIN_RADIUS_M
+            and 0 < (road["counter"].get("passenger_aadt") or 0) <= road["counter"]["aadt"]):
+        return road
+    return None
+
+
 def highway_aadt(lat, lon):
     evidence = road_context(lat, lon)
     if evidence["status"] == "section_match" and evidence["road_distance_m"] <= PIN_RADIUS_M:

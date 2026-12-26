@@ -93,3 +93,20 @@ def test_access_report_requires_local_gate_and_consistent_turn():
     access["reverse"] = {}
     access["gate"] = dict(lat=19,lon=99)
     assert c.post(url,json=data).status_code == 422
+
+
+def test_passenger_proxy_only_for_local_unambiguous_counter(monkeypatch):
+    from th_evi.demand_calibration import VENUES
+    for key, (_, _, lat, lon) in VENUES.items():
+        road = traffic.passenger_section("Chiang Mai", lat, lon)
+        if key == "tce_ev_meta_mall":
+            assert road["route"] == "118"
+            assert road["counter"]["passenger_aadt"] == 44268
+            assert traffic.passenger_section("Phayao", lat, lon) is None
+        else:
+            assert road is None
+    for context in (dict(status="ambiguous"), dict(status="no_local_counter"),
+                    dict(status="section_match", road_distance_m=76),
+                    dict(status="section_match", road_distance_m=10, counter={"aadt":10})):
+        monkeypatch.setattr(traffic, "road_context", lambda *_: context)
+        assert traffic.passenger_section("Chiang Mai", 18.8, 99) is None

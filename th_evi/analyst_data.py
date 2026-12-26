@@ -1,5 +1,9 @@
 """Analyst map payloads and generation history."""
 import time
+import json
+from sqlalchemy import JSON, ForeignKey, UniqueConstraint
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from fastapi import Response
 import logging
 from sqlalchemy import LargeBinary, delete
 from sqlalchemy.exc import SQLAlchemyError
@@ -27,16 +31,90 @@ history = Table("analyst_report_history", auth.schema,
     Index("ix_analyst_person_id", "username", "id"))
 
 
-def record(user, pin, kind):
+# Additive tables: older history rows remain readable without a fabricated file.
+series = Table("analyst_report_series", auth.schema,
+    Column("key", String(1024), primary_key=True),
+    Column("latest", Integer, nullable=False))
+
+archive = Table("analyst_report_archive", auth.schema,
+    Column("report_id", ForeignKey(history.c.id), primary_key=True),
+    Column("series", String(1024), nullable=False),
+    Column("version", Integer, nullable=False),
+    Column("snapshot", JSON, nullable=False),
+    Column("content", LargeBinary, nullable=False),
+    UniqueConstraint("series", "version"))
+
+
+def report_snapshot(report, kind):
+    pin = report.pin
+    data = pin.model_dump(mode="json", exclude={"competition_map", "heatmap"})
+    data["layer"] = pin.heatmap.layer if pin.heatmap else None
+    data["resolution_km"] = float(pin.heatmap.resolution_km) if pin.heatmap else None
+    plan = report.proposal
+    if kind == "brief":
+        values, basis, confidence = report.brief_values
+        data["confidence"] = confidence
+    else:
+        values = [v for _, v, _ in plan.cases] if plan.demand is not None else []
+        basis = plan.basis
+        data["station"] = plan.description
+    data.update(targets=[str(x) for x in values], basis=basis)
+    if kind == "invest":
+        from .analyst_investment import summary
+        data["investment"] = summary(pin, plan)
+    return data
+
+
+def record(user, pin, kind, content=None, report=None):
+    data = report_snapshot(report, kind) if content is not None else None
     with auth.engine().begin() as db:
-        db.execute(history.insert().values(username=user.username, created=int(time.time()),
+        pid = getattr(pin, "archive_project", None)
+        if pid:
+            from .analyst_projects import find
+            project = find(db, user, pid)
+            if data is not None:
+                data["project_revision"] = project.revision
+        ident = db.execute(history.insert().values(username=user.username, created=int(time.time()),
             kind=kind, province=pin.province, site=pin.site.strip(), lat=pin.lat, lon=pin.lon,
-            year=pin.year, grid=float(pin.heatmap.resolution_km) if pin.heatmap else 0.5))
+            year=pin.year, grid=float(pin.heatmap.resolution_km) if pin.heatmap else 0.5)).inserted_primary_key[0]
+        if data is None:
+            return
+        group = [kind, pid] if pid else [kind, user.username, pin.province, pin.site.strip().casefold(),
+                                        round(pin.lat, 6), round(pin.lon, 6)]
+        key = json.dumps(group, ensure_ascii=False, separators=(",", ":"))
+        insert = sqlite_insert if db.dialect.name == "sqlite" else pg_insert
+        version = db.scalar(insert(series).values(key=key, latest=1).on_conflict_do_update(
+            index_elements=[series.c.key], set_={"latest":series.c.latest+1}).returning(series.c.latest))
+        db.execute(archive.insert().values(report_id=ident, series=key, version=version,
+                                          snapshot=data, content=content))
+        return version
+
+
+@auth.router.get("/history/{rid}/file")
+def original(rid: int, preview: bool = False, user=Depends(auth.reports)):
+    query = select(history.c.kind, archive.c.version, archive.c.content).join_from(
+        history, archive).where(history.c.id == rid)
+    if user.role != "admin":
+        query = query.where(history.c.username == user.username)
+    with auth.engine().connect() as db:
+        row = db.execute(query).first()
+    if not row:
+        raise HTTPException(404, "ไม่พบไฟล์ต้นฉบับ")
+    kind, version, content = row
+    if preview and kind == "brief":
+        from .area_pdf import preview_bundle
+        return preview_bundle(content)
+    ext = "pdf" if kind in ("area","brief","owner") else "zip" if kind == "pair" else "docx"
+    mime = {"pdf":"application/pdf", "zip":"application/zip",
+            "docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}[ext]
+    disposition = "inline" if preview and ext == "pdf" else "attachment"
+    return Response(content, media_type=mime, headers={"Cache-Control":"private, no-store",
+        "Content-Disposition":f'{disposition}; filename="TH-EVI-{kind}-{rid}-v{version}.{ext}"'})
 
 
 @auth.router.get("/history")
 def recent(before: int = Query(0, ge=0), user=Depends(auth.reports)):
-    query = select(history)
+    query = select(history, archive.c.version, archive.c.snapshot).outerjoin(archive)
     if user.role != "admin":
         query = query.where(history.c.username == user.username)
     if before:

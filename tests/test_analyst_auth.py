@@ -134,13 +134,13 @@ def test_analyst_preview(client, monkeypatch):
         return SimpleNamespace(proposal=SimpleNamespace(description="DC 120", basis="sample",
                                demand=pin.visits, cases=[("Low", pin.visits_low, []),
                                ("Base", pin.visits, []), ("Best", pin.visits_best, [])]),
-                               rivals=[(2.9, {}), (3.1, {})])
+                               pois=[], nearby_dc=[], rivals=[(2.9, {}), (3.1, {})])
     monkeypatch.setattr(area_pdf, "Report", example)
     url=BASE+"projects/preview"
     body=dict(province="Chiang Mai",lat=18.822,lon=99.042)
     assert client.post(url,json=body).status_code==401
     login(client,"manager")
-    assert client.post(url,json=body).json()==dict(station="DC 120",basis="sample",rivals=1,targets=[])
+    assert client.post(url,json=body).json()==dict(station="DC 120",basis="sample",rivals=1,targets=[],nearby=[],stations=[])
     custom = dict(body, visits_low=11, visits=27, visits_best=35, business="restaurant")
     assert client.post(url,json=custom).json()["targets"] == [11,27,35]
     assert client.post(url,json=dict(custom,visits_low=30)).status_code == 422
@@ -216,3 +216,31 @@ def test_cli_creates_every_analyst_table_on_fresh_database(tmp_path):
             assert conn.execute(auth.users.select()).first() is None
     finally:
         engine.dispose()
+
+
+def test_original_archive_permissions_and_versions(client):
+    from types import SimpleNamespace
+    from th_evi.analyst_data import record
+    from th_evi.area_pdf import Pin
+    from th_evi.area_returns import compare
+    login(client,"manager")
+    for role in ("viewer","analyst"):
+        assert client.post(BASE+"staff",json={"username":role,"password":PASSWORD,"role":role}).is_success
+    for kind, visits in [("owner", 11), ("owner", 20), ("pair", 20), ("word", 30)]:
+        pin = Pin(site="Test", province="Chiang Mai", lat=18.78, lon=99, visits=visits)
+        record(SimpleNamespace(username="analyst"),pin,kind,str(visits).encode(),
+               SimpleNamespace(pin=pin,proposal=compare(pin)))
+    items=client.get(BASE+"history").json()["items"]
+    assert [item["version"] for item in items] == [1,1,2,1]
+    assert "content" not in items[-1] and items[-1]["snapshot"]["visits"]=="11"
+    url=BASE+"history/"+str(items[-1]["id"])+"/file"
+    assert client.get(url).content==b"11"
+    assert client.get(BASE+"history/999/file").status_code==404
+    login(client,"analyst")
+    assert client.get(url).content==b"11"
+    assert len(client.get(BASE+"history").json()["items"])==4
+    record(SimpleNamespace(username="manager"),pin,"owner",b"private",
+           SimpleNamespace(pin=pin,proposal=compare(pin)))
+    assert client.get(BASE+"history/"+str(items[0]["id"]+1)+"/file").status_code==404
+    login(client,"viewer")
+    assert client.get(url).status_code==403

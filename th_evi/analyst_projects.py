@@ -81,7 +81,7 @@ def edit(pid: int, body: Project, user=Depends(auth.reports)):
 def save(pid, body, user):
     if body.province not in dict(THAILAND_PROVINCE_PAIRS).values():
         raise HTTPException(422, "จังหวัดไม่ถูกต้อง")
-    details = body.model_dump(mode="json", exclude={"revision","heatmap","competition_map"})
+    details = body.model_dump(mode="json", exclude={"revision","heatmap","competition_map","archive_project"})
     details["rate"] = details.pop("share")
     now = int(time.time())
     with auth.engine().begin() as db:
@@ -112,10 +112,16 @@ def preview(pin: Pin, user=Depends(auth.reports)):
     report = Report(pin)
     plan = report.proposal
     extra = {}
+    if pin.brief_pdf and report.cm:
+        from .analyst_forecast import screen
+        values, basis, confidence = screen(report)
+        extra["brief"] = dict(targets=[float(x) for x in values], basis=basis, confidence=confidence)
     if pin.invest_capex:
         from .analyst_investment import summary
         extra["investment"] = summary(pin, plan)
-    return {"station": plan.description, "basis": plan.basis.splitlines()[0],
+    return {"nearby": [f"{r['name']} · {km:.2f} กม." for km,r in report.pois[:3]],
+            "stations": [f"{name} · {km:.2f} กม." for km,_,name,*_ in report.nearby_dc[:3]],
+            "station": plan.description, "basis": plan.basis.splitlines()[0],
             **extra,
             "targets": [float(target) for _, target, _ in plan.cases] if plan.demand is not None else [],
             "rivals": sum(distance <= 3 for distance, _ in report.rivals)}

@@ -307,6 +307,10 @@ def market_preview(result, values, options, *, reference=None, exclude_station=N
                                     visitor*day["factor"]*road_share*operating*factor, direct-airport])
                 if sources.sum():
                     served += sources*min(1.,capacity/sources.sum())*day["days"]/total_days
+            row["market"]["served_sources"] = dict(zip(
+                ("resident", "through", "visitor", "destination"), served.tolist()))
+            row["market"]["served_sources"]["airport"] = row["market"].get("airport_increment", 0.)
+            row["market"]["capacity_per_day"] = capacity
             from .venue_sessions import session_mix
             row["market"]["session_mix"] = session_mix(
                 options, lat, lon, served.tolist(), members/destination if destination else 0.)

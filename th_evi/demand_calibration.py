@@ -81,3 +81,45 @@ def curve(province, year, net, lat=None, lon=None, pois=()):
     return dict(version="cm-dc-venue-20261105", legacy=net, intercept=COEFFICIENTS[0],
                 slope=COEFFICIENTS[1], min_kw=30, max_kw=720, reference_kw=120,
                 group=infer_group(lat, lon, pois), labels=LABELS, offsets=offsets())
+
+
+def segmented_forecast(site, references):
+    """Experimental cold start. Keep road and visitor demand independent of local uplift.
+
+    Site inputs are pre-transfer market components. A venue-specific residual
+    is learned only from other venues of that class, never the target orders.
+    """
+    from .area_returns import CASES
+
+    def split(row):
+        sources = row["sources"]
+        # Housing and workplaces can also generate repeat destination traffic.
+        eligible = {"resident"}
+        if row["venue"] in {"residential", "office", "cooperative", "market"}:
+            eligible.add("destination")
+        local = sum(v for k, v in sources.items() if k in eligible)
+        return eligible, local, sum(v for k, v in sources.items() if k not in eligible)
+
+    training = []
+    peers = []
+    for ref in references:
+        _, local, fixed = split(ref)
+        # Negative residuals cannot identify a nonzero local multiplier.
+        residual = ref["train"]/14 - fixed
+        if local > 0 and residual > 0:
+            training.append((ref["kw"], local, residual, 1))
+            if ref["venue"] == site["venue"]:
+                peers.append(training[-1])
+    intercept, slope = fit(training)
+    shift = sum(log(v/base)-intercept-slope*log(kw/120)
+                for kw, base, v, _ in peers)/(1+len(peers))
+    eligible, _, _ = split(site)
+    multiplier = exp(intercept + slope*log(site["kw"]/120) + shift)
+    parts = {k: v*multiplier if k in eligible else v for k,v in site["sources"].items()}
+    total = sum(parts.values())
+    cap = site["capacity"]
+    scale = min(1., cap/total) if total else 1.
+    base = min(total, cap)
+    return dict(venue=site["venue"], same_venue_peers=len(peers), training_sites=len(training),
+                sources={k:v*scale for k,v in parts.items()}, prediction=round(base, 2),
+                scenarios={name: round(min(cap, base*float(factor)), 2) for name,factor in CASES})

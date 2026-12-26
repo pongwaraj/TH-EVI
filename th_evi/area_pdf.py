@@ -1,6 +1,7 @@
 """Pin-based A4 analysis, rendered locally without a browser or text generation."""
 
 import json
+from threading import Lock
 from datetime import date, timedelta
 from decimal import Decimal
 from functools import cached_property
@@ -35,6 +36,8 @@ META = "tce_ev_meta_mall"
 
 
 class Pin(BaseModel):
+    brief_pdf: bool = False
+    archive_project: int | None = Field(None, gt=0)
     lat: float = Field(ge=-90, le=90, allow_inf_nan=False)
     lon: float = Field(ge=-180, le=180, allow_inf_nan=False)
     province: str = Field(max_length=80)
@@ -174,7 +177,7 @@ class Report(FPDF):
 
     def footer(self):
         self.box(17, 278, 176, 0.35, (173, 199, 203))
-        color = WHITE if self.page_no() == 1 else GREY
+        color = WHITE if self.page_no() == 1 and not self.pin.brief_pdf else GREY
         self.label(17, 282, self.footer_text, 10, color)
         self.label(
             155, 282, f"TH-EVI     /     {self.page_no():02}", 10, color, True, 38, "R"
@@ -474,6 +477,23 @@ class Report(FPDF):
             reference = round(Decimal(sample["orders"]) / sample["days"], 2)
         return compare(self.pin, reference)
 
+    @cached_property
+    def nearby_dc(self):
+        rows = []
+        for km, station in self.rivals:
+            info = competitor_evidence(station)
+            name = station.get("name") or "สถานี DC"
+            network = info["network"]
+            if network != "unknown" and network.lower() not in name.lower():
+                name = f"{network} · {name}"
+            rows.append((km, station, name, info))
+        return rows
+
+    @cached_property
+    def brief_values(self):
+        from .analyst_forecast import screen
+        return screen(self)
+
     def market_context(self):
         kind, audience, action = PROFILES[self.pin.business]
         self.start("SITE PROFILE", "กลุ่มลูกค้าและสถานีรอบทำเล")
@@ -523,6 +543,11 @@ class Report(FPDF):
         )
         if cell["eligibility_status"] == "outside_support":
             raise ValueError("Outside map coverage")
+        if p.brief_pdf:
+            if not self.cm or not p.heatmap or not p.site.strip():
+                raise ValueError("Chiang Mai brief requires a named site and maps")
+            from .area_brief import render
+            return render(self)
         self.cells = [
             r
             for r in surface["points"]
@@ -584,8 +609,36 @@ class Report(FPDF):
         return bytes(self.output())
 
 
+
+_preview_lock = Lock()
+
+
+def preview_bundle(pdf):
+    """Rasterize the exact download bytes. PDFium is not thread safe."""
+    from base64 import b64encode
+    from io import BytesIO
+    import pypdfium2 as pdfium
+
+    pages = []
+    with _preview_lock, pdfium.PdfDocument(pdf) as doc:
+        if len(doc) != 4:
+            raise ValueError("Unexpected brief length")
+        for page in doc:
+            try:
+                bitmap = page.render(scale=1.8)
+                try:
+                    with BytesIO() as stream:
+                        bitmap.to_pil().convert("RGB").save(stream, "JPEG", quality=86)
+                        pages.append(b64encode(stream.getvalue()).decode("ascii"))
+                finally:
+                    bitmap.close()
+            finally:
+                page.close()
+    return {"pdf": b64encode(pdf).decode("ascii"), "pages": pages}
+
+
 @router.post("/api/area-analysis.pdf")
-def download(pin: Pin, user=Depends(analyst_auth.reports)):
+def download(pin: Pin, user=Depends(analyst_auth.reports), preview: bool = False):
     if not spatial._slug_for_province(pin.province):
         raise HTTPException(422, "ไม่พบจังหวัดที่เลือก")
     try:
@@ -593,7 +646,12 @@ def download(pin: Pin, user=Depends(analyst_auth.reports)):
         pdf = report.render()
     except ValueError as error:
         raise HTTPException(422, "ข้อมูลแผนที่ไม่เพียงพอสำหรับหมุดนี้") from error
-    analyst_data.record(user, pin, "area")
+    if preview and pin.brief_pdf:
+        from fastapi.responses import JSONResponse
+        bundle = preview_bundle(pdf)
+        bundle["version"] = analyst_data.record(user, pin, "brief", pdf, report)
+        return JSONResponse(bundle, headers={"Cache-Control": "no-store"})
+    analyst_data.record(user, pin, "brief" if pin.brief_pdf else "area", pdf, report)
     return Response(
         pdf,
         media_type="application/pdf",

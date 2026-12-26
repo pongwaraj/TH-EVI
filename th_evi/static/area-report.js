@@ -7,6 +7,7 @@ async function downloadAreaPdf(button) {
   const pair = button.hasAttribute('data-pair');
   const owner = button.hasAttribute('data-owner-pdf');
   const payload = JSON.parse(decodeURIComponent(panel.dataset.areaReport));
+  if(panel.dataset.pid)payload.archive_project=Number(panel.dataset.pid);
   payload.site = panel.querySelector('input').value.trim();
   for (const field of panel.querySelectorAll('input[name],select[name=business],select[name^=invest_]')) {
     if(field.name.startsWith('invest_') && word!=='investment')continue;
@@ -19,6 +20,14 @@ async function downloadAreaPdf(button) {
     if (field.value !== '') payload[field.name] = field.value;
   }
   payload.payment = panel.querySelector('[name=payment]').value;
+  if(button.dataset.brief){
+    if(!payload.site){
+      status.textContent='กรุณาตั้งชื่อโครงการก่อนดาวน์โหลด';
+      panel.querySelector('input').focus();
+      return;
+    }
+    payload.brief_pdf=true;
+  }
   if(word==='investment'){
     const specs=[payload.invest_kw,payload.invest_units,payload.invest_ports];
     if(!payload.invest_capex || (specs.some(Boolean)&&!specs.every(Boolean))){
@@ -28,24 +37,38 @@ async function downloadAreaPdf(button) {
       return;
     }
   }
+  let changed=false;
+  const invalidate=()=>{changed=true};
+  if(payload.brief_pdf)panel.addEventListener('input',invalidate);
   button.disabled = true;
   status.textContent = en ? 'Preparing PDF…' : 'กำลังจัดทำรายงาน…';
   try {
-    if (word) {
+    if (word || payload.brief_pdf) {
       const data = latestHeatmapData;
       if (!data || data.province !== payload.province) throw reportMapError('กรุณาเลือกหมุดใหม่');
       // Freeze the layers before loading tiles. Panning or changing filters must
       // never associate a different map with the report already being prepared.
       const layers = L.layerGroup(heatmapLayer.getLayers());
       payload.location_only = panel.dataset.locationOnly === 'true' || !layers.getLayers().length;
+      if(payload.brief_pdf && payload.location_only)throw reportMapError('กรุณาเลือกจุดใน Heat Map');
       const info = {layer:currentMetric(), year:data.year, resolution_km:Number(data.resolution_km)};
       await reportFrame(payload, L.latLng(payload.lat,payload.lon), {layers,info});
     } else {
       await collectReportMaps(payload, owner);
     }
-    const response = await fetch(word ? '/api/analyst/'+word+'.docx' : pair ? '/api/analysis-pair.zip' : owner ? '/api/owner-analysis.pdf' : '/api/area-analysis.pdf', {
+    const response = await fetch(word ? '/api/analyst/'+word+'.docx' : pair ? '/api/analysis-pair.zip' : owner ? '/api/owner-analysis.pdf' : payload.brief_pdf ? '/api/area-analysis.pdf?preview=true' : '/api/area-analysis.pdf', {
       method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
     });
+    if(payload.brief_pdf && response.ok){
+      const bundle=await response.json();
+      if(!panel.isConnected || changed){
+        status.textContent='ข้อมูลเปลี่ยนแล้ว กรุณาเปิดตัวอย่างอีกครั้ง';
+        return;
+      }
+      openBrief(bundle,payload.site+' · v'+bundle.version,status);
+      status.textContent='เก็บต้นฉบับ v'+bundle.version+' ในประวัติแล้ว';
+      return;
+    }
     if (response.status === 401 || response.status === 403) {
       status.textContent = response.status === 403 ? 'บัญชีนี้ไม่มีสิทธิ์ดาวน์โหลด' : 'กรุณาเข้าสู่ระบบก่อนดาวน์โหลด ';
       if (response.status === 401) {
@@ -68,7 +91,7 @@ async function downloadAreaPdf(button) {
     }
     const link = document.createElement('a');
     link.href = URL.createObjectURL(await response.blob());
-    link.download = word ? 'TCE-'+word+'-'+payload.lat.toFixed(5)+'-'+payload.lon.toFixed(5)+'.docx' : (owner ? 'TH-EVI-Owner-' : 'TH-EVI-') + payload.lat.toFixed(5) + '-' + payload.lon.toFixed(5) + (pair ? '.zip' : '.pdf');
+    link.download = payload.brief_pdf ? 'Area-'+payload.site.replace(/[^a-zA-Z0-9ก-๙ _-]/g,'_')+'.pdf' : word ? 'TCE-'+word+'-'+payload.lat.toFixed(5)+'-'+payload.lon.toFixed(5)+'.docx' : (owner ? 'TH-EVI-Owner-' : 'TH-EVI-') + payload.lat.toFixed(5) + '-' + payload.lon.toFixed(5) + (pair ? '.zip' : '.pdf');
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -78,6 +101,7 @@ async function downloadAreaPdf(button) {
     if (error.mapMessage) { status.textContent = error.mapMessage; return; }
     status.textContent = en ? 'Check your connection and retry.' : 'โปรดตรวจการเชื่อมต่อแล้วลองใหม่';
   } finally {
+    panel.removeEventListener('input',invalidate);
     button.disabled = false;
   }
 }
@@ -207,4 +231,51 @@ async function reportFrame(pin, center, word) {
     view.remove();
     host.remove();
   }
+}
+
+
+function openBrief(bundle, title, status){
+  const get=id=>document.getElementById(id);
+  const view=get('briefView'), paper=get('paper'), img=get('pageImage');
+  const prev=get('prevPage'), next=get('nextPage'), save=get('saveBrief'), zoom=get('zoomPage');
+  const labels=['ภาพรวมทำเล','Heat Map','สถานีใกล้เคียง','ยอดชาร์จ'];
+  const bytes=Uint8Array.from(atob(bundle.pdf),c=>c.charCodeAt(0));
+  const url=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+  save.href=url;
+  save.download='Area-'+title.replace(/[^a-zA-Z0-9ก-๙ _-]/g,'_')+'.pdf';
+  get('briefTitle').textContent=title;
+  let page=0;
+  function magnify(on){
+    paper.classList.toggle('zoomed',on);
+    zoom.setAttribute('aria-pressed',String(on));
+    zoom.textContent=on?'ย่อ':'ขยาย';
+    paper.scrollTo(0,0);
+  }
+  function show(i){
+    if(i<0||i>=4)return;
+    page=i;
+    img.src='data:image/jpeg;base64,'+bundle.pages[i];
+    img.alt=labels[i];
+    get('pageNumber').textContent=(i+1)+' / 4 · '+labels[i];
+    prev.disabled=i===0;
+    next.disabled=i===3;
+    magnify(false);
+  }
+  prev.onclick=()=>show(page-1);
+  next.onclick=()=>show(page+1);
+  zoom.onclick=()=>magnify(!paper.classList.contains('zoomed'));
+  view.onkeydown=e=>{
+    if(e.key==='ArrowLeft')show(page-1);
+    if(e.key==='ArrowRight')show(page+1);
+  };
+  get('briefClose').onclick=()=>view.close();
+  save.onclick=()=>{status.textContent='เริ่มดาวน์โหลด PDF แล้ว';};
+  view.onclose=()=>{
+    URL.revokeObjectURL(url);
+    img.removeAttribute('src');
+    save.removeAttribute('href');
+    prev.onclick=next.onclick=save.onclick=zoom.onclick=view.onkeydown=view.onclose=null;
+  };
+  show(0);
+  view.showModal();
 }

@@ -49,6 +49,7 @@ function draw(){
 }
 function setPanelCoverage(panel, locationOnly){
   panel.dataset.locationOnly = String(locationOnly);
+  if(locationOnly)panel.querySelector('.otherReports').open=true;
   panel.querySelectorAll('[data-pair],[data-owner-pdf],button[onclick]').forEach(b=>b.hidden=locationOnly);
 }
 function choose(lat,lon){
@@ -80,6 +81,7 @@ function choose(lat,lon){
   }
   el('reports').innerHTML = areaReportPanel({lat,lon,province:data.province,year:data.year,scenario:data.scenario,mode:data.mode});
   setupProject();
+  el("reports").firstElementChild.dataset.locationOnly=String(!point);
   arrangeReport();
   const panel = el('reports').firstElementChild;
   setPanelCoverage(panel, !point);
@@ -247,6 +249,64 @@ window.addEventListener('DOMContentLoaded',()=>staffSession.then(user=>{
   start();
 }).catch(()=>statusText('ตรวจสอบสิทธิ์ไม่ได้ กรุณาโหลดใหม่',true)));
 
+function archiveControls(item,row){
+  const s=item.snapshot;
+  if(!s){
+    const missing=document.createElement('small');
+    missing.textContent='ประวัติเดิม • ไม่มีไฟล์ที่เก็บไว้';
+    row.append(missing);
+    return;
+  }
+  const details=document.createElement('details');
+  const summary=document.createElement('summary');
+  summary.textContent='สมมติฐานและข้อมูลที่ใช้';
+  details.append(summary);
+  const lines=[
+    s.archive_project?'โครงการ #'+s.archive_project+' · รุ่นโครงการขณะสร้าง '+s.project_revision:'ยังไม่ผูกกับโครงการ',
+    [s.site_address,s.business,'ปี '+s.year,s.layer,s.resolution_km?s.resolution_km+' กม.':'ไม่มีกริด'].filter(Boolean).join(' · '),
+    s.targets.length?'ต่ำ / ฐาน / สูง  '+s.targets.join(' / ')+' ครั้งต่อวัน':'ยังไม่มีประมาณการ',
+    s.basis, s.confidence?'ความเชื่อมั่น '+s.confidence:'', s.demand_note,
+    s.station, s.investment
+  ];
+  if(item.kind!=='brief')lines.push(
+    'ขาย '+s.sale+' • ค่าไฟ '+s.energy_cost+' บาท/kWh • ค่าระบบ '+s.fee+'%',
+    'ค่าใช้จ่ายอื่น '+s.annual_cost+' บาท/ปี • '+s.session_kwh+' kWh/ครั้ง',
+    s.payment==='rent'?'ค่าเช่า '+s.rent+' บาท/ช่อง/เดือน':'ส่วนแบ่ง '+s.share+' บาท/kWh');
+  if(item.kind==='invest')lines.push('ทุน '+s.invest_capex+' บาท • '+s.invest_case+' • เติบโต '+s.invest_growth+'% • '+s.invest_land);
+  for(const line of lines.filter(Boolean)){
+    const text=document.createElement('p');
+    text.textContent=line;
+    details.append(text);
+  }
+  const actions=document.createElement('div');
+  actions.className='fileActions';
+  const url='/api/analyst/history/'+item.id+'/file';
+  if(item.kind==='brief'){
+    const preview=document.createElement('button');
+    preview.textContent='ดู 4 หน้า';
+    preview.onclick=async()=>{
+      preview.disabled=true;
+      try{
+        const bundle=await json(url+'?preview=true');
+        if(el('historyBox').open)openBrief(bundle,(item.site||item.province)+' · v'+item.version,el('historyStatus'));
+      }catch{el('historyStatus').textContent='เปิดเอกสารไม่ได้ กรุณาตรวจสอบการเข้าสู่ระบบ';}
+      finally{preview.disabled=false;}
+    };
+    actions.append(preview);
+  }else if(['area','owner'].includes(item.kind)){
+    const preview=document.createElement('a');
+    preview.href=url+'?preview=true';
+    preview.target='_blank';
+    preview.rel='noopener';
+    preview.textContent='เปิด PDF';
+    actions.append(preview);
+  }
+  const file=document.createElement('a');
+  file.href=url;
+  file.textContent='ดาวน์โหลด v'+item.version;
+  actions.append(file);
+  row.append(details,actions);
+}
 let historyCursor = 0;
 async function showHistory(reset){
   if(reset){
@@ -265,8 +325,8 @@ async function showHistory(reset){
       const meta=document.createElement('div');
       const open=document.createElement('button');
       const province=Array.from(el('province').options).find(o=>o.value===item.province);
-      const kind={area:'Area Analysis',owner:'Owner Analysis',pair:'Area + Owner · ZIP',word:'Area Analysis · Word',proposal:'Proposal · Word',invest:'Investment Proposal · Word'}[item.kind];
-      title.textContent=(item.site||'ไม่ระบุชื่อ')+' · '+(province?.text||item.province);
+      const kind={brief:'Area Analysis 4 หน้า',area:'Area Analysis',owner:'Owner Analysis',pair:'Area + Owner · ZIP',word:'Area Analysis · Word',proposal:'Proposal · Word',invest:'Investment Proposal · Word'}[item.kind];
+      title.textContent=(item.version?'v'+item.version+'  ·  ':'')+(item.site||'ไม่ระบุชื่อ')+' · '+(province?.text||item.province);
       const when=new Date(item.created*1000).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'medium',timeStyle:'short'});
       meta.textContent=[kind,item.username,when,item.lat.toFixed(5)+', '+item.lon.toFixed(5)].join(' · ');
       open.textContent='เปิดหมุด';
@@ -289,6 +349,7 @@ async function showHistory(reset){
         if(field) field.value=item.site;
       };
       row.append(title,meta,open);
+      archiveControls(item,row);
       el('events').append(row);
       historyCursor=item.id;
     }

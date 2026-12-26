@@ -12,11 +12,11 @@ WHITE = (255, 255, 255)
 ORANGE = (228, 78, 28)
 
 
-def heat_page(pdf):
+def heat_page(pdf, brief=False):
     snapshot = pdf.pin.heatmap
     image = snapshot.image_stream()
     layer = "ความต้องการในพื้นที่" if snapshot.layer == "demand" else "โอกาสหลังหักการแข่งขัน"
-    pdf.start("01   /   HEATMAP", layer)
+    pdf.start("02   /   HEATMAP" if brief else "01   /   HEATMAP", layer)
     with Image.open(image) as source:
         ratio = source.width / source.height
     image.seek(0)
@@ -31,6 +31,16 @@ def heat_page(pdf):
         True,
     )
     pdf.image(image, 105 - w / 2, 66 + (143 - h) / 2, w, h)
+    if brief:
+        pdf.set_draw_color(*NAVY)
+        pdf.set_line_width(.32)
+        pdf.set_dash_pattern(1, .8)
+        for km in (1, 3, 5):
+            radius = km * w / 11.6
+            pdf.circle(105, 137.5, radius)
+            pdf.box(99 + radius, 135, 12, 5, WHITE)
+            pdf.label(99 + radius, 135, f"{km} กม.", 9, NAVY, True, 12, "C")
+        pdf.set_dash_pattern()
     for i, (color, text) in enumerate(
         [
             ("77bce5", "ต่ำกว่า 30%"),

@@ -229,7 +229,7 @@ def download_owner(pin: OwnerPin, user=Depends(analyst_auth.reports)):
         raise HTTPException(422, "ข้อมูลพื้นที่ไม่ตรงกับแผนที่")
     report = OwnerReport(pin)
     pdf = report.render()
-    analyst_data.record(user, pin, "owner")
+    analyst_data.record(user, pin, "owner", pdf, report)
     return Response(
         pdf,
         media_type="application/pdf",
@@ -258,7 +258,7 @@ def pair(pin: OwnerPin, user=Depends(analyst_auth.reports)):
             archive.writestr("Owner-Analysis.pdf", owner.render())
     except ValueError as error:
         raise HTTPException(422, "ข้อมูลพื้นที่ไม่เพียงพอ") from error
-    analyst_data.record(user, pin, "pair")
+    analyst_data.record(user, pin, "pair", output.getvalue(), area)
     return Response(
         output.getvalue(),
         media_type="application/zip",

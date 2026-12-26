@@ -24,7 +24,7 @@ function resetSummary(){
   clearTimeout(previewTimer);
   el('summary').hidden=true;
   el('welcome').hidden=false;
-  el('station').textContent='';
+
   document.body.classList.remove('selected');
   expandSheet(false);
   el('grip').textContent='วิธีเลือกทำเล';
@@ -120,7 +120,28 @@ function arrangeReport(){
     button.onclick=()=>downloadAreaPdf(button);
     words.append(button);
   }
-  panel.replaceChildren(title,business,settings,investment,note,owner,area,pair,words,status,project);
+  const pilot=el('province').value==='Chiang Mai';
+  const more=document.createElement('details');
+  more.className='otherReports';
+  more.innerHTML='<summary>รายงานอื่นและแผนลงทุน</summary>';
+  if(pilot){
+    const full=area.cloneNode(true);
+    full.textContent='วิเคราะห์พื้นที่ฉบับเต็ม · PDF';
+    more.append(full);
+    area.dataset.brief='true';
+    area.textContent='5 · ตรวจและดาวน์โหลดรายงาน 4 หน้า';
+  }else area.textContent='5 · ดาวน์โหลด Area Analysis PDF';
+  more.append(investment,note,owner,pair,words);
+  const review=document.createElement('div');
+  review.className='siteReview';
+  review.innerHTML='<b>4 · ตรวจสอบพื้นที่</b><div class="nearby"></div>';
+  const save=document.createElement('details');
+  save.innerHTML='<summary>บันทึกและติดตามโครงการ</summary>';
+  save.append(project);
+  panel.replaceChildren(title,business,review,area,status,settings,save,more);
+  review.append(document.createElement('div'));
+  review.lastChild.className='briefBasis';review.lastChild.id='station';review.lastChild.setAttribute('aria-live','polite');
+  settings.querySelector('summary').textContent='ปรับจำนวนครั้งชาร์จและเงื่อนไข';
   panel.addEventListener('input',e=>{if(e.target.name && e.target.type!=='text')requestSummary()});
   requestSummary();
 }
@@ -130,7 +151,8 @@ function requestSummary(){
   const panel=el('reports').firstElementChild;
   if(!panel)return;
   const payload=JSON.parse(decodeURIComponent(panel.dataset.areaReport));
-  const station=el('station');
+  payload.brief_pdf=!!panel.querySelector('[data-brief]') && panel.dataset.locationOnly!=='true';
+  const station=panel.querySelector('.briefBasis');
   const forecast=panel.querySelector('[data-invest-preview]');
   forecast.textContent='';
   const [low,base,best]=['visits_low','visits','visits_best'].map(k=>panel.querySelector('[name='+k+']'));
@@ -142,12 +164,12 @@ function requestSummary(){
   const fee=panel.querySelector('[name=payment]').value==='rent'
     ? 'ค่าเช่า '+panel.querySelector('[name=rent]').value+' บาท/ช่อง/เดือน'
     : 'ส่วนแบ่ง '+panel.querySelector('[name=rate]').value+' บาท/kWh';
-  panel.querySelector('small').textContent=fee+' • ตรวจสอบก่อนส่งเจ้าของพื้นที่';
+  panel.querySelector('.otherReports small').textContent=fee+' • ตรวจสอบก่อนส่งเจ้าของพื้นที่';
   for(const field of panel.querySelectorAll('[name]')){
     if(!field.checkValidity()){station.textContent='ตรวจสอบตัวเลขในการตั้งค่า';return;}
     if(field.value!=='')payload[field.name]=field.value;
   }
-  station.textContent='กำลังประเมินขนาดสถานี…';
+  station.textContent='กำลังตรวจข้อมูลพื้นที่…';
   const controller=previewController=new AbortController();
   previewTimer=setTimeout(async()=>{
     try{
@@ -155,12 +177,26 @@ function requestSummary(){
       if(!res.ok)throw Error();
       const data=await res.json();
       if(controller.signal.aborted)return;
-      const title=document.createElement('b');
-      title.textContent=data.station;
+      panel.querySelector('.otherReports small').textContent=data.station+' • '+fee;
       const basis=document.createElement('small');
       basis.textContent=(data.targets?.length?'Low / Base / Best '+data.targets.join(' / ')+' ครั้งต่อวัน · ':'')+
-        data.basis+' · '+(data.rivals?'คู่แข่ง DC ใน 3 กม. '+data.rivals+' แห่ง':'ยังไม่มีคู่แข่ง DC ที่เข้าเกณฑ์ใน 3 กม.');
-      station.replaceChildren(title,basis);
+        (data.targets?.length?data.basis:'ยังไม่มีฐานชาร์จ • รายงานจะระบุว่ารอข้อมูล')+' · '+(data.rivals?'คู่แข่ง DC ใน 3 กม. '+data.rivals+' แห่ง':'ยังไม่มีคู่แข่ง DC ที่เข้าเกณฑ์ใน 3 กม.');
+      const nearby=panel.querySelector('.nearby');
+      nearby.replaceChildren();
+      for(const [name,rows] of [['จุดสำคัญใน 3 กม.',data.nearby],['สถานี DC ใน 5 กม.',data.stations]]){
+        const line=document.createElement('p');
+        line.textContent=name+' • '+(rows?.slice(0,2).join(' / ')||'ยังไม่มีข้อมูล');
+        nearby.append(line);
+      }
+      if(data.brief){
+        const b=data.brief;
+        const count=document.createElement('b');
+        count.textContent=b.targets.length?'ต่ำ / ฐาน / สูง   '+b.targets.map(v=>v.toFixed(2)).join(' / ')+' ครั้งต่อวัน':'รอข้อมูล';
+        basis.textContent=b.basis;
+        const level=document.createElement('small');
+        level.textContent='ความเชื่อมั่น '+b.confidence;
+        station.replaceChildren(count,basis,level);
+      }else station.replaceChildren(basis);
       forecast.textContent=data.investment||'ระบุงบลงทุนเพื่อดูยอดรวมและระยะคืนทุน';
     }catch{if(!controller.signal.aborted)station.textContent='ประเมินขนาดสถานีไม่ได้ กรุณาตรวจสอบสมมติฐาน';}
   },350);

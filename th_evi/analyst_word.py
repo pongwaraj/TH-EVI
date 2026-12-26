@@ -106,7 +106,7 @@ def table(doc, rows, widths, *, highlight=True, finance=False):
             p.paragraph_format.space_after = Pt(2)
 
 
-def location_image(r, numbered=False):
+def location_image(r, numbered=False, *, pin_only=False, stations=None):
     pin = r.pin
     source = HeatmapSnapshot(png_base64=pin.competition_map, layer="demand",
                              resolution_km=1, year=pin.year).image_stream()
@@ -122,6 +122,10 @@ def location_image(r, numbered=False):
     def dot(x, y, radius, color):
         draw.ellipse((x-radius, y-radius, x+radius, y+radius), fill=color, outline="white", width=3)
     points = r.local_stations[:5] if numbered else r.rivals
+    if stations is not None:
+        points = stations
+    if pin_only:
+        points = []
     occupied = [(mid, mid)]
     font = ImageFont.truetype(str(HERE / "fonts" / "Sarabun-Bold.ttf"), 21)
     for number, (_, row, *_) in enumerate(points, 1):
@@ -293,7 +297,7 @@ def proposal(doc, r):
         line(doc, f"{i}.  {value}")
 
 
-def build(pin, owner, investor=False):
+def build(pin, owner, investor=False, *, with_report=False):
     if (not pin.competition_map or pin.province not in dict(spatial.THAILAND_PROVINCE_PAIRS).values()
             or not (5 <= pin.lat <= 21 and 97 <= pin.lon <= 106)):
         raise ValueError("Invalid location")
@@ -325,16 +329,16 @@ def build(pin, owner, investor=False):
         (proposal if owner else brief)(doc, report)
     out = BytesIO()
     doc.save(out)
-    return out.getvalue()
+    return (out.getvalue(), report) if with_report else out.getvalue()
 
 
 @router.post("/api/analyst/{kind}.docx")
 def download_word(kind: Literal["area", "proposal", "investment"], pin: WordPin, user=Depends(analyst_auth.reports)):
     try:
-        content = build(pin, kind == "proposal", kind == "investment")
+        content, report = build(pin, kind == "proposal", kind == "investment", with_report=True)
     except ValueError as exc:
         raise HTTPException(422, "ข้อมูลแผนที่ไม่เพียงพอสำหรับทำเลนี้") from exc
-    analyst_data.record(user, pin, {"area":"word", "proposal":"proposal", "investment":"invest"}[kind])
+    analyst_data.record(user, report.pin, {"area":"word", "proposal":"proposal", "investment":"invest"}[kind], content, report)
     return Response(content, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                     headers={"Cache-Control": "no-store", "Content-Disposition":
                              f'attachment; filename="TH-EVI-{kind}-{pin.lat:.5f}-{pin.lon:.5f}.docx"'})

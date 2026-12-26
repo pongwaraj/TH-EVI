@@ -31,7 +31,7 @@ def meta_cold_start():
     return cold_start("tce_ev_meta_mall")
 
 
-def cold_start(key):
+def cold_start(key, *, section_proxy=False, details=False):
     """No Meta Mall orders, coefficients or observed-transfer model in prediction."""
     from th_evi.api import VisitorOptions, MarketOptions
     from th_evi.market import market_preview
@@ -49,10 +49,12 @@ def cold_start(key):
                   average_session_kwh=35, kernel_radius_km=3, outside_option_weight=1,
                   scenarios=[dict(name="base", relative_access_attractiveness=1, market_multiplier=1)],
                   public_access_assumed=True)
-    result = traffic_preview(**values, exclude_station=key)
+    result = traffic_preview(**values, exclude_station=key, section_proxy=section_proxy)
     result = apply_mix(result, values, VisitorOptions().model_dump())
     result = market_preview(result, values, MarketOptions(transfer=0).model_dump(),
                             reference={"multiplier":1.}, exclude_station=key)
+    if details:
+        return result
     return result["scenarios"][0]["market"]["station_visits"], result["assumptions"]["source"]
 
 

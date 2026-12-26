@@ -40,7 +40,8 @@ def sizing(station, kwh, visits):
 
 def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
                     kernel_radius_km, outside_option_weight, scenarios, public_access_assumed,
-                    competitor_weights=None, rival_distance="straight", groups=None, direct=None, pin_traffic=None, exclude_station=None):
+                    competitor_weights=None, rival_distance="straight", groups=None, direct=None, pin_traffic=None,
+                    exclude_station=None, section_proxy=False, local_grid=False):
     from .spatial import load_competitors_for_province
     from .heatmap import generate_province_heatmap
     if not public_access_assumed:
@@ -54,7 +55,8 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
         # DOH 2568 section 1301 at 836+967, passenger categories 1 and 2.
         flow, kind, source = 15385, "suburban", "doh_2568_passenger_1301"
     else:
-        grid = generate_province_heatmap(province, year, "base", .5, "urban")
+        grid = generate_province_heatmap(province, year, "base", .5, "urban",
+                                         **({"traffic_pin": (lat, lon)} if local_grid else {}))
         cell = next((p for p in grid["points"]
                      if abs(p["lat"] - lat) <= grid["lat_step_deg"]/2
                      and abs(p["lon"] - lon) <= grid["lon_step_deg"]/2), None)
@@ -67,6 +69,13 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
         if source.startswith("doh_2568_section_proxy"):
             # A nearby side street must not inherit the cooperative's flow.
             flow, source = LocationDemandModel(province)._aadt_with_source(lat, lon, kind)
+    road = None
+    if section_proxy and source == "location_type_default" and pin_traffic is None:
+        from .traffic import passenger_section
+        road = passenger_section(province, lat, lon)
+        if road:
+            flow = road["counter"]["passenger_aadt"]
+            source = f'doh_passenger_section:{road["year_be"]}:{road["route"]}:{road["counter"]["km"]}'
     direction = 1 if source.startswith("doh_passenger_direction") else .5
     if pin_traffic is not None:
         original = dict(flow=flow, direction=direction, source=source)
@@ -131,6 +140,8 @@ def traffic_preview(*, province, lat, lon, year, station, average_session_kwh,
                                  pool=pool, competition=effective, competitors=candidates, rival_routes=routes,
                                  baseline_competition=pressure["pressure"]),
                 missing_competitor_evidence=pressure["unknown_station_ids"], scenarios=rows)
+    if road:
+        result["assumptions"]["road_section"] = road
     if pin_traffic is not None:
         result["assumptions"].update(pin_traffic=pin_traffic, original_traffic=original)
     if direct is not None:
