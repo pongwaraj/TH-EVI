@@ -7,7 +7,7 @@ from time import perf_counter
 from zipfile import ZipFile, ZIP_STORED
 from fastapi import Body
 from pydantic import ValidationError
-from math import cos, log, pi, radians, tan
+from math import cos, floor, log, pi, radians, tan
 from typing import Literal
 
 from decimal import ROUND_HALF_UP
@@ -329,6 +329,38 @@ def proposal(doc, r):
         line(doc, f"{i}.  {value}")
 
 
+def cached_coverage(pin, grid):
+    """Use only the server's unexpired Analyst default layer, never a client score."""
+    if (pin.province, pin.scenario, pin.mode, grid) != ("Chiang Mai", "base", "urban", 1):
+        return None
+    raw = analyst_data.shared_map(pin.year)
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw)
+        if (data["province"], data["year"], data["scenario"], data["mode"],
+                data["resolution_km"], data["metadata"]["production_method"]) != (
+                pin.province, pin.year, pin.scenario, pin.mode, grid, area_engine.METHOD):
+            return None
+        dy, dx = data["lat_step_deg"], data["lon_step_deg"]
+        i, j = floor(pin.lat / dy), floor(pin.lon / dx)
+        # Transport omits fragments of full cells. Recheck ambiguous edges exactly.
+        if min(pin.lat-i*dy, (i+1)*dy-pin.lat, pin.lon-j*dx, (j+1)*dx-pin.lon) < 1e-9:
+            return None
+        if not data["points"]:
+            return None
+        for point in data["points"]:
+            if floor(point["lat"]/dy) != i or floor(point["lon"]/dx) != j:
+                continue
+            if "coverage_fragments" not in point:
+                return True
+            return any(s <= pin.lat < n and w <= pin.lon < e
+                       for (s, w), (n, e) in point["coverage_fragments"])
+        return False
+    except (ValueError, TypeError, KeyError, ZeroDivisionError, OverflowError):
+        return None
+
+
 def build(pin, owner, investor=False, *, with_report=False):
     if (not pin.competition_map or pin.province not in dict(spatial.THAILAND_PROVINCE_PAIRS).values()
             or not (5 <= pin.lat <= 21 and 97 <= pin.lon <= 106)):
@@ -344,8 +376,10 @@ def build(pin, owner, investor=False, *, with_report=False):
             raise ValueError("Invalid grid")
         # Match the Analyst map endpoint. Legacy provinces don't use fixed support cells.
         if area_engine.use_pilot(pin.province, "auto"):
-            cell = area_engine.analyze_area_cell(pin.lat, pin.lon, pin.province, pin.year, pin.scenario, pin.mode, grid)
-            covered = cell["eligibility_status"] != "outside_support"
+            covered = cached_coverage(pin, grid)
+            if covered is None:
+                covered = area_engine.contains_pin(pin.lat, pin.lon, pin.province, pin.year,
+                                                  pin.scenario, pin.mode, grid)
         else:
             surface = generate_province_heatmap(pin.province, pin.year, pin.scenario, grid, pin.mode, method="auto")
             covered = any(abs(p["lat"] - pin.lat) <= surface["lat_step_deg"] / 2 and

@@ -340,15 +340,26 @@ def chiang_mai_quality(cell, pois):
     }
 
 
-def analyze_area_cell(lat: float, lon: float, province: str, year: int, scenario: str, mode: str, resolution_km: float) -> dict:
-    if not (isfinite(lat) and isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
-        raise ValueError("Invalid click coordinates")
-    surface = generate_area_surface(province, year, scenario, resolution_km, mode)
+def _support_cell(surface, lat, lon):
     dy, dx = surface["lat_step_deg"], surface["lon_step_deg"]
     cell_id = f"{floor(lat / dy)}:{floor(lon / dx)}"
     cell = next((p for p in surface["points"] if p["cell_id"] == cell_id and any(
         s <= lat < n and w <= lon < e for ((s, w), (n, e)) in p["coverage_fragments"]
     )), None)
+    return cell_id, cell
+
+
+def contains_pin(lat, lon, province, year, scenario, mode, resolution_km):
+    """Check the exact footprint without generating a second site analysis."""
+    surface = generate_area_surface(province, year, scenario, resolution_km, mode)
+    return _support_cell(surface, lat, lon)[1] is not None
+
+
+def analyze_area_cell(lat: float, lon: float, province: str, year: int, scenario: str, mode: str, resolution_km: float) -> dict:
+    if not (isfinite(lat) and isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
+        raise ValueError("Invalid click coordinates")
+    surface = generate_area_surface(province, year, scenario, resolution_km, mode)
+    cell_id, cell = _support_cell(surface, lat, lon)
     result = deepcopy(cell) if cell else {
         "cell_id": cell_id, "demand_score": 0.0, "competition_score": 0.0,
         "net_opportunity_score": 0.0, "top_competitors": [], "daily_kwh": None,

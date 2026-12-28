@@ -144,3 +144,23 @@ def test_compact_word_restores_archive_exactly(covered, monkeypatch):
         assert z.testzip() is None
         if covered:
             assert heat in [z.read(n) for n in z.namelist() if n.startswith("word/media/")]
+
+
+def test_default_map_reuse(monkeypatch):
+    import json
+    pin = word.WordPin(lat=18.25, lon=98.5, province="Chiang Mai", year=2026)
+    data = dict(province=pin.province, year=pin.year, scenario="base", mode="urban",
+                resolution_km=1, metadata={"production_method": word.area_engine.METHOD},
+                lat_step_deg=1, lon_step_deg=1,
+                points=[dict(lat=18.5, lon=98.5, coverage_fragments=[[[18,98],[18.5,99]]]),
+                        dict(lat=19.5, lon=98.5)])
+    monkeypatch.setattr(word.analyst_data, "shared_map", lambda year: json.dumps(data))
+    assert word.cached_coverage(pin, 1) is True
+    for lat, result in [(18.5, False), (19.1, True), (20.5, False), (19, None)]:
+        assert word.cached_coverage(pin.model_copy(update={"lat":lat}), 1) is result
+    for grid in (.25, .5, 2):
+        assert word.cached_coverage(pin, grid) is None
+    data["year"] -= 1
+    assert word.cached_coverage(pin, 1) is None
+    monkeypatch.setattr(word.analyst_data, "shared_map", lambda year: None)
+    assert word.cached_coverage(pin, 1) is None
