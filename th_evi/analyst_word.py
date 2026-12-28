@@ -1,4 +1,5 @@
 """Editable A4 Analyst reports. Layout follows the TCE Mae Rim brief."""
+from concurrent.futures import ThreadPoolExecutor
 from io import BytesIO
 from base64 import b64encode
 from hashlib import sha256
@@ -29,6 +30,8 @@ from .owner_proposal import HeatmapSnapshot
 from .heatmap import generate_province_heatmap
 
 router = APIRouter()
+# Bound background reads across requests, not per caller. Each loader owns its DB session.
+_reference_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="word-reference")
 
 NAVY, TEAL, GREY = "14324B", "00706B", "455E70"
 CASES = ("Low", "Base", "Best")
@@ -374,6 +377,17 @@ def build(pin, owner, investor=False, *, with_report=False):
         grid = float(pin.heatmap.resolution_km)
         if grid not in (0.25, 0.5, 1, 2):
             raise ValueError("Invalid grid")
+    pending = []
+    if pin.province == "Chiang Mai":
+        # Warm the very same cached calls made by Report and station_rows, while
+        # checking coverage. Do not mix directory-only stations with DC rivals.
+        pending = [
+            _reference_pool.submit(spatial.load_pois_for_province, pin.province),
+            _reference_pool.submit(spatial.load_competitors_for_province, pin.province, False),
+        ]
+        if not investor:
+            pending.append(_reference_pool.submit(spatial.load_competitors_for_province, pin.province, True))
+    if not pin.location_only:
         # Match the Analyst map endpoint. Legacy provinces don't use fixed support cells.
         if area_engine.use_pilot(pin.province, "auto"):
             covered = cached_coverage(pin, grid)
@@ -386,7 +400,13 @@ def build(pin, owner, investor=False, *, with_report=False):
                           abs(p["lon"] - pin.lon) <= surface["lon_step_deg"] / 2 for p in surface["points"])
         if not covered:
             pin = pin.model_copy(update={"location_only": True, "heatmap": None})
+    for task in pending[:2]:
+        task.result()
     report = OwnerReport(pin)
+    if pending and len(pending) > 2:
+        # Finish the site forecast concurrently with the broader station inventory.
+        _ = report.proposal
+        pending[2].result()
     doc = frame(report, owner, investor)
     if investor:
         from .investment_word import render
