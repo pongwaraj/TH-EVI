@@ -154,7 +154,7 @@ def test_default_map_reuse(monkeypatch):
                 lat_step_deg=1, lon_step_deg=1,
                 points=[dict(lat=18.5, lon=98.5, coverage_fragments=[[[18,98],[18.5,99]]]),
                         dict(lat=19.5, lon=98.5)])
-    monkeypatch.setattr(word.analyst_data, "shared_map", lambda year: json.dumps(data))
+    monkeypatch.setattr(word.analyst_data, "recent_map", lambda year: json.dumps(data))
     assert word.cached_coverage(pin, 1) is True
     for lat, result in [(18.5, False), (19.1, True), (20.5, False), (19, None)]:
         assert word.cached_coverage(pin.model_copy(update={"lat":lat}), 1) is result
@@ -162,5 +162,44 @@ def test_default_map_reuse(monkeypatch):
         assert word.cached_coverage(pin, grid) is None
     data["year"] -= 1
     assert word.cached_coverage(pin, 1) is None
-    monkeypatch.setattr(word.analyst_data, "shared_map", lambda year: None)
+    monkeypatch.setattr(word.analyst_data, "recent_map", lambda year: None)
     assert word.cached_coverage(pin, 1) is None
+
+def test_recent_display_does_not_extend_expiry(monkeypatch):
+    cache = word.analyst_data
+    monkeypatch.setattr(cache, "_recent_map", (2026, 101, b"current"))
+    monkeypatch.setattr(cache, "shared_map", lambda year: b"db")
+    monkeypatch.setattr(cache.time, "time", lambda: 100)
+    assert cache.recent_map(2026) == b"current"
+    assert cache.recent_map(2027) == b"db"
+    monkeypatch.setattr(cache.time, "time", lambda: 101)
+    assert cache.recent_map(2026) == b"db"
+
+
+def test_overlapping_preview_and_word_share_forecast(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from functools import lru_cache
+    from threading import Barrier
+    from types import SimpleNamespace
+    from time import sleep
+    from th_evi import analyst_forecast as model
+
+    ready = Barrier(2)
+    calls = []
+
+    @lru_cache
+    def simulate(*key):
+        calls.append(key)
+        sleep(.05)
+        return (1, 2, 3), "sample"
+
+    def request():
+        ready.wait(timeout=5)
+        return model.estimate(SimpleNamespace(cm=True, pin=pin))
+
+    pin = word.WordPin(lat=18.25, lon=98.5, province="Chiang Mai")
+    monkeypatch.setattr(model, "forecast", simulate)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first, second = [pool.submit(request) for _ in range(2)]
+        assert first.result() == second.result()
+    assert len(calls) == 1

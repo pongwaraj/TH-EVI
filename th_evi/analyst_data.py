@@ -139,7 +139,22 @@ snapshot = Table("analyst_default_map", auth.schema,
     Column("payload", LargeBinary, nullable=False))
 
 
+# Keep a single recent server snapshot for the map -> preview -> export flow.
+# Never extend the database expiry or retain another year's layer.
+_recent_map = None
+
+
+def recent_map(year):
+    recent = _recent_map
+    if recent and recent[0] == year and recent[1] > time.time():
+        return recent[2]
+    return shared_map(year)
+
+
 def shared_map(year, payload=None):
+    global _recent_map
+    if year is None:
+        _recent_map = None
     try:
         if auth.engine().dialect.name != "postgresql":
             return
@@ -147,12 +162,17 @@ def shared_map(year, payload=None):
             if year is None:
                 db.execute(delete(snapshot))
             elif payload is None:
-                return db.scalar(select(snapshot.c.payload).where(snapshot.c.year == year,
-                    snapshot.c.created > int(time.time())-21600))
+                row = db.execute(select(snapshot.c.created, snapshot.c.payload).where(
+                    snapshot.c.year == year, snapshot.c.created > int(time.time())-21600)).first()
+                if row:
+                    _recent_map = (year, min(time.time()+120, row.created+21600), row.payload)
+                    return row.payload
             else:
                 values = dict(created=int(time.time()), payload=payload)
                 db.execute(pg_insert(snapshot).values(year=year, **values)
                     .on_conflict_do_update(index_elements=["year"], set_=values))
+        if year is not None and payload:
+            _recent_map = (year, time.time()+120, payload)
     except SQLAlchemyError:
         logging.getLogger(__name__).warning("Default heatmap cache unavailable")
 

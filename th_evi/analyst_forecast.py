@@ -1,6 +1,7 @@
 """Chiang Mai screening inputs shared by Analyst previews and reports."""
 from decimal import Decimal
 from functools import lru_cache
+from threading import Lock
 from .competition import distance_km
 from .demand_calibration import VENUES, TRAIN, segmented_forecast
 
@@ -58,12 +59,19 @@ def screen(report):
     return values, plan.basis.splitlines()[0], plan.confidence
 
 
+# Concurrent preview and export can both miss lru_cache on a cold worker.
+# Bound the number of locks without serializing every site behind one lock.
+_forecast_locks = tuple(Lock() for _ in range(64))
+
+
 def estimate(report):
     p = report.pin
     if not report.cm or p.scenario != "base" or p.mode != "urban":
         return [], "นอกขอบเขตแบบจำลอง", "ประเมินไม่ได้"
     try:
-        values, reason = forecast(p.lat, p.lon, p.year, p.business, p.session_kwh)
+        key = (p.lat, p.lon, p.year, p.business, p.session_kwh)
+        with _forecast_locks[hash(key) % len(_forecast_locks)]:
+            values, reason = forecast(*key)
     except ValueError:
         return [], "ข้อมูลไม่เพียงพอสำหรับหมุดนี้", "ประเมินไม่ได้"
     return values, f"สถานีอ้างอิง DC 120 kW รวม 2 หัว • 24 ชม. • {p.session_kwh} kWh/ครั้ง", "ต่ำ • "+reason

@@ -333,7 +333,7 @@ def cached_coverage(pin, grid):
     """Use only the server's unexpired Analyst default layer, never a client score."""
     if (pin.province, pin.scenario, pin.mode, grid) != ("Chiang Mai", "base", "urban", 1):
         return None
-    raw = analyst_data.shared_map(pin.year)
+    raw = analyst_data.recent_map(pin.year)
     if not raw:
         return None
     try:
