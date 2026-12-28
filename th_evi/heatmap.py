@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from math import cos, exp, radians
 from typing import Any, Literal
@@ -179,6 +180,9 @@ def _iter_anchor_points(
         if lat is not None and lon is not None:
             anchors.append((lat, lon))
     return anchors
+
+
+_traffic_reads = ThreadPoolExecutor(max_workers=3, thread_name_prefix="analyst-traffic")
 
 
 def missing_heatmap_provinces(session) -> list[str]:
@@ -698,14 +702,24 @@ def generate_province_heatmap(
     if use_pilot(province, method):
         return generate_area_surface(province, year, scenario, resolution_km, mode)
 
-    pois = load_pois_for_province(province)
-    zones = load_hot_zones_for_province(province)
-    business_areas = load_business_areas_for_province(province)
-    # Unverified nationwide KML points remain visible in the charger layer but
-    # do not alter heat-map bounds or demand penalties until audited.
-    competitors = load_competitors_for_province(province, include_nationwide_kml=False)
-    district_nodes = load_enriched_district_nodes(province)
-    exclusions = load_heatmap_exclusions_for_province(province)
+    if traffic_pin and province == "Chiang Mai":
+        # The Analyst forecast needs four independent reference sets. Read them
+        # concurrently with the POI/DC inventories using separate loader sessions.
+        jobs = [_traffic_reads.submit(loader, province) for loader in (
+            load_hot_zones_for_province, load_business_areas_for_province,
+            load_enriched_district_nodes, load_heatmap_exclusions_for_province)]
+        pois = load_pois_for_province(province)
+        competitors = load_competitors_for_province(province, include_nationwide_kml=False)
+        zones, business_areas, district_nodes, exclusions = (job.result() for job in jobs)
+    else:
+        pois = load_pois_for_province(province)
+        zones = load_hot_zones_for_province(province)
+        business_areas = load_business_areas_for_province(province)
+        # Unverified nationwide KML points remain visible in the charger layer but
+        # do not alter heat-map bounds or demand penalties until audited.
+        competitors = load_competitors_for_province(province, include_nationwide_kml=False)
+        district_nodes = load_enriched_district_nodes(province)
+        exclusions = load_heatmap_exclusions_for_province(province)
     use_lake = province.strip().lower() in {"phayao", "พะเยา"}
     if use_lake:
         from .phayao_water import land_cell, on_water

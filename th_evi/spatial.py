@@ -985,8 +985,13 @@ def _review_cm_inventory(rows):
     return result
 
 
+def load_competitors_for_province(province: str, include_nationwide_kml: bool = True) -> list[dict[str, Any]]:
+    """Share one cache key for omitted, positional and keyword flags."""
+    return _competitor_inventory(province, include_nationwide_kml)
+
+
 @lru_cache(maxsize=64)
-def load_competitors_for_province(
+def _competitor_inventory(
     province: str,
     include_nationwide_kml: bool = True,
 ) -> list[dict[str, Any]]:
@@ -1043,6 +1048,10 @@ def load_competitors_for_province(
     elif slug == "rayong":
         rows = _filter_and_dedupe_rayong_competitors(rows)
     return rows
+
+
+load_competitors_for_province.cache_clear = _competitor_inventory.cache_clear
+load_competitors_for_province.cache_info = _competitor_inventory.cache_info
 
 
 @lru_cache(maxsize=32)

@@ -203,3 +203,16 @@ def test_overlapping_preview_and_word_share_forecast(monkeypatch):
         first, second = [pool.submit(request) for _ in range(2)]
         assert first.result() == second.result()
     assert len(calls) == 1
+
+
+def test_competitor_cache_key_forms():
+    lookup = word.spatial.load_competitors_for_province
+    lookup.cache_clear()
+    try:
+        direct = lookup("Chiang Mai", False)
+        assert direct is lookup("Chiang Mai", include_nationwide_kml=False)
+        context = lookup("Chiang Mai")
+        assert context is lookup("Chiang Mai", True)
+        assert lookup.cache_info().misses == 2
+    finally:
+        lookup.cache_clear()
